@@ -1,71 +1,145 @@
 import React, { useState } from 'react';
-import { LeafHeartLogo } from './SketchDoodles.tsx';
 
 /**
- * Canonical brand logo component for SECOND LIFE.
+ * Canonical brand logo component for Second Life.
  *
- * Strictly preserves original uploaded logo aspect ratio (object-contain, never stretched/cropped).
- * Uses the official logo file at `/assets/brand/second-life-logo.png` when placed in `/public/assets/brand/`.
- * Falls back gracefully to the existing project LeafHeartLogo until the original file is provided —
- * never generates a fake replacement logo.
+ * Uses ONLY the original extracted assets from the official Second Life logo:
+ * - Stacked lockup (S-symbol + leaf + star + "Second Life"): `/assets/brand/second-life-logo.png`
+ * - Symbol only (S-symbol + leaf + star): `/assets/brand/second-life-mark.png`
+ * - Wordmark only ("Second Life" with sparkle): `/assets/brand/second-life-wordmark.png`
+ *
+ * Proportions, leaf, star, colors, and lettering are strictly locked with object-contain.
  */
 export const OFFICIAL_LOGO_URL = '/assets/brand/second-life-logo.png';
+export const OFFICIAL_MARK_URL = '/assets/brand/second-life-mark.png';
+export const OFFICIAL_WORDMARK_URL = '/assets/brand/second-life-wordmark.png';
+
+export type BrandLogoVariant = 'horizontal' | 'stacked' | 'mark';
 
 interface BrandLogoProps {
-  /** Pixel height/size class for the emblem */
+  /** Layout variant: horizontal (header/drawer), stacked (loader/footer/auth), or mark (compact icon) */
+  variant?: BrandLogoVariant;
+  /** Pixel height/size class for the emblem or stacked lockup */
   sizeClass?: string;
-  /** Whether to show the SECOND LIFE wordmark beside the mark */
+  /** Pixel height class for the horizontal wordmark image */
+  wordmarkHeightClass?: string;
+  /** Backward-compatible toggle: when false, renders the symbol-only mark */
   showWordmark?: boolean;
-  /** Optional subtitle below wordmark (only for Hero/Auth/Loading, never Header) */
+  /** Optional subtitle below the logo (only for Hero/Auth/Loading, never Header) */
   subtitle?: string;
-  /** Only enable slow subtle rotation during loading screens or special moments */
+  /** Visual tone for optional subtitle/fallback text */
+  tone?: 'default' | 'eco';
+  /** Subtle ambient breathing motion (never rotates the official symbol) */
   loadingSpin?: boolean;
   className?: string;
 }
 
 export function BrandLogo({
-  sizeClass = 'h-9 w-9',
+  variant,
+  sizeClass,
+  wordmarkHeightClass = 'h-[19px] sm:h-[22px]',
   showWordmark = true,
   subtitle,
+  tone = 'eco',
   loadingSpin = false,
   className = '',
 }: BrandLogoProps) {
-  const [imgMissing, setImgMissing] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+  const [markFailed, setMarkFailed] = useState(false);
+  const [wordmarkFailed, setWordmarkFailed] = useState(false);
+
+  const resolvedVariant: BrandLogoVariant =
+    variant ?? (showWordmark ? 'horizontal' : 'mark');
+
+  const motionClass = loadingSpin ? 'sl-fade-in-logo' : '';
+  const subtitleColor = tone === 'default' ? 'text-[#4B635E]' : 'text-[#287A70]';
+
+  if (resolvedVariant === 'stacked') {
+    const stackedSize = sizeClass ?? 'h-24 sm:h-28 w-auto';
+    return (
+      <span className={`inline-flex shrink-0 flex-col items-center gap-2 ${className}`}>
+        {!logoFailed ? (
+          <img
+            src={OFFICIAL_LOGO_URL}
+            alt="Second Life"
+            onError={() => setLogoFailed(true)}
+            className={`${stackedSize} max-w-full object-contain select-none ${motionClass}`}
+            draggable={false}
+          />
+        ) : (
+          <span className="font-heading text-2xl font-bold tracking-tight text-[#17675F]">
+            Second Life
+          </span>
+        )}
+        {subtitle && (
+          <span
+            className={`whitespace-nowrap text-[11px] font-semibold tracking-[0.14em] uppercase ${subtitleColor}`}
+          >
+            {subtitle}
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  if (resolvedVariant === 'mark') {
+    const markSize = sizeClass ?? 'h-9 w-9';
+    return (
+      <span className={`inline-flex shrink-0 items-center justify-center ${className}`}>
+        {!markFailed ? (
+          <img
+            src={OFFICIAL_MARK_URL}
+            alt="Second Life"
+            onError={() => setMarkFailed(true)}
+            className={`${markSize} shrink-0 object-contain select-none ${motionClass}`}
+            draggable={false}
+          />
+        ) : (
+          <span className="font-heading text-sm font-bold text-[#17675F]">
+            Second Life
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  const horizMarkSize = sizeClass ?? 'h-8 w-8 sm:h-9 sm:w-9';
 
   return (
-    <span className={`inline-flex shrink-0 items-center gap-2.5 ${className}`}>
-      {!imgMissing ? (
+    <span className={`inline-flex shrink-0 items-center gap-2 sm:gap-2.5 ${className}`}>
+      {!markFailed && (
         <img
-          src={OFFICIAL_LOGO_URL}
-          alt="Logo SECOND LIFE"
-          onError={() => setImgMissing(true)}
-          className={`${sizeClass} shrink-0 object-contain select-none ${
-            loadingSpin ? 'sl-logo-spin-slow' : ''
-          }`}
+          src={OFFICIAL_MARK_URL}
+          alt=""
+          aria-hidden="true"
+          onError={() => setMarkFailed(true)}
+          className={`${horizMarkSize} shrink-0 object-contain select-none ${motionClass}`}
           draggable={false}
         />
-      ) : (
-        <span
-          className={`flex ${sizeClass} shrink-0 items-center justify-center rounded-xl border-2 border-[#111111] bg-[#F2EBD2] p-1 ${
-            loadingSpin ? 'sl-logo-spin-slow' : ''
-          }`}
-        >
-          <LeafHeartLogo className="h-full w-full" />
-        </span>
       )}
 
-      {showWordmark && (
-        <span className="flex flex-col leading-none">
-          <span className="whitespace-nowrap font-sans text-lg font-extrabold tracking-tight text-[#111111] sm:text-xl">
-            SECOND <span className="text-[#F20B63]">LIFE</span>
+      <span className="flex flex-col justify-center leading-none">
+        {!wordmarkFailed ? (
+          <img
+            src={OFFICIAL_WORDMARK_URL}
+            alt="Second Life"
+            onError={() => setWordmarkFailed(true)}
+            className={`${wordmarkHeightClass} w-auto shrink-0 object-contain object-left select-none`}
+            draggable={false}
+          />
+        ) : (
+          <span className="whitespace-nowrap font-heading text-lg font-bold tracking-tight text-[#17675F] sm:text-xl">
+            Second Life
           </span>
-          {subtitle && (
-            <span className="mt-0.5 whitespace-nowrap text-[10px] font-bold tracking-[0.14em] text-[#4D4D46] uppercase">
-              {subtitle}
-            </span>
-          )}
-        </span>
-      )}
+        )}
+        {subtitle && (
+          <span
+            className={`mt-1 whitespace-nowrap text-[10px] font-semibold tracking-[0.12em] uppercase ${subtitleColor}`}
+          >
+            {subtitle}
+          </span>
+        )}
+      </span>
     </span>
   );
 }

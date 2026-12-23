@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
 import {
+  ArrowRight,
   Bell,
   Bot,
   CheckSquare,
   Compass,
+  Handshake,
   Heart,
   HelpCircle,
   History,
   Home,
   LayoutDashboard,
+  Leaf,
   LogOut,
   MapPin,
   Menu,
@@ -19,14 +22,14 @@ import {
   Settings,
   Shield,
   Shirt,
+  Sparkles,
   User,
-  Utensils,
-  Wrench,
   X,
 } from 'lucide-react';
 import type { ApiUser } from '../lib/api.ts';
 import {
   formatLocationLabel,
+  sanitizeImageSrc,
   type ListingGroup,
   type SupportedLocation,
 } from '../shared/constants.ts';
@@ -56,6 +59,7 @@ interface DashboardShellProps {
   selectedGroup: ListingGroup;
   onChangeTab: (tab: NavTab) => void;
   onOpenGroup: (group: ListingGroup) => void;
+  onOpenAiAssistant?: () => void;
   user: ApiUser | null;
   activeLocation?: SupportedLocation | 'semua';
   onOpenAuth: () => void;
@@ -68,51 +72,75 @@ interface DashboardShellProps {
 }
 
 const PRIMARY_NAV: Array<{
-  id: string;
+  id: 'home' | 'explore' | 'ai' | 'favorites' | 'profile';
   label: string;
+  mobileLabel: string;
   icon: React.FC<{ className?: string }>;
-  tab: NavTab;
   matchTabs: NavTab[];
 }> = [
-  { id: 'home', label: 'Home', icon: Home, tab: 'home', matchTabs: ['home'] },
+  { id: 'home', label: 'Home', mobileLabel: 'Home', icon: Home, matchTabs: ['home'] },
   {
     id: 'explore',
     label: 'Explore',
+    mobileLabel: 'Explore',
     icon: Compass,
-    tab: 'category',
-    matchTabs: ['category'],
+    matchTabs: ['category', 'map'],
   },
   {
-    id: 'add',
-    label: 'Add',
-    icon: PlusCircle,
-    tab: 'materials',
-    matchTabs: ['materials'],
+    id: 'ai',
+    label: 'AI Agent',
+    mobileLabel: 'AI Agent',
+    icon: Sparkles,
+    matchTabs: ['agent'],
   },
   {
-    id: 'activity',
-    label: 'Activity',
-    icon: History,
-    tab: 'activity',
-    matchTabs: ['activity'],
+    id: 'favorites',
+    label: 'Favorites',
+    mobileLabel: 'Saved',
+    icon: Heart,
+    matchTabs: ['saved'],
   },
   {
     id: 'profile',
     label: 'Profile',
+    mobileLabel: 'Profile',
     icon: User,
-    tab: 'profile',
-    matchTabs: ['profile', 'settings'],
+    matchTabs: ['profile', 'settings', 'activity'],
   },
 ];
 
-const DRAWER_CATEGORY_LINKS: Array<{
+const CATEGORY_QUICK_ITEMS: Array<{
   group: ListingGroup;
-  label: string;
+  title: string;
+  subtitle: string;
   icon: React.FC<{ className?: string }>;
+  bg: string;
+  text: string;
 }> = [
-  { group: 'ITEMS', label: 'Items', icon: Shirt },
-  { group: 'FOOD', label: 'Food', icon: Utensils },
-  { group: 'SERVICE', label: 'Service', icon: Wrench },
+  {
+    group: 'ITEMS',
+    title: 'Textile',
+    subtitle: 'Wear Your Story — sisa kain, pakaian & material kreatif',
+    icon: Shirt,
+    bg: 'bg-gradient-to-br from-[#287A70] to-[#17675F]',
+    text: 'text-white',
+  },
+  {
+    group: 'FOOD',
+    title: 'Organic',
+    subtitle: 'Pure & Healthy — pangan layak & bahan organik terpisah',
+    icon: Leaf,
+    bg: 'bg-gradient-to-br from-[#D9AEBB] to-[#A46578]',
+    text: 'text-white',
+  },
+  {
+    group: 'SERVICE',
+    title: 'Service',
+    subtitle: 'Always for You — penjahit, perbaikan & upcycling lokal',
+    icon: Handshake,
+    bg: 'bg-gradient-to-br from-[#E8DFC0] to-[#A69262]',
+    text: 'text-white',
+  },
 ];
 
 const DRAWER_EXTRA_MENU: Array<{
@@ -120,15 +148,16 @@ const DRAWER_EXTRA_MENU: Array<{
   label: string;
   icon: React.FC<{ className?: string }>;
 }> = [
-  { id: 'intelligence', label: 'Material Analysis', icon: Recycle },
-  { id: 'map', label: 'Peta & Direktori Kalimantan', icon: MapPin },
-  { id: 'agent', label: 'SECOND LIFE Agent', icon: Bot },
-  { id: 'saved', label: 'Favorites', icon: Heart },
+  { id: 'materials', label: 'Add & Manage Materials', icon: PlusCircle },
+  { id: 'intelligence', label: 'AI Material Analysis', icon: Recycle },
+  { id: 'agent', label: 'Second Life AI Workspace', icon: Bot },
+  { id: 'map', label: 'Map & Directory', icon: MapPin },
   { id: 'requests', label: 'Requests & Match', icon: Repeat },
   { id: 'approvals', label: 'Tracking & Approvals', icon: CheckSquare },
   { id: 'messages', label: 'Messages', icon: MessageSquare },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'overview', label: 'Summary', icon: LayoutDashboard },
+  { id: 'activity', label: 'Activity', icon: History },
   { id: 'settings', label: 'Settings', icon: Settings },
   { id: 'faq', label: 'FAQ & Guide', icon: HelpCircle },
 ];
@@ -138,6 +167,7 @@ export function DashboardShell({
   selectedGroup,
   onChangeTab,
   onOpenGroup,
+  onOpenAiAssistant,
   user,
   activeLocation = 'semua',
   onOpenAuth,
@@ -160,6 +190,21 @@ export function DashboardShell({
     setDrawerOpen(false);
   };
 
+  const handlePrimaryNavClick = (
+    id: 'home' | 'explore' | 'ai' | 'favorites' | 'profile',
+  ) => {
+    if (id === 'home') handleNav('home');
+    else if (id === 'explore') handleNav('category');
+    else if (id === 'ai') {
+      if (onOpenAiAssistant) onOpenAiAssistant();
+      else handleNav('agent');
+    } else if (id === 'favorites') handleNav('saved');
+    else if (id === 'profile') {
+      if (!user) onOpenAuth();
+      else handleNav('profile');
+    }
+  };
+
   const handleGroupNav = (group: ListingGroup) => {
     onOpenGroup(group);
     setDrawerOpen(false);
@@ -170,97 +215,100 @@ export function DashboardShell({
       ? 'Samarinda, Kalimantan Timur'
       : formatLocationLabel(activeLocation);
 
+  const userInitial = user?.name
+    ? user.name.trim().charAt(0).toUpperCase()
+    : 'S';
+
   return (
-    <div className="min-h-screen bg-[#F2EBD2] text-[#111111]">
-      {/* Header Atas Bersih — 3 Zona (Logo — 5 Nav Links — Aksi Pengguna) */}
-      <header className="sticky top-0 z-30 border-b-2 border-[#111111] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-4 sm:px-6 lg:gap-8">
-          {/* Zona 1: Brand Logo + Tombol Menu Drawer */}
-          <div className="flex shrink-0 items-center gap-2">
+    <div className="sl-eco-canvas min-h-screen text-[#133A35]">
+      {/* Translucent Glass Sticky Header — 3 Clean Zones */}
+      <header className="sl-glass-header sticky top-0 z-30">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-3.5 sm:h-16 sm:px-6 lg:gap-8">
+          {/* Zone 1: Hamburger + Brand Logo */}
+          <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Buka semua menu"
-              className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#111111] bg-[#F5F5F2] text-[#111111] transition-colors hover:bg-[#B8DED8]"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[#17675F] transition-colors hover:bg-[#DDF1EA]/80"
             >
               <Menu className="h-5 w-5" strokeWidth={2.2} />
             </button>
             <button
               type="button"
               onClick={() => handleNav('home')}
-              className="shrink-0 whitespace-nowrap transition-opacity hover:opacity-85"
-              aria-label="SECOND LIFE Home"
+              className="flex shrink-0 items-center py-1 pr-1 whitespace-nowrap transition-opacity hover:opacity-90"
+              aria-label="Second Life Home"
             >
-              <BrandLogo sizeClass="h-8 w-8 sm:h-9 sm:w-9" />
+              <BrandLogo
+                variant="horizontal"
+                sizeClass="h-7 w-7 sm:h-9 sm:w-9"
+                wordmarkHeightClass="h-[17px] sm:h-[21px]"
+                tone="eco"
+              />
             </button>
           </div>
 
-          {/* Zona 2: 5 Menu Utama Bersih (Desktop & Tablet Besar) */}
+          {/* Zone 2: 5 Clean Single-Line Navigation Links (Desktop) */}
           <nav
-            className="hidden items-center gap-6 md:flex"
+            className="hidden items-center gap-7 md:flex"
             aria-label="Navigasi utama"
           >
             {PRIMARY_NAV.map((item) => {
               const isActive = item.matchTabs.includes(activeTab);
+              const isAi = item.id === 'ai';
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => handleNav(item.tab)}
-                  className={`relative whitespace-nowrap shrink-0 py-1.5 text-sm font-bold transition-colors ${
-                    isActive
-                      ? 'text-[#111111]'
-                      : 'text-[#4D4D46] hover:text-[#111111]'
+                  onClick={() => handlePrimaryNavClick(item.id)}
+                  className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap py-1.5 text-sm font-semibold transition-colors ${
+                    isAi
+                      ? 'text-[#17675F] hover:text-[#287A70]'
+                      : isActive
+                        ? 'text-[#17675F]'
+                        : 'text-[#4B635E] hover:text-[#17675F]'
                   }`}
                 >
+                  {isAi && <Sparkles className="h-3.5 w-3.5 text-[#287A70]" aria-hidden="true" />}
                   {item.label}
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute right-0 -bottom-0.5 left-0 h-[3px] rounded-full bg-[#00DCC4]"
-                    />
-                  )}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute right-0 -bottom-0.5 left-0 h-[2.5px] rounded-full bg-[#287A70] transition-all duration-200 ${
+                      isActive ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
+                    }`}
+                  />
                 </button>
               );
             })}
           </nav>
 
-          {/* Zona 3: Lokasi Ringkas, Pesan, Notifikasi, Profil */}
-          <div className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <span
-              title={`Wilayah operasional MVP: ${locationLabel}`}
-              className="hidden items-center gap-1 whitespace-nowrap rounded-lg border-2 border-[#111111]/15 bg-[#F2EBD2]/70 px-2.5 py-1 text-xs font-bold text-[#111111] xl:inline-flex"
-            >
-              <MapPin className="h-3.5 w-3.5 text-[#F20B63]" />
-              {activeLocation === 'semua' ? 'Samarinda, Kaltim' : locationLabel}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => handleNav('messages')}
-              aria-label="Pesan"
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#111111] bg-white text-[#111111] transition-colors hover:bg-[#B8DED8]"
-            >
-              <MessageSquare className="h-4 w-4" strokeWidth={2.2} />
-              {unreadMessagesCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#111111] bg-[#00DCC4] px-1 text-[10px] font-extrabold text-[#111111] tabular-nums">
-                  {unreadMessagesCount > 9 ? '9+' : unreadMessagesCount}
-                </span>
-              )}
-            </button>
+          {/* Zone 3: Notification Bell + Profile Avatar */}
+          <div className="relative flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            {unreadMessagesCount > 0 && (
+              <button
+                type="button"
+                onClick={() => handleNav('messages')}
+                aria-label={`Pesan (${unreadMessagesCount} belum dibaca)`}
+                className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#17675F] transition-colors hover:bg-[#DDF1EA]/80"
+              >
+                <MessageSquare className="h-[19px] w-[19px]" strokeWidth={2} />
+                <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-[#287A70] ring-2 ring-white" />
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => handleNav('notifications')}
               aria-label="Notifikasi"
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#111111] bg-white text-[#111111] transition-colors hover:bg-[#F2EBD2]"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white/80 text-[#17675F] ring-1 ring-[#17675F]/10 transition-all hover:bg-[#DDF1EA]"
             >
               <Bell
-                className={`h-4 w-4 ${notificationCount > 0 ? 'sl-bell-wiggle' : ''}`}
-                strokeWidth={2.2}
+                className={`h-[19px] w-[19px] ${notificationCount > 0 ? 'sl-bell-wiggle' : ''}`}
+                strokeWidth={2}
               />
               {notificationCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#111111] bg-[#F20B63] px-1 text-[10px] font-extrabold text-white tabular-nums">
+                <span className="absolute -top-0.5 -right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#F20B63] px-1 text-[10px] font-bold text-white ring-2 ring-white tabular-nums">
                   {notificationCount > 9 ? '9+' : notificationCount}
                 </span>
               )}
@@ -276,31 +324,42 @@ export function DashboardShell({
                 }
               }}
               aria-label={user ? 'Menu profil' : 'Masuk atau daftar'}
-              className="flex h-10 items-center gap-1.5 rounded-xl border-2 border-[#111111] bg-[#F5F5F2] px-2.5 text-[#111111] transition-colors hover:bg-[#00DCC4]"
+              className="flex h-10 items-center gap-2 rounded-full bg-white/85 p-1 pr-1.5 text-[#17675F] ring-1 ring-[#17675F]/12 transition-all hover:bg-white hover:shadow-sm lg:pr-3.5"
             >
-              <User className="h-4 w-4" strokeWidth={2.3} />
-              <span className="hidden max-w-[96px] truncate whitespace-nowrap text-xs font-bold lg:inline">
-                {user ? user.name.split('—')[0].trim().split(' ')[0] : 'Masuk'}
+              {user?.avatarUrl ? (
+                <img
+                  src={sanitizeImageSrc(user.avatarUrl)}
+                  alt={user.name}
+                  referrerPolicy="no-referrer"
+                  className="h-8 w-8 rounded-full object-cover"
+                />
+              ) : (
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#DDF1EA] to-[#A5DCD0] text-xs font-bold text-[#17675F]">
+                  {user ? userInitial : <User className="h-4 w-4" strokeWidth={2.2} />}
+                </span>
+              )}
+              <span className="hidden max-w-[92px] truncate whitespace-nowrap text-xs font-bold text-[#17675F] lg:inline">
+                {user ? user.name.split('—')[0].trim().split(' ')[0] : 'Sign In'}
               </span>
             </button>
 
-            {/* Dropdown Profil */}
+            {/* Profile Dropdown */}
             {profileOpen && user && (
               <>
                 <div
                   className="fixed inset-0 z-30"
                   onClick={() => setProfileOpen(false)}
                 />
-                <div className="sketch-card sl-dropdown-in absolute right-0 top-12 z-40 w-64 overflow-hidden rounded-2xl bg-white">
-                  <div className="border-b-2 border-[#111111] bg-[#F2EBD2] p-3.5">
-                    <p className="truncate text-sm font-extrabold text-[#111111]">
+                <div className="sl-glass-card sl-dropdown-in absolute top-13 right-0 z-40 w-64 overflow-hidden rounded-2xl bg-white/95 ring-1 ring-[#17675F]/10">
+                  <div className="border-b border-[#17675F]/10 bg-gradient-to-br from-[#DDF1EA]/70 to-[#F6F3E9]/90 p-4">
+                    <p className="truncate text-sm font-bold text-[#17675F]">
                       {user.name}
                     </p>
-                    <p className="truncate text-xs font-medium text-[#4D4D46]">
+                    <p className="truncate text-xs font-medium text-[#4B635E]">
                       {user.email}
                     </p>
-                    <p className="mt-1 text-[11px] font-semibold text-[#111111]/80">
-                      {user.emailVerified ? 'Email terverifikasi' : 'Akun terdaftar'}
+                    <p className="mt-1 text-[11px] font-semibold text-[#287A70]">
+                      {user.emailVerified ? 'Verified account' : 'Registered member'}
                       {user.isAdmin ? ' · Admin' : ''}
                     </p>
                   </div>
@@ -312,9 +371,19 @@ export function DashboardShell({
                         handleNav('profile');
                         setProfileOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold hover:bg-[#F5F5F2]"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#133A35] hover:bg-[#DDF1EA]/60"
                     >
-                      <User className="h-4 w-4" /> Profile
+                      <User className="h-4 w-4 text-[#287A70]" /> Profile
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleNav('materials');
+                        setProfileOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#133A35] hover:bg-[#DDF1EA]/60"
+                    >
+                      <PlusCircle className="h-4 w-4 text-[#287A70]" /> My Materials
                     </button>
                     <button
                       type="button"
@@ -322,14 +391,31 @@ export function DashboardShell({
                         handleNav('saved');
                         setProfileOpen(false);
                       }}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold hover:bg-[#F5F5F2]"
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#133A35] hover:bg-[#DDF1EA]/60"
                     >
                       <span className="flex items-center gap-2.5">
-                        <Heart className="h-4 w-4" /> Favorites
+                        <Heart className="h-4 w-4 text-[#287A70]" /> Favorites
                       </span>
                       {savedCount > 0 && (
-                        <span className="font-mono text-[11px] font-bold text-[#F20B63] tabular-nums">
+                        <span className="font-mono text-[11px] font-bold text-[#17675F] tabular-nums">
                           {savedCount}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleNav('messages');
+                        setProfileOpen(false);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#133A35] hover:bg-[#DDF1EA]/60"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <MessageSquare className="h-4 w-4 text-[#287A70]" /> Messages
+                      </span>
+                      {unreadMessagesCount > 0 && (
+                        <span className="font-mono text-[11px] font-bold text-[#F20B63] tabular-nums">
+                          {unreadMessagesCount}
                         </span>
                       )}
                     </button>
@@ -339,9 +425,9 @@ export function DashboardShell({
                         handleNav('settings');
                         setProfileOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold hover:bg-[#F5F5F2]"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#133A35] hover:bg-[#DDF1EA]/60"
                     >
-                      <Settings className="h-4 w-4" /> Settings
+                      <Settings className="h-4 w-4 text-[#287A70]" /> Settings
                     </button>
                     <button
                       type="button"
@@ -349,9 +435,9 @@ export function DashboardShell({
                         handleNav('activity');
                         setProfileOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold hover:bg-[#F5F5F2]"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#133A35] hover:bg-[#DDF1EA]/60"
                     >
-                      <History className="h-4 w-4" /> Activity
+                      <History className="h-4 w-4 text-[#287A70]" /> Activity
                     </button>
                     {user.isAdmin && (
                       <button
@@ -360,7 +446,7 @@ export function DashboardShell({
                           handleNav('admin');
                           setProfileOpen(false);
                         }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-[#111111] hover:bg-[#F2EBD2]"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-[#17675F] hover:bg-[#E8DFC0]/60"
                       >
                         <Shield className="h-4 w-4" /> Admin Dashboard
                       </button>
@@ -371,7 +457,7 @@ export function DashboardShell({
                         await onLogout();
                         setProfileOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-[#D12C4A] hover:bg-[#FDE8EC]"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#D12C4A] hover:bg-[#FDE8EC]"
                     >
                       <LogOut className="h-4 w-4" /> Sign Out
                     </button>
@@ -383,23 +469,28 @@ export function DashboardShell({
         </div>
       </header>
 
-      {/* Drawer Menu Tambahan Lengkap */}
+      {/* Full Navigation Drawer */}
       {drawerOpen && (
         <div
-          className="fixed inset-0 z-50 flex bg-[#111111]/55 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex bg-[#17675F]/35 backdrop-blur-[4px]"
           onClick={() => setDrawerOpen(false)}
         >
           <div
-            className="flex h-full w-76 max-w-[85vw] flex-col border-r-2 border-[#111111] bg-white"
+            className="flex h-full w-80 max-w-[85vw] flex-col bg-white/96 shadow-2xl backdrop-blur-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#111111] bg-[#F2EBD2] px-4 py-3.5">
-              <BrandLogo sizeClass="h-9 w-9" />
+            <div className="flex items-center justify-between border-b border-[#17675F]/10 bg-gradient-to-r from-[#E8F6F3] via-white to-[#DDF1EA]/75 px-5 py-4">
+              <BrandLogo
+                variant="horizontal"
+                sizeClass="h-8 w-8"
+                wordmarkHeightClass="h-[19px]"
+                tone="eco"
+              />
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Tutup menu"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#111111] bg-white hover:bg-[#F5F5F2]"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#17675F] shadow-sm hover:bg-[#DDF1EA]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -410,7 +501,7 @@ export function DashboardShell({
               aria-label="Semua menu SECOND LIFE"
             >
               <div className="space-y-1">
-                <p className="px-2 pb-1 text-[11px] font-bold tracking-wide text-[#4D4D46]">
+                <p className="px-2.5 pb-1 text-[11px] font-bold tracking-wider text-[#4B635E] uppercase">
                   Main Menu
                 </p>
                 {PRIMARY_NAV.map((item) => {
@@ -420,25 +511,28 @@ export function DashboardShell({
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => handleNav(item.tab)}
-                      className={`flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-bold transition-colors ${
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        handlePrimaryNavClick(item.id);
+                      }}
+                      className={`flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors ${
                         active
-                          ? 'border-2 border-[#111111] bg-[#00DCC4] text-[#111111]'
-                          : 'border-2 border-transparent text-[#111111] hover:bg-[#F5F5F2]'
+                          ? 'bg-[#DDF1EA] text-[#17675F]'
+                          : 'text-[#133A35] hover:bg-[#F4F7F6]'
                       }`}
                     >
-                      <Icon className="h-4 w-4 shrink-0" />
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#17675F]' : 'text-[#287A70]'}`} />
                       {item.label}
                     </button>
                   );
                 })}
               </div>
 
-              <div className="space-y-1 border-t border-[#111111]/10 pt-4">
-                <p className="px-2 pb-1 text-[11px] font-bold tracking-wide text-[#4D4D46]">
+              <div className="space-y-1 border-t border-[#17675F]/10 pt-4">
+                <p className="px-2.5 pb-1 text-[11px] font-bold tracking-wider text-[#4B635E] uppercase">
                   Categories
                 </p>
-                {DRAWER_CATEGORY_LINKS.map((cat) => {
+                {CATEGORY_QUICK_ITEMS.map((cat) => {
                   const Icon = cat.icon;
                   const active = activeTab === 'category' && selectedGroup === cat.group;
                   return (
@@ -446,22 +540,22 @@ export function DashboardShell({
                       key={cat.group}
                       type="button"
                       onClick={() => handleGroupNav(cat.group)}
-                      className={`flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold transition-colors ${
+                      className={`flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
                         active
-                          ? 'border-2 border-[#111111] bg-[#B8DED8] text-[#111111]'
-                          : 'border-2 border-transparent text-[#111111] hover:bg-[#F5F5F2]'
+                          ? 'bg-[#A5DCD0]/65 text-[#17675F]'
+                          : 'text-[#133A35] hover:bg-[#F4F7F6]'
                       }`}
                     >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      {cat.label}
+                      <Icon className="h-4 w-4 shrink-0 text-[#287A70]" />
+                      {cat.title}
                     </button>
                   );
                 })}
               </div>
 
-              <div className="space-y-1 border-t border-[#111111]/10 pt-4">
-                <p className="px-2 pb-1 text-[11px] font-bold tracking-wide text-[#4D4D46]">
-                  Tools &amp; Support
+              <div className="space-y-1 border-t border-[#17675F]/10 pt-4">
+                <p className="px-2.5 pb-1 text-[11px] font-bold tracking-wider text-[#4B635E] uppercase">
+                  Platform Tools
                 </p>
                 {DRAWER_EXTRA_MENU.map((item) => {
                   const Icon = item.icon;
@@ -473,26 +567,24 @@ export function DashboardShell({
                         ? unreadMessagesCount
                         : item.id === 'notifications' && notificationCount > 0
                           ? notificationCount
-                          : item.id === 'saved' && savedCount > 0
-                            ? savedCount
-                            : 0;
+                          : 0;
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => handleNav(item.id)}
-                      className={`flex min-h-[40px] w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-bold transition-colors ${
+                      className={`flex min-h-[40px] w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
                         active
-                          ? 'border-2 border-[#111111] bg-[#F2EBD2] text-[#111111]'
-                          : 'border-2 border-transparent text-[#111111] hover:bg-[#F5F5F2]'
+                          ? 'bg-[#E8DFC0]/75 text-[#17675F]'
+                          : 'text-[#133A35] hover:bg-[#F4F7F6]'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
-                        <Icon className="h-4 w-4 shrink-0" />
+                      <span className="flex items-center gap-3">
+                        <Icon className="h-4 w-4 shrink-0 text-[#287A70]" />
                         {item.label}
                       </span>
                       {badge > 0 && (
-                        <span className="font-mono text-[11px] font-extrabold text-[#F20B63] tabular-nums">
+                        <span className="font-mono text-[11px] font-bold text-[#F20B63] tabular-nums">
                           {badge}
                         </span>
                       )}
@@ -504,10 +596,10 @@ export function DashboardShell({
                   <button
                     type="button"
                     onClick={() => handleNav('admin')}
-                    className={`flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold ${
+                    className={`mt-1 flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-xs font-bold ${
                       activeTab === 'admin'
-                        ? 'border-2 border-[#111111] bg-[#111111] text-white'
-                        : 'border-2 border-[#111111] bg-[#F2EBD2] text-[#111111]'
+                        ? 'bg-[#17675F] text-white'
+                        : 'bg-[#E8DFC0]/80 text-[#17675F]'
                     }`}
                   >
                     <Shield className="h-4 w-4 shrink-0" />
@@ -517,54 +609,68 @@ export function DashboardShell({
               </div>
             </nav>
 
-            <div className="border-t-2 border-[#111111] bg-[#F5F5F2] p-4 text-xs">
-              <p className="font-bold text-[#111111]">{locationLabel}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-[#4D4D46]">
-                SECOND LIFE Agent membantu mencari opsi, keputusan tetap di tanganmu.
+            <div className="border-t border-[#17675F]/10 bg-[#F6F3E9] p-4 text-xs">
+              <p className="inline-flex items-center gap-1.5 font-bold text-[#17675F]">
+                <MapPin className="h-3.5 w-3.5 text-[#287A70]" />
+                {locationLabel}
+              </p>
+              <p className="mt-0.5 text-[11px] font-medium text-[#4B635E]">
+                Live. Explore. Be Yourself.
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {/* Konten Utama */}
-      <main className="pb-safe-nav mx-auto w-full max-w-7xl px-3 pt-5 sm:px-6 sm:pt-7">
+      {/* Main Content */}
+      <main className="pb-safe-nav mx-auto w-full max-w-7xl px-3.5 pt-4 sm:px-6 sm:pt-6">
         {children}
       </main>
 
-      {/* Bar Navigasi Bawah Khusus Smartphone (5 tab: Home, Explore, Add, Activity, Profile) */}
+      {/* Single Mobile Glass Bottom Navigation (Home, Explore, AI Agent, Saved, Profile) */}
       <nav
         aria-label="Navigasi bawah ponsel"
-        className="fixed right-0 bottom-0 left-0 z-30 border-t-2 border-[#111111] bg-white/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md md:hidden"
+        className="sl-glass-bottom-nav fixed right-0 bottom-0 left-0 z-30 pb-[env(safe-area-inset-bottom,0px)] md:hidden"
       >
-        <div className="grid h-15 grid-cols-5 items-center px-1">
+        <div className="grid h-16 grid-cols-5 items-center px-1">
           {PRIMARY_NAV.map((tab) => {
             const Icon = tab.icon;
             const active = tab.matchTabs.includes(activeTab);
+            const isAi = tab.id === 'ai';
             return (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => {
-                  if (tab.id === 'profile' && !user) {
-                    onOpenAuth();
-                  } else {
-                    handleNav(tab.tab);
-                  }
-                }}
-                className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
-                  active ? 'text-[#111111]' : 'text-[#4D4D46]'
+                onClick={() => handlePrimaryNavClick(tab.id)}
+                className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl transition-all duration-200 ${
+                  isAi
+                    ? 'text-[#17675F]'
+                    : active
+                      ? 'text-[#17675F]'
+                      : 'text-[#5B726D]'
                 }`}
               >
                 <span
-                  className={`flex h-7 w-11 items-center justify-center rounded-lg transition-colors ${
-                    active ? 'border-2 border-[#111111] bg-[#00DCC4]' : 'bg-transparent'
+                  className={`flex items-center justify-center rounded-full transition-all duration-200 ${
+                    isAi
+                      ? 'h-9 w-11 bg-gradient-to-br from-[#17675F] to-[#287A70] text-white shadow-[0_6px_16px_rgba(23,103,95,0.3)]'
+                      : active
+                        ? 'h-7 w-10 bg-[#DDF1EA] text-[#17675F]'
+                        : 'h-7 w-10 bg-transparent'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon
+                    className={`h-[18px] w-[18px] ${
+                      tab.id === 'favorites' && active ? 'fill-[#17675F]' : ''
+                    }`}
+                  />
                 </span>
-                <span className="text-[10px] font-bold leading-none whitespace-nowrap">
-                  {tab.label}
+                <span
+                  className={`text-[10px] leading-none whitespace-nowrap ${
+                    isAi || active ? 'font-bold text-[#17675F]' : 'font-medium'
+                  }`}
+                >
+                  {tab.mobileLabel}
                 </span>
               </button>
             );

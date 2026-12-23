@@ -18,7 +18,7 @@ const LOADING_MESSAGES: Record<
   { message: string; story: UpcycleStoryKey | 'rotate' }
 > = {
   app: {
-    message: 'Menyiapkan SECOND LIFE...',
+    message: 'Menyiapkan Second Life...',
     story: 'rotate',
   },
   search: {
@@ -563,32 +563,32 @@ export function SketchLoadingIndicator({
       className={`flex flex-col items-center ${compact ? 'gap-1.5' : 'gap-2.5'}`}
       aria-hidden="true"
     >
-      {/* Tiga titik aksen SECOND LIFE */}
-      <div className="flex items-center gap-2">
+      {/* Minimal teal dot indicator matching official Second Life palette */}
+      <div className="flex items-center gap-1.5">
         <span
-          className={`sl-dot-1 block rounded-full border-2 border-[#111111] bg-[#00DCC4] ${
-            compact ? 'h-2.5 w-2.5' : 'h-3 w-3'
+          className={`sl-dot-1 block rounded-full bg-[#17675F] ${
+            compact ? 'h-1.5 w-1.5' : 'h-2 w-2'
           }`}
         />
         <span
-          className={`sl-dot-2 block rounded-full border-2 border-[#111111] bg-[#F20B63] ${
-            compact ? 'h-2.5 w-2.5' : 'h-3 w-3'
+          className={`sl-dot-2 block rounded-full bg-[#287A70] ${
+            compact ? 'h-1.5 w-1.5' : 'h-2 w-2'
           }`}
         />
         <span
-          className={`sl-dot-3 block rounded-full border-2 border-[#111111] bg-[#8DBAB3] ${
-            compact ? 'h-2.5 w-2.5' : 'h-3 w-3'
+          className={`sl-dot-3 block rounded-full bg-[#A5DCD0] ${
+            compact ? 'h-1.5 w-1.5' : 'h-2 w-2'
           }`}
         />
       </div>
 
-      {/* Garis progres bersih bergerak halus */}
+      {/* Minimal teal indeterminate bar */}
       <div
-        className={`relative overflow-hidden rounded-full border-2 border-[#111111] bg-white ${
-          compact ? 'h-2 w-32' : 'h-2.5 w-48'
+        className={`relative overflow-hidden rounded-full bg-[#DDF1EA] ${
+          compact ? 'h-1 w-28' : 'h-1.5 w-44'
         }`}
       >
-        <div className="sl-progress-runner absolute inset-y-0 left-0 w-2/5 rounded-full bg-[#00DCC4]" />
+        <div className="sl-progress-runner absolute inset-y-0 left-0 w-2/5 rounded-full bg-[#287A70]" />
       </div>
     </div>
   );
@@ -680,61 +680,54 @@ export function SecondLifeLoadingScreen({
     <div
       role={error ? 'alert' : 'status'}
       aria-live="polite"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#F2EBD2] px-4 py-6 transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-b from-[#E8F6F3] via-white to-[#DDF1EA] px-6 py-8 transition-opacity duration-300 ${
         shouldShow ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
     >
-      {/* Dekorasi bintang sparkle ringan */}
-      <StarDoodle className="sl-star-sparkle pointer-events-none absolute top-10 left-10 h-6 w-6 opacity-60" />
-      <StarDoodle className="sl-star-sparkle pointer-events-none absolute right-10 bottom-10 h-5 w-5 opacity-50" />
+      {/* Subtle ambient glow behind centered logo */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute h-72 w-72 rounded-full bg-[#A5DCD0]/30 blur-3xl"
+      />
 
-      <div className="sketch-card relative flex w-full max-w-md flex-col items-center gap-5 rounded-3xl bg-white px-6 py-8 text-center sm:px-8 sm:py-10">
-        {/* Logo SECOND LIFE (rotasi lambat hanya saat loading) */}
+      <div className="relative flex w-full max-w-sm flex-col items-center gap-6 text-center">
         <BrandLogo
-          sizeClass="h-14 w-14"
-          subtitle="Material Rescue Agent"
+          variant="stacked"
+          sizeClass="h-28 w-auto sm:h-32"
           loadingSpin={!error}
         />
 
         {error ? (
-          <>
-            <LeafMascot className="h-16 w-16" />
-            <div className="space-y-1.5">
-              <h2 className="text-2xl font-extrabold leading-tight text-[#111111]">
-                Belum berhasil memuat
-              </h2>
-              <p className="text-sm font-medium leading-relaxed text-[#4D4D46]">
-                {error}
-              </p>
-            </div>
+          <div className="w-full rounded-3xl border border-[#287A70]/15 bg-white/90 p-6 shadow-[0_14px_38px_rgba(23,103,95,0.1)] backdrop-blur-md">
+            <h2 className="font-heading text-xl font-semibold text-[#17675F]">
+              Belum berhasil memuat
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#4B635E]">
+              {error}
+            </p>
             {onRetry && (
               <button
                 type="button"
                 onClick={onRetry}
-                className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#00DCC4] px-5 py-2.5 text-sm font-bold text-[#111111]"
+                className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#287A70] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#17675F]"
               >
                 <RefreshCw className="h-4 w-4" />
                 Coba Lagi
               </button>
             )}
-          </>
+          </div>
         ) : (
-          <>
-            <p className="max-w-xs text-sm font-medium leading-relaxed text-[#4D4D46]">
-              Sebentar ya, kami sedang menyiapkan semuanya untukmu.
-            </p>
-
-            <div className="w-full rounded-2xl border-2 border-[#111111] bg-[#F2EBD2]/70 px-4 py-5">
-              <UpcycleMorphIllustration story={cfg.story} showCaption />
-            </div>
-
-            <div className="space-y-2.5">
-              <p className="font-hand text-2xl leading-none text-[#111111]">
+          <div className="flex flex-col items-center gap-3.5">
+            <SketchLoadingIndicator />
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-[#17675F]">
                 {cfg.message}
               </p>
-              <SketchLoadingIndicator />
+              <p className="text-xs font-medium tracking-wide text-[#287A70]/80">
+                Live. Explore. Be Yourself.
+              </p>
             </div>
-          </>
+          </div>
         )}
       </div>
     </div>

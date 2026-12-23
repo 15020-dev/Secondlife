@@ -134,8 +134,10 @@ function MaterialRescueShowcase() {
       {/* Brand header */}
       <div className="flex flex-col items-start gap-3">
         <BrandLogo
-          sizeClass="h-14 w-14"
+          variant="stacked"
+          sizeClass="h-24 w-auto"
           subtitle="Material Rescue Agent"
+          tone="eco"
         />
         <h2 className="max-w-md text-3xl font-extrabold leading-tight tracking-tight text-[#111111] xl:text-4xl [text-wrap:balance]">
           Give unused materials a{' '}
@@ -451,7 +453,12 @@ export function AuthPage({
         <div className="mx-auto w-full max-w-md lg:col-span-6 lg:max-w-[490px]">
           {/* Mobile / Tablet brand header */}
           <div className="mb-5 flex flex-col items-center gap-3 text-center lg:hidden">
-            <BrandLogo sizeClass="h-12 w-12" subtitle="Material Rescue Agent" />
+            <BrandLogo
+              variant="stacked"
+              sizeClass="h-20 w-auto"
+              subtitle="Material Rescue Agent"
+              tone="eco"
+            />
             <div className="sketch-card-sm w-full max-w-xs overflow-hidden rounded-2xl bg-[#F2EBD2]">
               <img
                 src={GENERATED_IMAGES.heroCircular}

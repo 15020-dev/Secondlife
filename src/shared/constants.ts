@@ -1,4 +1,10 @@
 export const GENERATED_IMAGES = {
+  heroEcoCity: '/src/assets/images/hero_second_life_city_1798044778178.jpg',
+  catTextileDrape: '/src/assets/images/cat_textile_drape_1798044778105.jpg',
+  cardTextile: '/src/assets/images/card_textile_fabrics_1798044777512.jpg',
+  cardOrganic: '/src/assets/images/card_organic_produce_1798044777465.jpg',
+  cardService: '/src/assets/images/card_service_handshake_1798044779240.jpg',
+  ctaOceanIsland: '/src/assets/images/cta_ocean_island_1798044778494.jpg',
   heroCircular: '/src/assets/images/hero_circular_transformation_1797929925189.jpg',
   aiAgent: '/src/assets/images/ai_rescue_agent_illustration_1797929924179.jpg',
   catItems: '/src/assets/images/category_items_art_1797929926670.jpg',

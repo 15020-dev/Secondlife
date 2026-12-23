@@ -748,17 +748,17 @@ export function MaterialIntelligenceView({
               <div className="sketch-card relative flex flex-col items-center gap-4 overflow-hidden rounded-3xl bg-white p-10 text-center">
                 <div
                   aria-hidden="true"
-                  className="sl-scan-line pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#00DCC4] shadow-[0_0_12px_rgba(0,220,196,0.8)]"
+                  className="sl-scan-line pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#287A70] shadow-[0_0_12px_rgba(40,122,112,0.55)]"
                 />
-                <BrandLogo sizeClass="h-14 w-14" showWordmark={false} loadingSpin />
-                <p className="text-xl font-extrabold text-[#111111]">
+                <BrandLogo variant="mark" sizeClass="h-14 w-14" loadingSpin />
+                <p className="font-heading text-xl font-semibold text-[#17675F]">
                   Sedang menganalisis material...
                 </p>
-                <p className="max-w-sm text-xs font-medium text-[#4D4D46]">
+                <p className="max-w-sm text-xs font-medium text-[#4B635E]">
                   Menjalankan klasifikasi, pengecekan keamanan khusus, dan penyusunan rekomendasi dari database nyata.
                 </p>
-                <div className="relative h-2 w-48 overflow-hidden rounded-full border-2 border-[#111111] bg-[#F5F5F2]">
-                  <div className="sl-progress-runner absolute inset-y-0 left-0 w-2/5 rounded-full bg-[#00DCC4]" />
+                <div className="relative h-1.5 w-48 overflow-hidden rounded-full bg-[#DDF1EA]">
+                  <div className="sl-progress-runner absolute inset-y-0 left-0 w-2/5 rounded-full bg-[#287A70]" />
                 </div>
               </div>
             )}

@@ -2,45 +2,56 @@
 @custom-variant dark (&:where(.sl-dark, .sl-dark *));
 
 @theme {
-  /* SECOND LIFE Brand Identity Color System */
+  /* Second Life Official Logo Brand Color System */
+  --color-deep-teal: #17675F;
+  --color-ocean-teal: #287A70;
+  --color-mint-eco: #A5DCD0;
+  --color-aqua-mist: #DDF1EA;
+  --color-light-aqua: #E8F6F3;
+  --color-cream-eco: #F6F3E9;
+  --color-muted-pink: #D9AEBB;
+  --color-warm-beige: #E8DFC0;
+
+  /* Core semantic palette (backward-compatible with existing views) */
   --color-ink: #111111;
-  --color-ink-soft: #3F3F3A;
-  --color-cream: #F2EBD2;
-  --color-cream-soft: #F9F5E8;
-  --color-cyan-brand: #00DCC4;
-  --color-cyan-deep: #00B5A1;
+  --color-ink-soft: #3B524E;
+  --color-cream: #F6F3E9;
+  --color-cream-soft: #FCFBF7;
+  --color-cyan-brand: #287A70;
+  --color-cyan-deep: #17675F;
   --color-magenta-brand: #F20B63;
   --color-magenta-soft: #FDE5EE;
-  --color-mint-soft: #B8DED8;
-  --color-mint-pale: #DCEEEB;
-  --color-teal-muted: #8DBAB3;
+  --color-mint-soft: #A5DCD0;
+  --color-mint-pale: #DDF1EA;
+  --color-teal-muted: #7FB8AC;
   --color-surface: #FFFFFF;
-  --color-gray-soft: #F5F5F2;
+  --color-gray-soft: #F3F8F6;
   --color-danger: #D12C4A;
   --color-danger-soft: #FDE8EC;
 
-  /* Backward-compatible semantic aliases (mapped cleanly to new brand system) */
-  --color-mint-bg: #F2EBD2;
-  --color-sidebar-teal: #8DBAB3;
-  --color-items-teal: #00DCC4;
-  --color-items-teal-dark: #00B5A1;
-  --color-food-cream: #F2EBD2;
-  --color-food-cream-dark: #E6DAB4;
-  --color-service-pink: #F20B63;
-  --color-service-pink-dark: #CF0853;
-  --color-forest: #111111;
-  --color-primary: #00DCC4;
-  --color-primary-hover: #00B5A1;
-  --color-mint: #DCEEEB;
-  --color-canvas: #F2EBD2;
-  --color-muted: #4D4D46;
-  --color-line: #111111;
-  --color-warning: #F2EBD2;
+  /* Legacy aliases preserved for secondary dashboard screens */
+  --color-mint-bg: #DDF1EA;
+  --color-sidebar-teal: #7FB8AC;
+  --color-items-teal: #287A70;
+  --color-items-teal-dark: #17675F;
+  --color-food-cream: #E8DFC0;
+  --color-food-cream-dark: #D6CAA5;
+  --color-service-pink: #D9AEBB;
+  --color-service-pink-dark: #B68293;
+  --color-forest: #17675F;
+  --color-primary: #287A70;
+  --color-primary-hover: #17675F;
+  --color-mint: #DDF1EA;
+  --color-canvas: #F6F3E9;
+  --color-muted: #4B635E;
+  --color-line: #17675F;
+  --color-warning: #E8DFC0;
 
-  /* Typography: Plus Jakarta Sans primary, Patrick Hand accent only */
-  --font-sans: "Plus Jakarta Sans", "Nunito", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Plus Jakarta Sans", "Nunito", ui-sans-serif, system-ui, sans-serif;
-  --font-hand: "Patrick Hand", cursive, sans-serif;
+  /* Typography: Poppins headings + Plus Jakarta Sans UI/body + Fraunces editorial accent + JetBrains Mono data */
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Poppins", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-hand: "Poppins", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -48,15 +59,19 @@
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
-    background-color: var(--color-cream);
-    color: var(--color-ink);
+    background-color: #E8F6F3;
+    color: #133A35;
     overflow-x: hidden;
   }
 
   body {
-    background-color: var(--color-cream);
-    color: var(--color-ink);
+    background-color: #E8F6F3;
+    color: #133A35;
     overflow-x: hidden;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-heading);
   }
 
   button,
@@ -65,22 +80,87 @@
   input,
   textarea {
     &:focus-visible {
-      outline: 2px solid #00DCC4;
+      outline: 2px solid #287A70;
       outline-offset: 2px;
     }
   }
 }
 
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+.font-editorial {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
 .font-hand {
-  font-family: var(--font-hand);
-  letter-spacing: 0.015em;
+  font-family: var(--font-heading);
+  letter-spacing: -0.015em;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Modern Editorial + Scrapbook Surface System (cleaner outlines & refined depth) */
+/* Official Second Life Eco-Tech Glassmorphism & Soft Elevation Surfaces */
+.sl-eco-canvas {
+  background:
+    radial-gradient(circle at 8% 4%, rgba(221, 241, 234, 0.96) 0%, transparent 45%),
+    radial-gradient(circle at 92% 10%, rgba(217, 174, 187, 0.22) 0%, transparent 40%),
+    radial-gradient(circle at 50% 60%, rgba(246, 243, 233, 0.94) 0%, transparent 65%),
+    linear-gradient(180deg, #E8F6F3 0%, #F6F3E9 48%, #DDF1EA 100%);
+}
+
+.sl-glass-header {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(40, 122, 112, 0.12);
+  box-shadow: 0 6px 26px rgba(23, 103, 95, 0.06);
+}
+
+.sl-glass-card {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 34px rgba(23, 103, 95, 0.08);
+}
+
+.sl-glass-pill {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 14px 40px rgba(23, 103, 95, 0.13);
+}
+
+.sl-eco-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(40, 122, 112, 0.11);
+  box-shadow: 0 8px 26px rgba(23, 103, 95, 0.06);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms ease;
+}
+
+.sl-eco-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 36px rgba(23, 103, 95, 0.12);
+  border-color: rgba(40, 122, 112, 0.28);
+}
+
+.sl-glass-bottom-nav {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(40, 122, 112, 0.12);
+  box-shadow: 0 -8px 30px rgba(23, 103, 95, 0.08);
+}
+
+/* Soft hairline framing for existing shared SketchItemCard & secondary views */
 .sketch-card {
   border: 2px solid #111111;
   box-shadow: 3px 3px 0px #111111;
@@ -172,6 +252,28 @@
   }
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes slFadeInLogo {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes slLogoBreath {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.028);
+    opacity: 0.94;
   }
 }
 
@@ -310,6 +412,11 @@
 
 .sl-logo-spin-slow {
   animation: slLogoSpinSlow 14s linear infinite;
+}
+
+.sl-fade-in-logo {
+  animation: slFadeInLogo 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards,
+    slLogoBreath 3.2s ease-in-out 700ms infinite;
 }
 
 .sl-star-sparkle {
@@ -528,14 +635,18 @@ html.sl-dark textarea::placeholder {
   .sl-page-enter,
   .sl-stagger-item,
   .sl-marker-pulse,
-  .sl-drawer-in {
+  .sl-drawer-in,
+  .sl-fade-in-logo,
+  .sl-ai-drawer-enter,
+  .sl-ai-backdrop-enter {
     animation: none !important;
     opacity: 1 !important;
   }
   .sketch-btn,
   .sl-card-interactive,
   .sl-input-focus,
-  .sl-reveal {
+  .sl-reveal,
+  .sl-ai-cta-btn {
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
@@ -544,3 +655,54 @@ html.sl-dark textarea::placeholder {
     scroll-behavior: auto;
   }
 }
+
+/* Eco-Tech AI Agent Futuristic CTA & Smooth Overlay Drawer */
+.sl-ai-cta-btn {
+  background: linear-gradient(135deg, #17675F 0%, #217268 50%, #287A70 100%);
+  border: 1px solid rgba(165, 220, 208, 0.72);
+  box-shadow:
+    0 12px 32px rgba(23, 103, 95, 0.34),
+    0 0 0 1px rgba(221, 241, 234, 0.25) inset,
+    0 0 22px rgba(165, 220, 208, 0.32);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 180ms ease;
+}
+
+.sl-ai-cta-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.04);
+  box-shadow:
+    0 18px 40px rgba(23, 103, 95, 0.42),
+    0 0 0 1px rgba(221, 241, 234, 0.55) inset,
+    0 0 30px rgba(165, 220, 208, 0.52);
+}
+
+.sl-ai-cta-btn:active {
+  transform: translateY(0px) scale(0.985);
+}
+
+@keyframes slAiBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slAiDrawerIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sl-ai-backdrop-enter {
+  animation: slAiBackdropIn 180ms ease-out forwards;
+}
+
+.sl-ai-drawer-enter {
+  animation: slAiDrawerIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+

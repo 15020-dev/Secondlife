@@ -209,15 +209,20 @@ export function AuthModal({
         className="sketch-card animate-fade-up flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-[#F2EBD2]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b-2 border-[#111111] bg-white px-4 py-3 sm:px-5">
-          <BrandLogo sizeClass="h-8 w-8" />
+        <div className="flex items-center justify-between border-b border-[#287A70]/15 bg-gradient-to-r from-[#E8F6F3] to-white px-4 py-3 sm:px-5">
+          <BrandLogo
+            variant="horizontal"
+            sizeClass="h-8 w-8"
+            wordmarkHeightClass="h-[18px]"
+            tone="eco"
+          />
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup jendela masuk"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-[#111111] bg-[#DCEEEB] hover:bg-[#F2EBD2]"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#287A70]/20 bg-[#DDF1EA] text-[#17675F] transition-colors hover:bg-[#A5DCD0]"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 

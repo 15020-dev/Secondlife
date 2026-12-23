@@ -55,7 +55,11 @@ import {
   listUserAgentApprovals,
   runOrchestratedAgent,
 } from './src/server/agent/orchestrator.ts';
-import { getAgentProviderStatus } from './src/server/agent/adapter.ts';
+import {
+  callDeepSeekChat,
+  getAgentProviderStatus,
+  getDeepSeekConfig,
+} from './src/server/agent/adapter.ts';
 import { AGENT_TOOL_REGISTRY } from './src/server/agent/tools.ts';
 import type { AgentConversationState } from './src/server/ruleBasedAgent.ts';
 import { TRACKING_STAGES, normalizeLocation } from './src/shared/constants.ts';
@@ -257,6 +261,246 @@ app.post('/api/public/contact', async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Gagal menyimpan pesan kontak:', error);
     res.status(500).json({ error: 'Gagal mengirim pesan. Silakan coba lagi.' });
+  }
+});
+
+// Status AI Assistant publik (jujur: DeepSeek aktif atau discovery lokal)
+app.get('/api/public/agent/status', (_req: Request, res: Response) => {
+  res.json({
+    providerStatus: getAgentProviderStatus(),
+  });
+});
+
+// Chat AI Assistant publik read-only (hanya membaca katalog nyata non-demo, tanpa PII/telepon, tanpa tulis DB)
+const publicAgentLimiter = createRateLimiter({ windowMs: 60_000, max: 25 });
+app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res: Response) => {
+  try {
+    const schema = z.object({
+      message: z.string().trim().min(1, 'Tulis pertanyaanmu terlebih dahulu.').max(600),
+      location: z.string().trim().max(80).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Pertanyaan masih kosong atau terlalu panjang.' });
+      return;
+    }
+
+    const rawMsg = parsed.data.message;
+    const msgLower = rawMsg.toLowerCase();
+
+    // Deteksi kategori utama Second Life (TEXTILE / ORGANIC / SERVICE)
+    let detectedCategory: 'TEXTILE' | 'ORGANIC' | 'SERVICE' | 'ALL' = 'ALL';
+    if (/(kain|textile|tekstil|tenun|katun|linen|baju|pakaian|fashion|perca|busana|sarung|tas kain)/i.test(msgLower)) {
+      detectedCategory = 'TEXTILE';
+    } else if (/(organik|organic|pangan|makanan|sayur|buah|kompos|alami|food|herbal|eco food)/i.test(msgLower)) {
+      detectedCategory = 'ORGANIC';
+    } else if (/(jasa|service|layanan|jahit|penjahit|perbaikan|reparasi|angkut|kirim|upcycl|pengolah|tailor|craft)/i.test(msgLower)) {
+      detectedCategory = 'SERVICE';
+    }
+
+    const categoryGroupMap: Record<'TEXTILE' | 'ORGANIC' | 'SERVICE', string> = {
+      TEXTILE: 'ITEMS',
+      ORGANIC: 'FOOD',
+      SERVICE: 'SERVICE',
+    };
+
+    // Deteksi lokasi
+    const rawLoc = (parsed.data.location || '').trim().toLowerCase();
+    let detectedLocationLabel = 'Samarinda & Kalimantan';
+    let locNeedle = '';
+    if (msgLower.includes('balikpapan')) {
+      detectedLocationLabel = 'Balikpapan';
+      locNeedle = 'balikpapan';
+    } else if (msgLower.includes('samarinda')) {
+      detectedLocationLabel = 'Samarinda';
+      locNeedle = 'samarinda';
+    } else if (msgLower.includes('kalimantan') || msgLower.includes('kaltim')) {
+      detectedLocationLabel = 'Kalimantan';
+      locNeedle = '';
+    } else if (rawLoc && rawLoc !== 'semua' && rawLoc !== 'all_kalimantan') {
+      if (rawLoc === '64.72' || rawLoc === 'samarinda') {
+        detectedLocationLabel = 'Samarinda';
+        locNeedle = 'samarinda';
+      } else if (rawLoc === '64.71' || rawLoc === 'balikpapan') {
+        detectedLocationLabel = 'Balikpapan';
+        locNeedle = 'balikpapan';
+      }
+    }
+
+    // Ambil data NYATA publik (non-demo, non-draft, user aktif, tanpa nomor telepon)
+    const liveRows = await db
+      .select({
+        id: materials.id,
+        name: materials.name,
+        category: materials.category,
+        materialType: materials.materialType,
+        listingGroup: materials.listingGroup,
+        quantity: materials.quantity,
+        unit: materials.unit,
+        condition: materials.condition,
+        location: materials.location,
+        isFree: materials.isFree,
+        priceAmount: materials.priceAmount,
+        imageUrl: materials.imageUrl,
+        description: materials.description,
+        ownerName: users.name,
+        availabilityStatus: materials.availabilityStatus,
+      })
+      .from(materials)
+      .innerJoin(users, eq(materials.ownerId, users.id))
+      .where(
+        and(
+          eq(materials.isDemo, false),
+          eq(materials.isDraft, false),
+          eq(users.isDemo, false),
+          eq(users.isActive, true),
+        ),
+      )
+      .orderBy(desc(materials.createdAt))
+      .limit(80);
+
+    const stopWords = new Set([
+      'find', 'show', 'help', 'best', 'near', 'me', 'the', 'for', 'and', 'with',
+      'carikan', 'cari', 'saya', 'aku', 'butuh', 'mau', 'ingin', 'tolong', 'yang',
+      'di', 'dan', 'untuk', 'sekitar', 'produk', 'products', 'items', 'yang', 'ada',
+      'discover', 'recommend', 'alternatives', 'sustainable', 'eco', 'friendly',
+      'trusted', 'local', 'textile', 'tekstil', 'organic', 'organik', 'service', 'services', 'layanan', 'jasa',
+    ]);
+    const tokens = msgLower
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((t) => t.length >= 3 && !stopWords.has(t));
+
+    const scored = liveRows
+      .filter((row) => {
+        if (detectedCategory !== 'ALL' && row.listingGroup !== categoryGroupMap[detectedCategory]) {
+          return false;
+        }
+        if (locNeedle && !row.location.toLowerCase().includes(locNeedle)) {
+          return false;
+        }
+        return true;
+      })
+      .map((row) => {
+        const hay = `${row.name} ${row.category} ${row.materialType} ${row.description} ${row.location}`.toLowerCase();
+        const score = tokens.reduce((acc, tok) => acc + (hay.includes(tok) ? 1 : 0), 0);
+        return { row, score };
+      });
+
+    const filtered = tokens.length > 0 && scored.some((s) => s.score > 0)
+      ? scored.filter((s) => s.score > 0).sort((a, b) => b.score - a.score).map((s) => s.row)
+      : scored.map((s) => s.row);
+
+    const matchedItems = filtered.slice(0, 6);
+
+    // Hitung kebutuhan terbuka nyata sebagai konteks
+    const openNeedsCountRows = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(materialRequests)
+      .where(and(eq(materialRequests.isDemo, false), eq(materialRequests.status, 'open')));
+    const openNeedsCount = openNeedsCountRows[0]?.count ?? 0;
+
+    const categoryLabel =
+      detectedCategory === 'TEXTILE'
+        ? 'Textile'
+        : detectedCategory === 'ORGANIC'
+          ? 'Organic'
+          : detectedCategory === 'SERVICE'
+            ? 'Service'
+            : 'Textile, Organic & Service';
+
+    const providerStatus = getAgentProviderStatus();
+    let reply = '';
+    let usedLlm = false;
+
+    const deterministicSummary = (() => {
+      if (matchedItems.length > 0) {
+        const names = matchedItems.slice(0, 3).map((m) => `"${m.name}"`).join(', ');
+        return `Saya menemukan ${matchedItems.length} listing nyata di kategori ${categoryLabel} (${detectedLocationLabel}), termasuk ${names}. Kamu bisa membuka detailnya langsung di bawah atau menyaring lebih lanjut di halaman Explore.`;
+      }
+      if (liveRows.length === 0) {
+        if (detectedCategory === 'TEXTILE') {
+          return `Saat ini katalog publik Second Life di ${detectedLocationLabel} belum memiliki listing Textile aktif yang diunggah pengguna (total ${openNeedsCount} kebutuhan terbuka tercatat). Kamu bisa menjelajahi halaman Explore, mendaftarkan sisa kain pertamamu agar langsung terhubung dengan pengrajin, atau masuk ke akun untuk memakai fitur analisis & pencocokan lengkap.`;
+        }
+        if (detectedCategory === 'ORGANIC') {
+          return `Saat ini belum ada listing Organic aktif di database publik Second Life untuk wilayah ${detectedLocationLabel}. Kamu dapat membantu memulai ekosistem dengan menambahkan produk pangan/bahan organik terpisah atau memantau kategori Organic di halaman Explore.`;
+        }
+        if (detectedCategory === 'SERVICE') {
+          return `Saat ini belum ada mitra Service aktif yang terpublikasi di database Second Life untuk wilayah ${detectedLocationLabel}. Kamu bisa mendaftarkan layanan jahit, upcycling, atau pengiriman agar mudah ditemukan pengguna lain di Samarinda & Kalimantan.`;
+        }
+        return `Saat ini belum ada listing aktif yang dipublikasikan di database komunitas Second Life (${detectedLocationLabel}). Saya tetap jujur hanya menampilkan data nyata — tidak membuat produk fiktif. Kamu dapat mulai menjelajahi ekosistem di halaman Explore, mendaftarkan material/layanan pertama, atau masuk untuk menggunakan AI Material Analysis.`;
+      }
+      return `Belum ada listing ${categoryLabel} yang cocok dengan pencarianmu di ${detectedLocationLabel}. Saat ini tersedia ${liveRows.length} listing nyata di kategori lain — coba perluas wilayah ke seluruh Kalimantan atau telusuri halaman Explore.`;
+    })();
+
+    const llmCfg = getDeepSeekConfig();
+    if (llmCfg) {
+      try {
+        const dbSnapshot = matchedItems.length > 0
+          ? matchedItems.map((m) => `- ${m.name} | ${m.listingGroup} | ${m.category} | ${m.quantity} ${m.unit} | ${m.location} | ${m.isFree ? 'Gratis' : `Rp ${m.priceAmount ?? 0}`}`).join('\n')
+          : `(Tidak ada listing publik cocok. Total listing aktif di DB: ${liveRows.length}. Kebutuhan terbuka: ${openNeedsCount}.)`;
+        const llmRes = await callDeepSeekChat({
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Kamu adalah Second Life AI Agent, asisten ekosistem keberlanjutan (Textile, Organic, Service) di Samarinda & Kalimantan. Jawab hangat, ringkas (maksimal 3 kalimat), dalam bahasa yang dipakai pengguna (Bahasa Indonesia atau Inggris). WAJIB hanya merujuk data database yang diberikan. JANGAN pernah mengarang produk, harga, rating, atau ketersediaan palsu.',
+            },
+            {
+              role: 'user',
+              content: `Pertanyaan: "${rawMsg}"\nKategori terdeteksi: ${categoryLabel}\nLokasi: ${detectedLocationLabel}\nData database nyata:\n${dbSnapshot}`,
+            },
+          ],
+          temperature: 0.4,
+        });
+        if (llmRes.content?.trim()) {
+          reply = llmRes.content.trim();
+          usedLlm = true;
+        }
+      } catch (err) {
+        console.warn('Public DeepSeek fallback to deterministic DB reply:', err instanceof Error ? err.message : err);
+      }
+    }
+
+    if (!reply) reply = deterministicSummary;
+
+    const actions: Array<{ label: string; target: 'category' | 'map' | 'materials' | 'agent_full'; group?: 'ITEMS' | 'FOOD' | 'SERVICE' }> = [];
+    if (detectedCategory === 'TEXTILE') {
+      actions.push({ label: 'Explore Textile', target: 'category', group: 'ITEMS' });
+    } else if (detectedCategory === 'ORGANIC') {
+      actions.push({ label: 'Explore Organic', target: 'category', group: 'FOOD' });
+    } else if (detectedCategory === 'SERVICE') {
+      actions.push({ label: 'Explore Service', target: 'category', group: 'SERVICE' });
+    } else {
+      actions.push({ label: 'Explore Textile', target: 'category', group: 'ITEMS' });
+      actions.push({ label: 'Explore Organic', target: 'category', group: 'FOOD' });
+      actions.push({ label: 'Explore Service', target: 'category', group: 'SERVICE' });
+    }
+    if (matchedItems.length === 0) {
+      actions.push({ label: 'Add Listing', target: 'materials' });
+    }
+
+    res.json({
+      reply,
+      usedLlm,
+      providerMode: usedLlm ? providerStatus.mode : 'rule-based-local',
+      providerLabel: usedLlm ? providerStatus.label : 'Database Discovery (Local)',
+      detectedCategory,
+      detectedLocation: detectedLocationLabel,
+      totalLiveListings: liveRows.length,
+      openNeedsCount,
+      items: matchedItems,
+      actions,
+      followUpSuggestions:
+        detectedCategory === 'TEXTILE'
+          ? ['Discover organic products near me.', 'Find trusted local services.']
+          : detectedCategory === 'ORGANIC'
+            ? ['Find sustainable textile products.', 'Find trusted local services.']
+            : ['Find sustainable textile products.', 'Discover organic products near me.'],
+    });
+  } catch (error) {
+    console.error('Gagal memproses public AI agent chat:', error);
+    res.status(500).json({ error: 'Maaf, asisten belum dapat memproses pertanyaanmu saat ini.' });
   }
 });
 

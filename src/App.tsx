@@ -38,6 +38,7 @@ import { OverviewView } from './components/dashboard/OverviewView.tsx';
 import { ProfileView } from './components/dashboard/ProfileView.tsx';
 import { RequestsMatchingView } from './components/dashboard/RequestsMatchingView.tsx';
 import { RescueAgentView } from './components/dashboard/RescueAgentView.tsx';
+import { SecondLifeAiDrawer } from './components/SecondLifeAiDrawer.tsx';
 import { LeafMascot } from './components/SketchDoodles.tsx';
 import { SecondLifeLoadingScreen } from './components/SecondLifeLoader.tsx';
 
@@ -108,6 +109,8 @@ export default function App() {
   const [agentRequestId, setAgentRequestId] = useState<number | undefined>(
     undefined,
   );
+  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
+  const [aiPresetPrompt, setAiPresetPrompt] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
   // Google Maps Platform quota banner state (Case A Demo Key)
@@ -482,13 +485,17 @@ export default function App() {
   };
 
   const handleOpenAgent = (presetPrompt?: string, requestId?: number) => {
-    if (presetPrompt) setAgentGoal(presetPrompt);
-    setAgentRequestId(requestId);
-    if (session && user) {
+    // Jika dipanggil untuk matching kebutuhan spesifik & pengguna sudah login, buka workspace penuh
+    if (requestId && session && user) {
+      if (presetPrompt) setAgentGoal(presetPrompt);
+      setAgentRequestId(requestId);
       setActiveTab('agent');
-    } else {
-      setAuthModalOpen(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
     }
+    // Selain itu buka antarmuka Second Life AI Agent interaktif (publik & login)
+    setAiPresetPrompt(presetPrompt?.trim() ? presetPrompt.trim() : null);
+    setAiDrawerOpen(true);
   };
 
   const handleChangeTab = (tab: NavTab) => {
@@ -604,6 +611,7 @@ export default function App() {
         selectedGroup={selectedGroup}
         onChangeTab={handleChangeTab}
         onOpenGroup={handleOpenGroup}
+        onOpenAiAssistant={() => handleOpenAgent()}
         user={user}
         activeLocation={location}
         onOpenAuth={() => setAuthModalOpen(true)}
@@ -922,7 +930,39 @@ export default function App() {
           errorMessage={authError}
         />
 
-        {/* Toast Pemberitahuan Bertema SECOND LIFE */}
+        {/* Second Life AI Agent Interactive Chat Drawer (Public & Authenticated) */}
+        <SecondLifeAiDrawer
+          open={aiDrawerOpen}
+          onClose={() => setAiDrawerOpen(false)}
+          session={session}
+          user={user}
+          activeLocation={location}
+          presetPrompt={aiPresetPrompt}
+          onConsumePreset={() => setAiPresetPrompt(null)}
+          onOpenDetailById={(itemId) => {
+            const match = catalogItems.find((item) => item.id === itemId);
+            if (match) {
+              handleOpenDetail(match);
+            } else {
+              notify('Membuka halaman Explore untuk menampilkan detail listing.', 'success');
+              handleChangeTab('category');
+            }
+          }}
+          onNavigateGroup={(group) => handleOpenGroup(group)}
+          onNavigateTab={(tab) => handleChangeTab(tab as NavTab)}
+          onOpenScan={() => handleOpenScan('ITEMS')}
+          onOpenFullWorkspace={() => {
+            if (session && user) {
+              setActiveTab('agent');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              setAuthModalOpen(true);
+            }
+          }}
+          catalogItems={catalogItems}
+        />
+
+        {/* Toast Pemberitahuan Bertema Second Life */}
         {renderToast()}
       </DashboardShell>
     </>

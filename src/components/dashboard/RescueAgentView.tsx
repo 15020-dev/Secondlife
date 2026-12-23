@@ -101,7 +101,7 @@ function buildWelcomeMessage(user: ApiUser): ChatMessage {
   return {
     id: 'welcome',
     role: 'agent',
-    text: `Halo ${firstName}! Aku asisten SECOND LIFE yang langsung terhubung ke data barang komunitas di Samarinda dan Balikpapan. Ceritakan saja barang yang kamu cari, ingin ditawarkan, ide pemanfaatan, atau status permintaanmu — lokasimu sekarang tercatat di ${cityLabel}.`,
+    text: `Halo ${firstName}! Aku Second Life AI yang langsung terhubung ke data barang komunitas di Samarinda dan Balikpapan. Ceritakan saja barang yang kamu cari, ingin ditawarkan, ide pemanfaatan, atau status permintaanmu — lokasimu sekarang tercatat di ${cityLabel}.`,
     timestamp: new Date().toISOString(),
     followUpSuggestions: [],
   };
@@ -761,7 +761,7 @@ export function RescueAgentView({
               {providerStatus?.label || 'Asisten SECOND LIFE'} · Samarinda &amp; Balikpapan
             </p>
             <h1 className="font-hand text-4xl leading-none sm:text-[42px]">
-              SECOND LIFE Agent
+              Second Life AI Workspace
             </h1>
             <p className="mt-1 text-xs font-bold leading-relaxed text-white/95">
               Membantu cari barang, cek ketersediaan, memberi ide pemanfaatan, dan menyiapkan permintaan dengan persetujuanmu.
