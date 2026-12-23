@@ -1,0 +1,312 @@
+export type AgentProviderMode = 'deepseek' | 'openai-compatible' | 'rule-based-local';
+
+export interface AgentProviderStatus {
+  mode: AgentProviderMode;
+  label: string;
+  providerName: string;
+  modelName: string | null;
+  isLlmActive: boolean;
+  isVisionConfigured: boolean;
+  disclaimer: string;
+}
+
+export interface DeepSeekConfig {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+}
+
+export const DEFAULT_DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
+export const DEFAULT_DEEPSEEK_MODEL = 'deepseek-chat';
+
+export function getDeepSeekConfig(): DeepSeekConfig | null {
+  const apiKey = process.env['DEEPSEEK_API_KEY']?.trim();
+  if (apiKey && apiKey !== 'MY_DEEPSEEK_API_KEY') {
+    const rawBase = process.env['DEEPSEEK_BASE_URL']?.trim() || DEFAULT_DEEPSEEK_BASE_URL;
+    const baseUrl = rawBase.replace(/\/+$/, '');
+    const model = process.env['DEEPSEEK_MODEL']?.trim() || DEFAULT_DEEPSEEK_MODEL;
+    return { apiKey, baseUrl, model };
+  }
+
+  const llmKey = process.env['LLM_API_KEY']?.trim();
+  const llmBase = process.env['LLM_BASE_URL']?.trim();
+  if (llmKey && llmBase) {
+    return {
+      apiKey: llmKey,
+      baseUrl: llmBase.replace(/\/+$/, ''),
+      model: process.env['LLM_MODEL']?.trim() || DEFAULT_DEEPSEEK_MODEL,
+    };
+  }
+  return null;
+}
+
+export interface DeepSeekToolCall {
+  id: string;
+  type: 'function';
+  function: {
+    name: string;
+    arguments: string;
+  };
+}
+
+export interface DeepSeekChatMessage {
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content: string | null;
+  tool_calls?: DeepSeekToolCall[];
+  tool_call_id?: string;
+  name?: string;
+}
+
+export interface DeepSeekChatResult {
+  content: string;
+  reasoningContent: string;
+  toolCalls: DeepSeekToolCall[];
+  model: string;
+}
+
+let deepSeekQueue: Promise<void> = Promise.resolve();
+let lastDeepSeekFinishedAt = 0;
+const MIN_GAP_MS = 300;
+const MAX_429_RETRIES = 2;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runSerialized<T>(fn: () => Promise<T>): Promise<T> {
+  const prev = deepSeekQueue;
+  let release!: () => void;
+  deepSeekQueue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  await prev;
+  const elapsed = Date.now() - lastDeepSeekFinishedAt;
+  if (lastDeepSeekFinishedAt > 0 && elapsed < MIN_GAP_MS) {
+    await sleep(MIN_GAP_MS - elapsed);
+  }
+  try {
+    return await fn();
+  } finally {
+    lastDeepSeekFinishedAt = Date.now();
+    release();
+  }
+}
+
+export async function callDeepSeekChat(params: {
+  messages: DeepSeekChatMessage[];
+  tools?: Array<{
+    type: 'function';
+    function: {
+      name: string;
+      description: string;
+      parameters: Record<string, unknown>;
+    };
+  }>;
+  temperature?: number;
+  responseFormatJson?: boolean;
+  timeoutMs?: number;
+  modelOverride?: string;
+}): Promise<DeepSeekChatResult> {
+  const cfg = getDeepSeekConfig();
+  if (!cfg) {
+    throw new Error(
+      'DEEPSEEK_API_KEY belum dikonfigurasi pada server. Fitur konvensional (inventaris, pencocokan deterministik, agregasi, persetujuan, dan pelacakan) tetap berjalan normal.',
+    );
+  }
+
+  const model = params.modelOverride?.trim() || cfg.model;
+  const body: Record<string, unknown> = {
+    model,
+    messages: params.messages,
+  };
+
+  // deepseek-reasoner does not support custom temperature alongside reasoning
+  if (!model.toLowerCase().includes('reasoner') && typeof params.temperature === 'number') {
+    body['temperature'] = params.temperature;
+  }
+  if (params.tools && params.tools.length > 0) {
+    body['tools'] = params.tools;
+  }
+  if (params.responseFormatJson) {
+    body['response_format'] = { type: 'json_object' };
+  }
+
+  return runSerialized(async () => {
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt <= MAX_429_RETRIES; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), params.timeoutMs ?? 25_000);
+      try {
+        const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${cfg.apiKey}`,
+          },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+
+        if (res.status === 429 && attempt < MAX_429_RETRIES) {
+          const retryAfterRaw = res.headers.get('retry-after');
+          const retryAfterSec = retryAfterRaw ? Number(retryAfterRaw) : NaN;
+          const waitMs =
+            Number.isFinite(retryAfterSec) && retryAfterSec > 0
+              ? Math.min(5_000, Math.round(retryAfterSec * 1000))
+              : 1_200 * (attempt + 1);
+          await res.text().catch(() => '');
+          await sleep(waitMs);
+          continue;
+        }
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(
+            `DeepSeek API gagal (${res.status}): ${errText.slice(0, 220) || 'Tidak ada detail error.'}`,
+          );
+        }
+
+        const data = (await res.json()) as {
+          model?: string;
+          choices?: Array<{
+            message?: {
+              content?: string | null;
+              reasoning_content?: string | null;
+              tool_calls?: DeepSeekToolCall[];
+            };
+          }>;
+        };
+
+        const msg = data.choices?.[0]?.message;
+        return {
+          content: (msg?.content ?? '').trim(),
+          reasoningContent: (msg?.reasoning_content ?? '').trim(),
+          toolCalls: Array.isArray(msg?.tool_calls) ? msg!.tool_calls! : [],
+          model: data.model || model,
+        };
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error(String(err));
+        if (attempt === MAX_429_RETRIES || !lastError.message.includes('429')) {
+          throw lastError;
+        }
+        await sleep(1_200 * (attempt + 1));
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    throw lastError || new Error('DeepSeek API sibuk (batas permintaan paralel).');
+  });
+}
+
+export function getAgentProviderStatus(): AgentProviderStatus {
+  const cfg = getDeepSeekConfig();
+  if (cfg) {
+    const isExplicitDeepSeekKey = Boolean(
+      process.env['DEEPSEEK_API_KEY']?.trim() &&
+        process.env['DEEPSEEK_API_KEY']?.trim() !== 'MY_DEEPSEEK_API_KEY',
+    );
+    const isDeepSeek =
+      isExplicitDeepSeekKey ||
+      cfg.model.toLowerCase().includes('deepseek') ||
+      cfg.baseUrl.toLowerCase().includes('deepseek');
+
+    if (isDeepSeek) {
+      return {
+        mode: 'deepseek',
+        label: `Mode Agen AI Aktif (${cfg.model})`,
+        providerName: 'DeepSeek API',
+        modelName: cfg.model,
+        isLlmActive: true,
+        isVisionConfigured: false,
+        disclaimer:
+          'Jawaban dirangkum dengan bantuan model DeepSeek dari hasil pencarian database nyata. Untuk foto material, pemeriksaan visual langsung tetap diperlukan oleh manusia dan keputusan perubahan data menunggu persetujuanmu.',
+      };
+    }
+
+    return {
+      mode: 'openai-compatible',
+      label: `Mode Agen AI Aktif (${cfg.model})`,
+      providerName: 'OpenAI-Compatible LLM',
+      modelName: cfg.model,
+      isLlmActive: true,
+      isVisionConfigured: false,
+      disclaimer:
+        'Jawaban dirangkum menggunakan layanan LLM yang dikonfigurasi server dari hasil data nyata. Tindakan penyimpanan tetap memerlukan persetujuanmu.',
+    };
+  }
+
+  return {
+    mode: 'rule-based-local',
+    label: 'Mode Aturan Lokal (DeepSeek belum aktif)',
+    providerName: 'Mesin Aturan SECOND LIFE (Menunggu DEEPSEEK_API_KEY)',
+    modelName: null,
+    isLlmActive: false,
+    isVisionConfigured: false,
+    disclaimer:
+      'Agen berjalan menggunakan mesin aturan lokal dan query database langsung karena DEEPSEEK_API_KEY belum dikonfigurasi di server. Semua hasil berasal dari database nyata, dan tindakan perubahan data tetap menunggu persetujuanmu.',
+  };
+}
+
+export async function generateNaturalAgentReply(input: {
+  userMessage: string;
+  baseReply: string;
+  intent: string;
+  itemNames: string[];
+  location: string;
+}): Promise<{ reply: string; usedLlm: boolean }> {
+  const status = getAgentProviderStatus();
+  if (!status.isLlmActive) {
+    return { reply: input.baseReply, usedLlm: false };
+  }
+
+  const systemPrompt =
+    'Kamu adalah asisten SECOND LIFE (fokus MVP Samarinda, mendukung seluruh Kalimantan). ' +
+    'Rapikan balasan menjadi Bahasa Indonesia yang natural, ramah, ringkas, dan tidak berlebihan. ' +
+    'ATURAN KETAT: Jangan menambah barang, harga, stok, atau fakta baru di luar teks sumber. ' +
+    'Pertahankan angka, lokasi, dan nama barang persis seperti sumber.';
+
+  const userPrompt = [
+    `Pesan pengguna: "${input.userMessage}"`,
+    `Niat terdeteksi: ${input.intent}`,
+    `Lokasi: ${input.location}`,
+    `Barang ditemukan: ${input.itemNames.join(', ') || 'tidak ada'}`,
+    `Teks sumber fakta (WAJIB dipatuhi):`,
+    input.baseReply,
+  ].join('\n');
+
+  try {
+    if (status.mode === 'deepseek') {
+      const result = await callDeepSeekChat({
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        temperature: 0.3,
+        timeoutMs: 20_000,
+      });
+      if (result.content) return { reply: result.content, usedLlm: true };
+    } else if (status.mode === 'openai-compatible') {
+      const result = await callDeepSeekChat({
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        temperature: 0.3,
+        timeoutMs: 20_000,
+      });
+      if (result.content) return { reply: result.content, usedLlm: true };
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('429')) {
+      console.warn('DeepSeek/LLM sedang sibuk (batas paralel paket gratis). Menggunakan balasan aturan lokal.');
+    } else {
+      console.warn('DeepSeek/LLM adapter fallback ke rule-based lokal:', msg);
+    }
+  }
+
+  return { reply: input.baseReply, usedLlm: false };
+}

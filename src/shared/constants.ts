@@ -1,0 +1,437 @@
+export const GENERATED_IMAGES = {
+  heroCircular: '/src/assets/images/hero_circular_transformation_1797929925189.jpg',
+  aiAgent: '/src/assets/images/ai_rescue_agent_illustration_1797929924179.jpg',
+  catItems: '/src/assets/images/category_items_art_1797929926670.jpg',
+  catFood: '/src/assets/images/category_food_art_1797929925568.jpg',
+  catService: '/src/assets/images/category_service_art_1797929926051.jpg',
+  heroTextile: '/src/assets/images/hero_circular_textile_1797872404105.jpg',
+  cottonRemnants: '/src/assets/images/sample_cotton_remnants_1797872405448.jpg',
+  denimScraps: '/src/assets/images/sample_denim_scraps_1797872406053.jpg',
+  linenBatik: '/src/assets/images/sample_linen_batik_1797872405217.jpg',
+  craftStudio: '/src/assets/images/studio_upcycle_craft_1797872406835.jpg',
+} as const;
+
+export type ListingGroup = 'ITEMS' | 'FOOD' | 'SERVICE';
+export type ItemStatusKey = 'belum_tahu' | 'barang_bekas' | 'bahan_daur_ulang';
+
+export const LISTING_GROUP_META: Record<
+  ListingGroup,
+  {
+    title: string;
+    subtitle: string;
+    bg: string;
+    text: string;
+    description: string;
+  }
+> = {
+  ITEMS: {
+    title: 'ITEMS',
+    subtitle: 'Barang & material siap pakai ulang',
+    bg: '#B8DED8',
+    text: '#111111',
+    description: 'Material dan barang yang masih bisa dimanfaatkan kembali, diperbaiki, atau diolah menjadi produk baru.',
+  },
+  FOOD: {
+    title: 'FOOD',
+    subtitle: 'Makanan layak berbagi & organik kompos',
+    bg: '#F2EBD2',
+    text: '#111111',
+    description: 'Makanan layak dibagikan dan bahan organik yang dipisahkan untuk pengolahan kompos yang sesuai.',
+  },
+  SERVICE: {
+    title: 'SERVICE',
+    subtitle: 'Perbaikan, pengolahan & upcycling',
+    bg: '#F5F5F2',
+    text: '#111111',
+    description: 'Jasa perbaikan barang, pengolahan material, daur ulang, penjemputan, dan upcycling oleh warga.',
+  },
+};
+
+export const CATEGORY_TAXONOMY: Record<ListingGroup, readonly string[]> = {
+  ITEMS: [
+    'Plastik',
+    'Kertas dan kardus',
+    'Logam',
+    'Kaca',
+    'Tekstil',
+    'Kayu',
+    'Elektronik',
+    'Karet',
+    'Barang rumah tangga',
+    'Lainnya',
+  ],
+  FOOD: [
+    'Makanan berlebih layak dibagikan',
+    'Bahan makanan',
+    'Sisa organik untuk kompos',
+  ],
+  SERVICE: [
+    'Perbaikan barang',
+    'Pengolahan material',
+    'Daur ulang',
+    'Penjemputan material',
+    'Jasa kerajinan atau upcycling',
+  ],
+};
+
+export type HomeGroupFilter = 'SEMUA' | ListingGroup;
+
+export const HOME_GROUP_FILTERS: Array<{
+  key: HomeGroupFilter;
+  label: string;
+  bg: string;
+  text: string;
+}> = [
+  { key: 'SEMUA', label: 'Semua', bg: '#111111', text: '#FFFFFF' },
+  { key: 'ITEMS', label: 'Items', bg: '#B8DED8', text: '#111111' },
+  { key: 'FOOD', label: 'Food', bg: '#F2EBD2', text: '#111111' },
+  { key: 'SERVICE', label: 'Service', bg: '#F20B63', text: '#FFFFFF' },
+];
+
+export const ITEM_STATUS_FILTERS: Array<{ key: 'semua' | ItemStatusKey; label: string }> = [
+  { key: 'semua', label: 'Semua' },
+  { key: 'barang_bekas', label: 'Barang Bekas' },
+  { key: 'bahan_daur_ulang', label: 'Bahan Daur Ulang' },
+];
+
+export const ITEM_STATUS_LABELS: Record<string, string> = {
+  belum_tahu: 'Perlu Dicek',
+  barang_bekas: 'Barang Bekas',
+  bahan_daur_ulang: 'Bahan Daur Ulang',
+};
+
+export const ALLOWED_LOCATIONS = ['samarinda', 'balikpapan'] as const;
+export type SupportedLocation = string;
+
+export const LOCATION_LABELS: Record<string, string> = {
+  samarinda: 'Kota Samarinda',
+  balikpapan: 'Kota Balikpapan',
+  bontang: 'Kota Bontang',
+  pontianak: 'Kota Pontianak',
+  singkawang: 'Kota Singkawang',
+  palangkaraya: 'Kota Palangka Raya',
+  'palangka-raya': 'Kota Palangka Raya',
+  banjarmasin: 'Kota Banjarmasin',
+  banjarbaru: 'Kota Banjarbaru',
+  tarakan: 'Kota Tarakan',
+  semua: 'Semua Kalimantan',
+  all_kalimantan: 'Seluruh Pulau Kalimantan',
+};
+
+export const LOCATION_FULL_LABELS: Record<string, string> = {
+  samarinda: 'Kota Samarinda, Kalimantan Timur',
+  balikpapan: 'Kota Balikpapan, Kalimantan Timur',
+  bontang: 'Kota Bontang, Kalimantan Timur',
+  pontianak: 'Kota Pontianak, Kalimantan Barat',
+  singkawang: 'Kota Singkawang, Kalimantan Barat',
+  palangkaraya: 'Kota Palangka Raya, Kalimantan Tengah',
+  'palangka-raya': 'Kota Palangka Raya, Kalimantan Tengah',
+  banjarmasin: 'Kota Banjarmasin, Kalimantan Selatan',
+  banjarbaru: 'Kota Banjarbaru, Kalimantan Selatan',
+  tarakan: 'Kota Tarakan, Kalimantan Utara',
+  semua: 'Seluruh Pulau Kalimantan',
+};
+
+export const LOCATION_OPTIONS: Array<{ value: string; label: string; fullLabel: string; provinceId?: string; regencyId?: string }> = [
+  { value: '64.72', label: 'Kota Samarinda', fullLabel: 'Kota Samarinda, Kalimantan Timur', provinceId: '64', regencyId: '64.72' },
+  { value: '64.71', label: 'Kota Balikpapan', fullLabel: 'Kota Balikpapan, Kalimantan Timur', provinceId: '64', regencyId: '64.71' },
+  { value: '64.74', label: 'Kota Bontang', fullLabel: 'Kota Bontang, Kalimantan Timur', provinceId: '64', regencyId: '64.74' },
+  { value: '61.71', label: 'Kota Pontianak', fullLabel: 'Kota Pontianak, Kalimantan Barat', provinceId: '61', regencyId: '61.71' },
+  { value: '61.72', label: 'Kota Singkawang', fullLabel: 'Kota Singkawang, Kalimantan Barat', provinceId: '61', regencyId: '61.72' },
+  { value: '62.71', label: 'Kota Palangka Raya', fullLabel: 'Kota Palangka Raya, Kalimantan Tengah', provinceId: '62', regencyId: '62.71' },
+  { value: '63.71', label: 'Kota Banjarmasin', fullLabel: 'Kota Banjarmasin, Kalimantan Selatan', provinceId: '63', regencyId: '63.71' },
+  { value: '63.72', label: 'Kota Banjarbaru', fullLabel: 'Kota Banjarbaru, Kalimantan Selatan', provinceId: '63', regencyId: '63.72' },
+  { value: '65.71', label: 'Kota Tarakan', fullLabel: 'Kota Tarakan, Kalimantan Utara', provinceId: '65', regencyId: '65.71' },
+];
+
+export const LOCATION_FILTER_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'semua', label: 'Semua Kalimantan' },
+  { value: '61', label: 'Kalimantan Barat' },
+  { value: '62', label: 'Kalimantan Tengah' },
+  { value: '63', label: 'Kalimantan Selatan' },
+  { value: '64', label: 'Kalimantan Timur' },
+  { value: '65', label: 'Kalimantan Utara' },
+];
+
+export function normalizeLocation(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const clean = raw.trim().toLowerCase();
+  if (!clean || clean === 'semua' || clean === 'all_kalimantan') return null;
+  if (/^6[1-5](\.\d{2}){0,3}$/.test(clean)) return clean;
+  if (clean.includes('samarinda')) return 'samarinda';
+  if (clean.includes('balikpapan')) return 'balikpapan';
+  if (clean.includes('palangka raya') || clean.includes('palangkaraya')) return 'palangkaraya';
+  if (clean.includes('banjar baru') || clean.includes('banjarbaru')) return 'banjarbaru';
+  if (clean.includes('kota baru') || clean.includes('kotabaru')) return 'kotabaru';
+  return clean.replace(/^kota\s+|^kabupaten\s+|^kab\.\s*/i, '').trim() || null;
+}
+
+export function formatLocationLabel(raw: string | null | undefined, full = false): string {
+  if (!raw) return 'Pulau Kalimantan';
+  const clean = raw.trim();
+  const lower = clean.toLowerCase();
+  if (lower === 'semua' || lower === 'all_kalimantan') return 'Seluruh Pulau Kalimantan';
+  const opt = LOCATION_OPTIONS.find((o) => o.value === clean || o.regencyId === clean);
+  if (opt) return full ? opt.fullLabel : opt.label;
+  if (full && LOCATION_FULL_LABELS[lower]) return LOCATION_FULL_LABELS[lower];
+  if (LOCATION_LABELS[lower]) return LOCATION_LABELS[lower];
+  return clean
+    .replace(/\bPalangkaraya\b/gi, 'Palangka Raya')
+    .replace(/\bBanjar Baru\b/gi, 'Banjarbaru')
+    .replace(/\bKota Baru\b/gi, 'Kotabaru');
+}
+
+export const MATERIAL_CATEGORIES = [
+  'Tekstil',
+  'Kertas dan kardus',
+  'Plastik',
+  'Logam',
+  'Kaca',
+  'Kayu',
+  'Elektronik',
+  'Karet',
+  'Barang rumah tangga',
+  'Kain Perca',
+  'Kain Sisa Potong',
+  'Kain Denim Sisa',
+  'Linen & Tenun',
+  'Kain Batik Sisa',
+  'Lainnya',
+] as const;
+
+export const MATERIAL_TYPES = [
+  'Katun',
+  'Campuran Katun',
+  'Linen',
+  'Denim',
+  'Kardus',
+  'Plastik PET',
+  'Kayu Jati/Palet',
+  'Makanan Layak',
+  'Bahan Pangan',
+  'Organik Kompos',
+  'Layanan / Jasa',
+  'Belum Diketahui',
+] as const;
+
+export const CONDITION_OPTIONS = [
+  'Sangat Baik',
+  'Baik',
+  'Cukup',
+  'Perlu Pemilahan',
+  'Masih Segar & Layak',
+  'Khusus Kompos',
+  'Tersedia Sesuai Jadwal',
+] as const;
+
+export const CLEANLINESS_OPTIONS = [
+  'Bersih & Siap Pakai',
+  'Cukup Bersih',
+  'Perlu Dicuci',
+  'Kemasan Tertutup Rapi',
+  'Terpisah dari Sampah Basah',
+] as const;
+
+export const QUALITY_GRADES = ['A', 'B', 'C'] as const;
+
+export const AVAILABILITY_LABELS: Record<string, string> = {
+  available: 'Tersedia',
+  matched: 'Cocok',
+  pending_approval: 'Menunggu Persetujuan',
+  allocated: 'Dialokasikan',
+  in_transit: 'Dalam Pengiriman',
+  rescued: 'Diselamatkan',
+  unavailable: 'Tidak Tersedia',
+};
+
+export const PROPOSAL_STATUS_LABELS: Record<string, string> = {
+  pending_approval: 'Menunggu Persetujuan',
+  revision_requested: 'Perlu Revisi',
+  rejected: 'Ditolak',
+  approved: 'Disetujui',
+  preparing_distribution: 'Menyiapkan Distribusi',
+  in_transit: 'Dalam Pengiriman',
+  received: 'Diterima',
+  utilization_confirmed: 'Pemanfaatan Dikonfirmasi',
+  completed: 'Selesai',
+};
+
+export const TRACKING_STAGES = [
+  'Tersedia',
+  'Cocok',
+  'Menunggu Persetujuan',
+  'Disetujui',
+  'Menyiapkan Distribusi',
+  'Dalam Pengiriman',
+  'Diterima',
+  'Pemanfaatan Dikonfirmasi',
+  'Selesai',
+] as const;
+
+export const DEMO_PERSONAS = [
+  {
+    key: 'umkm_craft',
+    name: 'UMKM Craft Studio',
+    role: 'seeker' as const,
+    organization: 'UMKM Craft Studio (Simulasi)',
+    location: 'samarinda' as SupportedLocation,
+    shortLabel: 'UMKM Craft Studio',
+    roleLabel: 'Pencari barang',
+    summary: 'Butuh 8 kg kain katun bersih buat tas patchwork dan pouch.',
+  },
+  {
+    key: 'tailor_a',
+    name: 'Penjahit A — Sari Busana',
+    role: 'owner' as const,
+    organization: 'Penjahit A (Simulasi)',
+    location: 'samarinda' as SupportedLocation,
+    shortLabel: 'Penjahit A (2 kg)',
+    roleLabel: 'Menawarkan barang',
+    summary: 'Punya 2 kg sisa kain katun bersih warna lembut.',
+  },
+  {
+    key: 'tailor_b',
+    name: 'Penjahit B — Konveksi Harmoni',
+    role: 'owner' as const,
+    organization: 'Penjahit B (Simulasi)',
+    location: 'samarinda' as SupportedLocation,
+    shortLabel: 'Penjahit B (3 kg)',
+    roleLabel: 'Menawarkan barang',
+    summary: 'Punya 3 kg kain katun campuran bersih siap pakai.',
+  },
+  {
+    key: 'tailor_c',
+    name: 'Penjahit C — Atelier Lingkar',
+    role: 'owner' as const,
+    organization: 'Penjahit C (Simulasi)',
+    location: 'samarinda' as SupportedLocation,
+    shortLabel: 'Penjahit C (4 kg)',
+    roleLabel: 'Menawarkan barang',
+    summary: 'Punya 4 kg sisa kain katun dan motif geometris bersih.',
+  },
+] as const;
+
+export type DemoPersonaKey = (typeof DEMO_PERSONAS)[number]['key'];
+export type UserRole = 'owner' | 'seeker' | 'both';
+
+export function formatWeight(value: number, unit = 'kg'): string {
+  return `${Number(value).toLocaleString('id-ID', {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
+    maximumFractionDigits: 2,
+  })} ${unit}`;
+}
+
+export function formatPrice(isFree: boolean, priceAmount: number | null | undefined): string {
+  if (isFree) return 'Gratis';
+  if (priceAmount === null || priceAmount === undefined || priceAmount <= 0) return 'Belum ditentukan';
+  return `Rp ${priceAmount.toLocaleString('id-ID')}`;
+}
+
+export function formatDateId(iso: string | Date | null | undefined): string {
+  if (!iso) return '—';
+  const date = typeof iso === 'string' ? new Date(iso) : iso;
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+export function formatDateTimeId(iso: string | Date | null | undefined): string {
+  if (!iso) return '—';
+  const date = typeof iso === 'string' ? new Date(iso) : iso;
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function sanitizeImageSrc(url: string | null | undefined): string {
+  if (!url) return GENERATED_IMAGES.cottonRemnants;
+  if (url.startsWith('/src/assets/images/') || url.startsWith('data:image/')) {
+    return url;
+  }
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return url;
+    }
+  } catch {
+    return GENERATED_IMAGES.cottonRemnants;
+  }
+  return GENERATED_IMAGES.cottonRemnants;
+}
+
+export function getGroupColor(group: string | undefined): { bg: string; text: string } {
+  if (group === 'FOOD') return { bg: '#F2EBD2', text: '#111111' };
+  if (group === 'SERVICE') return { bg: '#FDE5EE', text: '#111111' };
+  return { bg: '#B8DED8', text: '#111111' };
+}
+
+export const AGENT_STEP_LABELS: Record<string, string> = {
+  search_materials: 'Mencari daftar barang yang tersedia',
+  get_material_requests: 'Membaca daftar kebutuhan komunitas',
+  evaluate_compatibility: 'Mengecek kecocokan bahan dan kondisi',
+  calculate_micro_aggregation: 'Menghitung penggabungan stok kecil',
+  create_rescue_proposal: 'Menyusun rencana penyaluran untuk ditinjau',
+  get_proposal_status: 'Mengecek status persetujuan dan pengiriman',
+  analyze_material_image: 'Mengamati foto barang yang diunggah',
+  approve_proposal: 'Menunggu persetujuan langsung dari pengguna',
+  reject_proposal: 'Menunggu keputusan langsung dari pengguna',
+  search_items: 'Mencari barang di database komunitas',
+  filter_by_location: 'Menyaring hasil sesuai lokasi',
+  check_availability: 'Memeriksa ketersediaan dan jumlah stok',
+  search_by_category: 'Mencari berdasarkan kategori barang',
+  find_alternatives: 'Mencari alternatif barang serupa',
+  get_listing_details: 'Membaca detail barang',
+  create_request: 'Menyimpan permintaan barang setelah konfirmasi',
+  create_inquiry: 'Mengirim permintaan barang setelah konfirmasi',
+  get_request_status: 'Mengecek status permintaan dan pesan',
+  get_reuse_recommendations: 'Menyusun saran pemanfaatan barang',
+  analyze_material: 'Menganalisis material yang dimasukkan',
+  detect_material_components: 'Memisahkan komponen pada material campuran',
+  classify_material: 'Mengelompokkan jenis material',
+  assess_material_condition: 'Menilai kondisi & kebersihan material',
+  check_special_handling: 'Memeriksa keamanan & risiko khusus',
+  sort_materials: 'Menentukan kelas pemilahan',
+  estimate_reuse_potential: 'Memperkirakan potensi pemanfaatan',
+  recommend_recycling_method: 'Menyusun rekomendasi beserta alasannya',
+  check_material_compatibility: 'Memeriksa kecocokan antar material',
+  search_material_needs: 'Mencari kebutuhan pengguna di database',
+  search_available_materials: 'Mencari penawaran barang yang tersedia',
+  calculate_quantity_match: 'Menghitung kecukupan jumlah material',
+  create_material_request: 'Menyiapkan permintaan menunggu persetujuan',
+  save_material_analysis: 'Menyimpan hasil analisis ke database',
+  match_materials: 'Mencocokkan kebutuhan dan ketersediaan',
+};
+
+export function getFriendlyAgentStepLabel(rawName: string): string {
+  const key = rawName.trim().toLowerCase();
+  return AGENT_STEP_LABELS[key] || 'Memeriksa data terbaru di aplikasi';
+}
+
+export function toFriendlyErrorMessage(
+  err: unknown,
+  fallback = 'Terjadi kendala sebentar. Coba ulangi lagi ya.',
+): string {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  if (!raw) return fallback;
+  if (
+    /status\s*\d{3}|kode\s*\d{3}|\/api\/|postgresql|sql|syntax error|econn|fetch failed|networkerror|json|undefined|null|stack|firebase\/|auth\//i.test(
+      raw,
+    )
+  ) {
+    if (/auth\/popup-closed-by-user/i.test(raw)) {
+      return 'Jendela masuk Google ditutup sebelum selesai.';
+    }
+    if (/auth\/network-request-failed/i.test(raw)) {
+      return 'Koneksi internet sedang terputus. Coba lagi sebentar.';
+    }
+    return fallback;
+  }
+  return raw;
+}

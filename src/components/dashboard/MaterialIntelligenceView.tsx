@@ -1,0 +1,1546 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  BarChart3,
+  Bot,
+  Camera,
+  CheckCircle2,
+  ClipboardCheck,
+  Edit3,
+  GitCompareArrows,
+  History,
+  Info,
+  Layers,
+  Loader2,
+  MapPin,
+  PackagePlus,
+  Recycle,
+  Search,
+  Send,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import {
+  decideAgentApprovalRequest,
+  type ApiUser,
+  type SessionConfig,
+} from '../../lib/api.ts';
+import {
+  checkPairwiseCompatibility,
+  convertAnalysisToDraft,
+  deleteSmartAnalysis,
+  fetchSmartAnalyses,
+  fetchSmartDashboard,
+  matchSmartAnalysis,
+  prepareSmartRequestApproval,
+  runSmartMaterialAnalysis,
+  saveSmartCorrection,
+  type SmartDashboardResponse,
+  type SmartMatchResponse,
+  type SmartMaterialAnalysisData,
+} from '../../lib/smartMaterialApi.ts';
+import {
+  formatDateTimeId,
+  formatLocationLabel,
+  getFriendlyAgentStepLabel,
+  LOCATION_OPTIONS,
+  toFriendlyErrorMessage,
+  type SupportedLocation,
+} from '../../shared/constants.ts';
+import {
+  CONTAMINATION_LEVEL_LABELS,
+  DAMAGE_LEVEL_LABELS,
+  getMaterialGroupDefinition,
+  getSortingClassDefinition,
+  MATERIAL_TAXONOMY_GROUPS,
+  SORTING_CLASSES,
+  type AnalysisMethod,
+  type ContaminationLevel,
+  type DamageLevel,
+  type MaterialGroupKey,
+  type SortingClassKey,
+} from '../../shared/materialTaxonomy.ts';
+import { BrandLogo } from '../BrandLogo.tsx';
+import { EmptyBoxMascot } from '../SketchDoodles.tsx';
+
+interface MaterialIntelligenceViewProps {
+  session: SessionConfig;
+  user: ApiUser;
+  onDataChanged: () => void;
+  onOpenMaterials: () => void;
+  onOpenAgent: (prompt?: string) => void;
+  onNotify: (msg: string, tone: 'success' | 'error') => void;
+}
+
+type IntelligenceTab = 'analyze' | 'dashboard' | 'history';
+
+const SAMPLE_PROMPTS = [
+  'Saya punya 15 kilogram kain sisa jahitan, sebagian masih bagus dan sebagian sudah rusak.',
+  'Ada 20 kg kardus bekas kering dan bersih di Samarinda, tidak sobek.',
+  'Aku punya banyak botol plastik PET dan kardus, tolong pilahkan.',
+  'Baterai bekas dan kaleng cat sisa rumah tangga, apakah aman dibagikan?',
+];
+
+export function MaterialIntelligenceView({
+  session,
+  user,
+  onDataChanged,
+  onOpenMaterials,
+  onOpenAgent,
+  onNotify,
+}: MaterialIntelligenceViewProps) {
+  const [tab, setTab] = useState<IntelligenceTab>('analyze');
+
+  // Analyzer inputs
+  const [method, setMethod] = useState<AnalysisMethod>('text');
+  const [inputText, setInputText] = useState('');
+  const [title, setTitle] = useState('');
+  const [imageDataUrl, setImageDataUrl] = useState('');
+  const [manualGroup, setManualGroup] = useState<MaterialGroupKey>('TEKSTIL');
+  const [manualSubcategory, setManualSubcategory] = useState('Katun');
+  const [quantity, setQuantity] = useState<string>('');
+  const [unit, setUnit] = useState('kg');
+  const [condition, setCondition] = useState('');
+  const [cleanliness, setCleanliness] = useState('');
+  const [damageLevel, setDamageLevel] = useState<DamageLevel>('unknown');
+  const [contaminationLevel, setContaminationLevel] = useState<ContaminationLevel>('unknown');
+  const [sizeNote, setSizeNote] = useState('');
+  const [location, setLocation] = useState<SupportedLocation>(
+    user.location === 'balikpapan' ? 'balikpapan' : 'samarinda',
+  );
+
+  // Active result & operations
+  const [analyzing, setAnalyzing] = useState(false);
+  const [activeResult, setActiveResult] = useState<SmartMaterialAnalysisData | null>(null);
+  const [matchBusy, setMatchBusy] = useState(false);
+  const [matchResult, setMatchResult] = useState<SmartMatchResponse | null>(null);
+  const [draftBusy, setDraftBusy] = useState(false);
+  const [pendingApproval, setPendingApproval] = useState<{
+    actionId: string;
+    title: string;
+    summary: string;
+  } | null>(null);
+  const [approvalBusy, setApprovalBusy] = useState(false);
+
+  // Correction modal/panel
+  const [editOpen, setEditOpen] = useState(false);
+  const [editGroup, setEditGroup] = useState<MaterialGroupKey>('UNKNOWN');
+  const [editSubcategory, setEditSubcategory] = useState('');
+  const [editSorting, setEditSorting] = useState<SortingClassKey>('NEEDS_VERIFICATION');
+  const [editNote, setEditNote] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+
+  // Dashboard state
+  const [dashboard, setDashboard] = useState<SmartDashboardResponse | null>(null);
+  const [dashLoading, setDashLoading] = useState(false);
+
+  // History & Compatibility state
+  const [historyItems, setHistoryItems] = useState<SmartMaterialAnalysisData[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyClassFilter, setHistoryClassFilter] = useState('SEMUA');
+
+  const [compA, setCompA] = useState({
+    materialGroup: 'KERTAS' as MaterialGroupKey,
+    subcategory: 'Kardus',
+    condition: 'Kering & bersih',
+    cleanliness: 'Bersih',
+    contaminationLevel: 'none' as ContaminationLevel,
+  });
+  const [compB, setCompB] = useState({
+    materialGroup: 'KERTAS' as MaterialGroupKey,
+    subcategory: 'Kardus',
+    condition: 'Basah & lembab',
+    cleanliness: 'Lembab',
+    contaminationLevel: 'medium' as ContaminationLevel,
+  });
+  const [compBusy, setCompBusy] = useState(false);
+  const [compResult, setCompResult] = useState<{
+    compatible: boolean;
+    score: number;
+    status: string;
+    reasons: string[];
+    warnings: string[];
+  } | null>(null);
+
+  const loadDashboard = useCallback(async () => {
+    setDashLoading(true);
+    try {
+      const data = await fetchSmartDashboard(session);
+      setDashboard(data);
+    } catch (err) {
+      onNotify(toFriendlyErrorMessage(err, 'Gagal memuat dashboard Material Intelligence.'), 'error');
+    } finally {
+      setDashLoading(false);
+    }
+  }, [session, onNotify]);
+
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const data = await fetchSmartAnalyses(session, {
+        search: historySearch.trim() || undefined,
+        sortingClass: historyClassFilter !== 'SEMUA' ? historyClassFilter : undefined,
+      });
+      setHistoryItems(data.items);
+    } catch (err) {
+      onNotify(toFriendlyErrorMessage(err, 'Gagal memuat riwayat analisis.'), 'error');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [session, historySearch, historyClassFilter, onNotify]);
+
+  useEffect(() => {
+    if (tab === 'dashboard') loadDashboard();
+    if (tab === 'history') loadHistory();
+  }, [tab, loadDashboard, loadHistory]);
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onNotify('Pilih file gambar (JPG, PNG, atau WebP).', 'error');
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      onNotify('Ukuran foto maksimal 3 MB agar analisis cepat.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setImageDataUrl(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAnalyze = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMatchResult(null);
+    setPendingApproval(null);
+    setEditOpen(false);
+
+    if (
+      (method === 'image' && !imageDataUrl) ||
+      ((method === 'text' || method === 'mixed') && !inputText.trim() && !imageDataUrl)
+    ) {
+      onNotify(
+        method === 'image'
+          ? 'Unggah foto material terlebih dahulu.'
+          : 'Tuliskan deskripsi material terlebih dahulu.',
+        'error',
+      );
+      return;
+    }
+
+    setAnalyzing(true);
+    try {
+      const res = await runSmartMaterialAnalysis(session, {
+        method,
+        title: title.trim() || undefined,
+        text: inputText.trim() || undefined,
+        imageDataUrl: imageDataUrl || undefined,
+        manualGroup: method === 'manual' ? manualGroup : undefined,
+        manualSubcategory: method === 'manual' ? manualSubcategory : undefined,
+        quantity: quantity ? Number(quantity) : undefined,
+        unit,
+        condition: condition.trim() || undefined,
+        cleanliness: cleanliness.trim() || undefined,
+        damageLevel,
+        contaminationLevel,
+        sizeNote: sizeNote.trim() || undefined,
+        location,
+        saveImmediately: true,
+      });
+      const merged: SmartMaterialAnalysisData = {
+        ...res.analysis,
+        id: res.saved?.id,
+        createdAt: res.saved?.createdAt,
+        trace: res.analysis.trace,
+      };
+      setActiveResult(merged);
+      setEditGroup(merged.materialGroup);
+      setEditSubcategory(merged.subcategory);
+      setEditSorting(merged.sortingClass);
+      onNotify('Analisis selesai dan tersimpan ke riwayatmu.', 'success');
+      if (tab === 'dashboard') loadDashboard();
+    } catch (err) {
+      onNotify(toFriendlyErrorMessage(err, 'Belum bisa menganalisis material saat ini.'), 'error');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleRunMatch = async (target: SmartMaterialAnalysisData) => {
+    if (!target.id) {
+      onNotify('Simpan hasil analisis terlebih dahulu.', 'error');
+      return;
+    }
+    setMatchBusy(true);
+    setMatchResult(null);
+    try {
+      const res = await matchSmartAnalysis(session, target.id);
+      setMatchResult(res);
+      onNotify(
+        `Ditemukan ${res.compatibleNeeds.length} kebutuhan & ${res.compatibleOffers.length} penawaran cocok.`,
+        'success',
+      );
+    } catch (err) {
+      onNotify(toFriendlyErrorMessage(err, 'Belum bisa mencocokkan material saat ini.'), 'error');
+    } finally {
+      setMatchBusy(false);
+    }
+  };
+
+  const handleConvertToDraft = async (target: SmartMaterialAnalysisData) => {
+    if (!target.id) return;
+    setDraftBusy(true);
+    try {
+      const res = await convertAnalysisToDraft(session, target.id);
+      setActiveResult((prev) =>
+        prev && prev.id === target.id ? { ...prev, linkedDraftMaterialId: res.draft.id } : prev,
+      );
+      onDataChanged();
+      onNotify(res.message, 'success');
+    } catch (err) {
+      onNotify(toFriendlyErrorMessage(err, 'Gagal menyimpan ke draft barang.'), 'error');
+    } finally {
+      setDraftBusy(false);
+    }
+  };
+
+  const handlePrepareRequest = async (offer: { id: number; name: string; quantity: number }) => {
+    try {
+      const res = await prepareSmartRequestApproval(session, {
+        materialId: offer.id,
+        quantity: Math.min(offer.quantity, activeResult?.quantity || offer.quantity),
+        message: `Halo, saya menemukan barang ini lewat Smart Material Matching untuk ${activeResult?.subcategory || offer.name}.`,
+      });
+      setPendingApproval({
+        actionId: res.pendingConfirmation.actionId,
+        title: res.pendingConfirmation.title,
+        summary: res.pendingConfirmation.summary,
+      });
+      onNotify('Tinjau dan setujui permintaan sebelum dikirim ke pemilik.', 'success');
+    } catch (err) {
+      onNotify(toFriendlyErrorMessage(err, 'Gagal menyiapkan permintaan.'), 'error');
+    }
+  };
+
+  const handleDecideApproval = async (confirmed: boolean) => {
+    if (!pendingApproval) return;
+    setApprovalBusy(true);
+    try {
+      const res = await decideAgentApprovalRequest(session, pendingApproval.actionId, {
+        confirmed,
+      });
+      setPendingApproval(null);
+      onDataChanged();
+      onNotify(res.reply, confirmed ? 'success' : 'success');
+    } catch (err) {
+      onNotify(toFriendlyErrorMessage(err, 'Belum bisa memproses persetujuan.'), 'error');
+    } finally {
+      setApprovalBusy(false);
+    }
+  };
+
+  const handleSaveCorrection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeResult?.id) return;
+    setEditBusy(true);
+    try {
+      const res = await saveSmartCorrection(session, activeResult.id, {
+        materialGroup: editGroup,
+        subcategory: editSubcategory.trim() || getMaterialGroupDefinition(editGroup).subcategories[0],
+        sortingClass: editSorting,
+        note: editNote.trim(),
+      });
+      setActiveResult((prev) =>
+        prev ? { ...prev, ...res.item, trace: prev.trace } : res.item,
+      );
+      setEditOpen(false);
+      setEditNote('');
+      onNotify('Koreksi tersimpan sebagai riwayat tervalidasi.', 'success');
+      if (tab === 'history') loadHistory();
+    } catch (err) {
+      onNotify(toFriendlyErrorMessage(err, 'Gagal menyimpan koreksi.'), 'error');
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
+  const handleDeleteHistory = async (id: number) => {
+    try {
+      await deleteSmartAnalysis(session, id);
+      setHistoryItems((prev) => prev.filter((i) => i.id !== id));
+      if (activeResult?.id === id) setActiveResult(null);
+      onNotify('Riwayat analisis dihapus.', 'success');
+    } catch (err) {
+      onNotify(toFriendlyErrorMessage(err, 'Gagal menghapus riwayat.'), 'error');
+    }
+  };
+
+  const handleCheckCompatibility = async () => {
+    setCompBusy(true);
+    try {
+      const res = await checkPairwiseCompatibility(session, compA, compB);
+      setCompResult(res);
+    } catch (err) {
+      onNotify(toFriendlyErrorMessage(err, 'Gagal memeriksa kecocokan.'), 'error');
+    } finally {
+      setCompBusy(false);
+    }
+  };
+
+  const activeGroupDef = activeResult
+    ? getMaterialGroupDefinition(activeResult.materialGroup)
+    : null;
+  const activeSortDef = activeResult
+    ? getSortingClassDefinition(activeResult.sortingClass)
+    : null;
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-5 sl-page-enter">
+      {/* Header Banner */}
+      <div className="sketch-card flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white p-5 sm:p-6">
+        <div className="flex items-start gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-[#111111] bg-[#008C7B] text-white shadow-[2px_2px_0px_#111111]">
+            <Recycle className="h-6 w-6" />
+          </div>
+          <div>
+            <span className="inline-flex items-center gap-1 rounded-md border-2 border-[#111111] bg-[#F2EBD2] px-2 py-0.5 text-[10px] font-black tracking-wider text-[#111111]">
+              <Sparkles className="h-3 w-3" />
+              SMART MATERIAL SORTING &amp; RECYCLING AI
+            </span>
+            <h1 className="font-hand mt-1 text-3xl leading-tight text-[#111111] sm:text-4xl">
+              Kenali, Pilah &amp; Cocokkan Materialmu
+            </h1>
+            <p className="text-xs font-semibold text-[#4D4D46] sm:text-sm">
+              12 kelompok material universal, pengecekan keamanan khusus, dan pencocokan nyata khusus Samarinda &amp; Balikpapan.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            onOpenAgent('Aku punya beberapa material bekas di rumah. Tolong bantu pilah dan carikan cara pemanfaatannya.')
+          }
+          className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#FDE5EE] px-4 py-2.5 text-xs font-extrabold text-[#111111]"
+        >
+          <Bot className="h-4 w-4" />
+          Tanya Agen AI
+        </button>
+      </div>
+
+      {/* Tab Switcher */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { key: 'analyze' as const, label: 'ANALYZE MATERIAL', icon: Sparkles, bg: 'bg-[#008C7B] text-white' },
+          { key: 'dashboard' as const, label: 'Dashboard Intelijen', icon: BarChart3, bg: 'bg-[#F2EBD2] text-[#111111]' },
+          { key: 'history' as const, label: 'Riwayat & Uji Kecocokan', icon: History, bg: 'bg-[#FDE5EE] text-[#111111]' },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.key;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`sketch-btn inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black ${
+                active ? t.bg : 'bg-white text-[#111111] hover:bg-[#DCEEEB]'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: ANALYZE MATERIAL */}
+      {tab === 'analyze' && (
+        <div className="grid gap-5 lg:grid-cols-12">
+          {/* Form Input */}
+          <form
+            onSubmit={handleAnalyze}
+            className="sketch-card space-y-4 rounded-3xl bg-white p-5 lg:col-span-5"
+          >
+            <div>
+              <p className="mb-2 text-xs font-extrabold text-[#111111]">
+                Pilih Metode Analisis
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { key: 'text' as const, label: 'Deskripsi Teks', icon: Edit3 },
+                  { key: 'image' as const, label: 'Foto Barang', icon: Camera },
+                  { key: 'mixed' as const, label: 'Campuran (Foto+Teks)', icon: Layers },
+                  { key: 'manual' as const, label: 'Pilih Manual', icon: ClipboardCheck },
+                ].map((m) => {
+                  const Icon = m.icon;
+                  return (
+                    <button
+                      key={m.key}
+                      type="button"
+                      onClick={() => setMethod(m.key)}
+                      className={`flex items-center gap-2 rounded-xl border-2 border-[#111111] px-3 py-2 text-xs font-extrabold transition-all ${
+                        method === m.key
+                          ? 'bg-[#F2EBD2] shadow-[2px_2px_0px_#111111]'
+                          : 'bg-[#DCEEEB]/35 hover:bg-[#DCEEEB]'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{m.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Sample prompts */}
+            {(method === 'text' || method === 'mixed') && (
+              <div>
+                <p className="mb-1.5 text-[11px] font-bold text-[#4D4D46]">
+                  Contoh cepat:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {SAMPLE_PROMPTS.map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      onClick={() => setInputText(sp)}
+                      className="rounded-lg border border-[#111111] bg-[#DCEEEB]/40 px-2 py-1 text-left text-[10px] font-bold text-[#111111] hover:bg-[#F2EBD2]"
+                    >
+                      {sp.slice(0, 38)}…
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Photo Upload */}
+            {(method === 'image' || method === 'mixed') && (
+              <div className="rounded-2xl border-2 border-dashed border-[#111111] bg-[#DCEEEB]/25 p-3">
+                <label className="flex cursor-pointer flex-col items-center gap-2 text-center">
+                  {imageDataUrl ? (
+                    <img
+                      src={imageDataUrl}
+                      alt="Pratinjau foto material"
+                      className="max-h-40 rounded-xl border-2 border-[#111111] object-cover"
+                    />
+                  ) : (
+                    <>
+                      <Upload className="h-6 w-6 text-[#008C7B]" />
+                      <span className="text-xs font-extrabold text-[#111111]">
+                        Unggah Foto Material (JPG/PNG/WebP, maks 3 MB)
+                      </span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleImageUpload}
+                    className="hidden"
+                  />
+                </label>
+                <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-[#F2EBD2]/60 p-2 text-[10px] font-bold text-[#111111]">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  Identifikasi foto hanya berupa perkiraan visual dan tidak dapat memastikan komposisi kimia atau jenis polimer secara pasti.
+                </p>
+              </div>
+            )}
+
+            {/* Text Description */}
+            <div>
+              <label className="mb-1 block text-xs font-extrabold text-[#111111]">
+                Judul Singkat (Opsional)
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Contoh: Kardus pindahan bersih"
+                className="sl-input-focus w-full rounded-xl bg-[#DCEEEB]/25 px-3 py-2 text-sm font-bold outline-none"
+              />
+            </div>
+
+            {method !== 'manual' && (
+              <div>
+                <label className="mb-1 block text-xs font-extrabold text-[#111111]">
+                  Deskripsi Material {method === 'text' ? '*' : '(Opsional)'}
+                </label>
+                <textarea
+                  rows={3}
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  placeholder='Contoh: "Saya punya 15 kilogram kain sisa jahitan, sebagian masih bagus dan sebagian sudah rusak."'
+                  className="sl-input-focus w-full rounded-xl bg-[#DCEEEB]/25 px-3 py-2 text-sm font-bold outline-none"
+                />
+              </div>
+            )}
+
+            {/* Manual Category Selection */}
+            {method === 'manual' && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-extrabold">Kelompok Material</label>
+                  <select
+                    value={manualGroup}
+                    onChange={(e) => {
+                      const nextKey = e.target.value as MaterialGroupKey;
+                      setManualGroup(nextKey);
+                      setManualSubcategory(getMaterialGroupDefinition(nextKey).subcategories[0] || '');
+                    }}
+                    className="sl-input-focus w-full rounded-xl bg-white px-3 py-2 text-xs font-bold outline-none"
+                  >
+                    {MATERIAL_TAXONOMY_GROUPS.map((g) => (
+                      <option key={g.key} value={g.key}>
+                        {g.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-extrabold">Subkategori</label>
+                  <select
+                    value={manualSubcategory}
+                    onChange={(e) => setManualSubcategory(e.target.value)}
+                    className="sl-input-focus w-full rounded-xl bg-white px-3 py-2 text-xs font-bold outline-none"
+                  >
+                    {getMaterialGroupDefinition(manualGroup).subcategories.map((sub) => (
+                      <option key={sub} value={sub}>
+                        {sub}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {/* Quantity, Unit & Location */}
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-extrabold">Jumlah</label>
+                <input
+                  type="number"
+                  min="0.1"
+                  step="any"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  placeholder="Auto"
+                  className="sl-input-focus w-full rounded-xl bg-white px-2.5 py-2 text-xs font-bold outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-extrabold">Satuan</label>
+                <select
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value)}
+                  className="sl-input-focus w-full rounded-xl bg-white px-2 py-2 text-xs font-bold outline-none"
+                >
+                  {['kg', 'unit', 'pcs', 'buah', 'lembar', 'dus', 'karung', 'liter', 'botol'].map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-extrabold">Kota</label>
+                <select
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value as SupportedLocation)}
+                  className="sl-input-focus w-full rounded-xl bg-white px-2 py-2 text-xs font-bold outline-none"
+                >
+                  {LOCATION_OPTIONS.map((loc) => (
+                    <option key={loc.value} value={loc.value}>
+                      {loc.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Condition Details */}
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-extrabold">Tingkat Kerusakan</label>
+                <select
+                  value={damageLevel}
+                  onChange={(e) => setDamageLevel(e.target.value as DamageLevel)}
+                  className="sl-input-focus w-full rounded-xl bg-white px-2.5 py-2 text-xs font-bold outline-none"
+                >
+                  {Object.entries(DAMAGE_LEVEL_LABELS).map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-extrabold">Kontaminasi</label>
+                <select
+                  value={contaminationLevel}
+                  onChange={(e) => setContaminationLevel(e.target.value as ContaminationLevel)}
+                  className="sl-input-focus w-full rounded-xl bg-white px-2.5 py-2 text-xs font-bold outline-none"
+                >
+                  {Object.entries(CONTAMINATION_LEVEL_LABELS).map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <input
+                type="text"
+                value={condition}
+                onChange={(e) => setCondition(e.target.value)}
+                placeholder="Catatan kondisi (opsional)"
+                className="sl-input-focus w-full rounded-xl bg-white px-3 py-2 text-xs font-bold outline-none"
+              />
+              <input
+                type="text"
+                value={cleanliness}
+                onChange={(e) => setCleanliness(e.target.value)}
+                placeholder="Kebersihan (opsional)"
+                className="sl-input-focus w-full rounded-xl bg-white px-3 py-2 text-xs font-bold outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={analyzing}
+              className="sketch-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#008C7B] px-4 py-3 text-sm font-black text-white disabled:opacity-65"
+            >
+              {analyzing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Menjalankan Analisis Backend...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4" />
+                  ANALYZE MATERIAL
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Results Column */}
+          <div className="space-y-4 lg:col-span-7">
+            {!activeResult && !analyzing && (
+              <div className="sketch-card flex flex-col items-center gap-3 rounded-3xl bg-[#DCEEEB]/55 p-8 text-center">
+                <EmptyBoxMascot className="h-24 w-24" />
+                <h2 className="font-hand text-3xl text-[#111111]">
+                  Siap Memilah Materialmu
+                </h2>
+                <p className="max-w-md text-xs font-bold leading-relaxed text-[#4D4D46]">
+                  Masukkan deskripsi barang, unggah foto, atau pilih kategori manual. Sistem akan memproses 7 langkah backend nyata untuk menentukan jenis, keamanan, kelas pemilahan, rekomendasi, dan kandidat pencocokan di Samarinda/Balikpapan.
+                </p>
+              </div>
+            )}
+
+            {analyzing && (
+              <div className="sketch-card relative flex flex-col items-center gap-4 overflow-hidden rounded-3xl bg-white p-10 text-center">
+                <div
+                  aria-hidden="true"
+                  className="sl-scan-line pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#00DCC4] shadow-[0_0_12px_rgba(0,220,196,0.8)]"
+                />
+                <BrandLogo sizeClass="h-14 w-14" showWordmark={false} loadingSpin />
+                <p className="text-xl font-extrabold text-[#111111]">
+                  Sedang menganalisis material...
+                </p>
+                <p className="max-w-sm text-xs font-medium text-[#4D4D46]">
+                  Menjalankan klasifikasi, pengecekan keamanan khusus, dan penyusunan rekomendasi dari database nyata.
+                </p>
+                <div className="relative h-2 w-48 overflow-hidden rounded-full border-2 border-[#111111] bg-[#F5F5F2]">
+                  <div className="sl-progress-runner absolute inset-y-0 left-0 w-2/5 rounded-full bg-[#00DCC4]" />
+                </div>
+              </div>
+            )}
+
+            {activeResult && !analyzing && activeGroupDef && activeSortDef && (
+              <div className="space-y-4 sl-morph-enter">
+                {/* Main Classification Card */}
+                <div className="sketch-card overflow-hidden rounded-3xl bg-white">
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#111111] px-5 py-3.5"
+                    style={{ backgroundColor: activeSortDef.bg, color: activeSortDef.text }}
+                  >
+                    <div>
+                      <p className="text-[10px] font-black tracking-widest opacity-90">
+                        HASIL PEMILAHAN ({activeResult.providerUsed === 'deepseek' ? 'DEEPSEEK + ATURAN' : 'ATURAN LOKAL'})
+                      </p>
+                      <h2 className="font-hand text-3xl leading-none">
+                        {activeSortDef.label}
+                      </h2>
+                    </div>
+                    <span className="rounded-lg border-2 border-[#111111] bg-white px-2.5 py-1 text-[11px] font-black text-[#111111]">
+                      {activeResult.confidenceLevel}
+                    </span>
+                  </div>
+
+                  <div className="space-y-4 p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-extrabold text-[#008C7B]">
+                          {activeGroupDef.label} · {activeResult.subcategory}
+                        </p>
+                        <h3 className="font-hand text-2xl text-[#111111]">
+                          {activeResult.title}
+                        </h3>
+                        <p className="mt-1 flex flex-wrap items-center gap-2 text-xs font-bold text-[#4D4D46]">
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-[#008C7B]" />
+                            {formatLocationLabel(activeResult.location)}
+                          </span>
+                          <span>· {activeResult.quantity} {activeResult.unit}</span>
+                          <span>· {activeResult.condition}</span>
+                          <span>· {activeResult.cleanliness}</span>
+                        </p>
+                      </div>
+                      {activeResult.userCorrected && (
+                        <span className="rounded-md border border-[#111111] bg-[#F2EBD2] px-2 py-0.5 text-[10px] font-black">
+                          Dikoreksi Pengguna
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="rounded-xl border-2 border-[#111111] bg-[#DCEEEB]/35 p-3 text-xs font-bold leading-relaxed text-[#111111]">
+                      <strong>Alasan klasifikasi:</strong> {activeResult.sortingReason}
+                    </p>
+
+                    {/* Safety Alert if Special Handling */}
+                    {activeResult.specialHandlingFlag && activeResult.safetyWarnings.length > 0 && (
+                      <div className="rounded-2xl border-[2.5px] border-[#111111] bg-[#FDE8EC] p-4">
+                        <div className="mb-2 flex items-center gap-2 text-[#B81D3B]">
+                          <ShieldAlert className="h-5 w-5 shrink-0" />
+                          <p className="text-xs font-black tracking-wide">
+                            PERINGATAN PENANGANAN KHUSUS — DIBLOKIR DARI DISTRIBUSI NORMAL
+                          </p>
+                        </div>
+                        <div className="space-y-2">
+                          {activeResult.safetyWarnings.map((w) => (
+                            <div key={w.label} className="rounded-xl border border-[#B81D3B]/40 bg-white/80 p-2.5 text-xs">
+                              <p className="font-extrabold text-[#B81D3B]">{w.label}</p>
+                              <p className="mt-0.5 font-semibold text-[#111111]">{w.warning}</p>
+                              <p className="mt-1 font-bold text-[#4D4D46]">Saran aman: {w.guidance}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Uncertainty Notice */}
+                    <p className="flex items-start gap-2 rounded-xl border border-[#111111]/40 bg-[#F2EBD2]/45 p-3 text-[11px] font-bold text-[#111111]">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{activeResult.uncertaintyNotes}</span>
+                    </p>
+
+                    {/* Mixed Components */}
+                    {activeResult.detectedComponents.length > 1 && (
+                      <div>
+                        <p className="mb-2 text-xs font-extrabold text-[#111111]">
+                          Komponen Terdeteksi ({activeResult.detectedComponents.length}) — Harap Dipisahkan
+                        </p>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {activeResult.detectedComponents.map((c, idx) => (
+                            <div
+                              key={`${c.subcategory}-${idx}`}
+                              className="rounded-xl border-2 border-[#111111] bg-white p-2.5 text-xs"
+                            >
+                              <p className="font-extrabold text-[#111111]">
+                                {c.subcategory}{' '}
+                                <span className="text-[10px] font-bold text-[#008C7B]">
+                                  ({getMaterialGroupDefinition(c.materialGroup).label})
+                                </span>
+                              </p>
+                              <p className="mt-0.5 text-[11px] font-semibold text-[#4D4D46]">
+                                {c.note}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Reuse Potential Bars */}
+                    <div className="rounded-2xl border-2 border-[#111111] bg-[#DCEEEB]/25 p-3.5">
+                      <p className="mb-2 text-xs font-extrabold text-[#111111]">
+                        Perkiraan Potensi Jalur Pemanfaatan
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {[
+                          { label: 'Pakai Ulang (Reusable)', val: activeResult.reusePotential.reusable, color: 'bg-[#008C7B]' },
+                          { label: 'Perbaikan (Repairable)', val: activeResult.reusePotential.repairable, color: 'bg-[#8DBAB3]' },
+                          { label: 'Upcycling Kreatif', val: activeResult.reusePotential.upcyclable, color: 'bg-[#FDE5EE]' },
+                          { label: 'Daur Ulang (Recyclable)', val: activeResult.reusePotential.recyclable, color: 'bg-[#F2EBD2]' },
+                          ...(activeResult.reusePotential.organic > 0
+                            ? [{ label: 'Pengolahan Organik', val: activeResult.reusePotential.organic, color: 'bg-[#7DB484]' }]
+                            : []),
+                        ].map((bar) => (
+                          <div key={bar.label}>
+                            <div className="mb-0.5 flex justify-between text-[11px] font-bold">
+                              <span>{bar.label}</span>
+                              <span className="tabular-nums">{bar.val}%</span>
+                            </div>
+                            <div className="h-2.5 overflow-hidden rounded-full border border-[#111111] bg-white">
+                              <div className={`h-full ${bar.color}`} style={{ width: `${bar.val}%` }} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="mt-2 text-[10px] font-semibold text-[#4D4D46]">
+                        {activeResult.reusePotential.basis}
+                      </p>
+                    </div>
+
+                    {/* Recommendations */}
+                    <div>
+                      <p className="mb-2 text-xs font-extrabold text-[#111111]">
+                        Rekomendasi Pemanfaatan &amp; Alasannya
+                      </p>
+                      <div className="space-y-2">
+                        {activeResult.recommendations.map((rec, i) => (
+                          <div
+                            key={`${rec.title}-${i}`}
+                            className="sketch-card-sm rounded-xl bg-white p-3"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-xs font-black text-[#111111]">{rec.title}</p>
+                              <span className="rounded border border-[#111111] bg-[#F2EBD2] px-1.5 py-0.5 text-[9px] font-black">
+                                {rec.channel}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs font-semibold text-[#4D4D46]">
+                              {rec.description}
+                            </p>
+                            <p className="mt-1 text-[11px] font-bold text-[#008C7B]">
+                              Alasan: {rec.reason}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Action Bar */}
+                    <div className="flex flex-wrap gap-2 border-t-2 border-dashed border-[#111111]/25 pt-3">
+                      <button
+                        type="button"
+                        disabled={matchBusy || activeResult.specialHandlingFlag || !activeResult.id}
+                        onClick={() => handleRunMatch(activeResult)}
+                        className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#008C7B] px-3.5 py-2 text-xs font-extrabold text-white disabled:opacity-50"
+                      >
+                        <Search className="h-3.5 w-3.5" />
+                        {matchBusy ? 'Mencari kecocokan...' : 'Cari Pihak yang Membutuhkan'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={
+                          draftBusy ||
+                          activeResult.specialHandlingFlag ||
+                          Boolean(activeResult.linkedDraftMaterialId) ||
+                          !activeResult.id
+                        }
+                        onClick={() => handleConvertToDraft(activeResult)}
+                        className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#F2EBD2] px-3.5 py-2 text-xs font-extrabold text-[#111111] disabled:opacity-50"
+                      >
+                        <PackagePlus className="h-3.5 w-3.5" />
+                        {activeResult.linkedDraftMaterialId
+                          ? 'Sudah Jadi Draft'
+                          : draftBusy
+                            ? 'Menyimpan...'
+                            : 'Simpan ke Draft Barang'}
+                      </button>
+
+                      {activeResult.linkedDraftMaterialId && (
+                        <button
+                          type="button"
+                          onClick={onOpenMaterials}
+                          className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#DCEEEB] px-3.5 py-2 text-xs font-extrabold text-[#111111]"
+                        >
+                          Buka Tambah Barang
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setEditOpen((v) => !v)}
+                        className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#111111]"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Koreksi Hasil
+                      </button>
+                    </div>
+
+                    {/* Inline Correction Form */}
+                    {editOpen && activeResult.id && (
+                      <form
+                        onSubmit={handleSaveCorrection}
+                        className="space-y-3 rounded-2xl border-2 border-[#111111] bg-[#F2EBD2]/40 p-4"
+                      >
+                        <p className="text-xs font-black text-[#111111]">
+                          Koreksi Klasifikasi (Tersimpan sebagai Riwayat Tervalidasi)
+                        </p>
+                        <div className="grid gap-2.5 sm:grid-cols-3">
+                          <select
+                            value={editGroup}
+                            onChange={(e) => {
+                              const k = e.target.value as MaterialGroupKey;
+                              setEditGroup(k);
+                              setEditSubcategory(getMaterialGroupDefinition(k).subcategories[0] || '');
+                            }}
+                            className="rounded-xl border-2 border-[#111111] bg-white px-2.5 py-2 text-xs font-bold"
+                          >
+                            {MATERIAL_TAXONOMY_GROUPS.map((g) => (
+                              <option key={g.key} value={g.key}>
+                                {g.label}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            value={editSubcategory}
+                            onChange={(e) => setEditSubcategory(e.target.value)}
+                            placeholder="Subkategori"
+                            className="rounded-xl border-2 border-[#111111] bg-white px-2.5 py-2 text-xs font-bold"
+                          />
+                          <select
+                            value={editSorting}
+                            onChange={(e) => setEditSorting(e.target.value as SortingClassKey)}
+                            className="rounded-xl border-2 border-[#111111] bg-white px-2.5 py-2 text-xs font-bold"
+                          >
+                            {SORTING_CLASSES.map((s) => (
+                              <option key={s.key} value={s.key}>
+                                {s.shortLabel}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <input
+                          type="text"
+                          value={editNote}
+                          onChange={(e) => setEditNote(e.target.value)}
+                          placeholder="Catatan singkat alasan koreksi (opsional)"
+                          className="w-full rounded-xl border-2 border-[#111111] bg-white px-3 py-2 text-xs font-bold"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="submit"
+                            disabled={editBusy}
+                            className="sketch-btn rounded-xl bg-[#008C7B] px-4 py-2 text-xs font-extrabold text-white"
+                          >
+                            {editBusy ? 'Menyimpan...' : 'Simpan Koreksi'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditOpen(false)}
+                            className="rounded-xl border-2 border-[#111111] bg-white px-3 py-2 text-xs font-bold"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      </form>
+                    )}
+
+                    {/* Real Backend Processing Trace */}
+                    {activeResult.trace && activeResult.trace.length > 0 && (
+                      <details className="rounded-xl border-2 border-[#111111]/40 bg-white p-3">
+                        <summary className="cursor-pointer text-xs font-extrabold text-[#111111]">
+                          Lihat Langkah Proses Backend Nyata ({activeResult.trace.length} langkah)
+                        </summary>
+                        <ol className="mt-2 space-y-1.5 text-[11px]">
+                          {activeResult.trace.map((st) => (
+                            <li
+                              key={st.step}
+                              className="flex items-start justify-between gap-2 rounded-lg bg-[#DCEEEB]/30 px-2.5 py-1.5"
+                            >
+                              <div>
+                                <p className="font-extrabold text-[#111111]">
+                                  {st.step}. {st.label}
+                                </p>
+                                <p className="font-semibold text-[#4D4D46]">{st.detail}</p>
+                              </div>
+                              <span className="shrink-0 font-mono text-[10px] font-bold text-[#008C7B]">
+                                {st.durationMs}ms
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      </details>
+                    )}
+                  </div>
+                </div>
+
+                {/* Matching Results */}
+                {matchResult && (
+                  <div className="sketch-card space-y-3 rounded-3xl bg-white p-5">
+                    <h3 className="font-hand text-2xl text-[#111111]">
+                      Hasil Pencocokan Nyata di Database
+                    </h3>
+                    <p className="rounded-xl bg-[#F2EBD2]/55 px-3 py-2 text-[11px] font-bold text-[#111111]">
+                      {matchResult.quantityMatch.notice}
+                    </p>
+
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="rounded-2xl border-2 border-[#111111] bg-[#DCEEEB]/25 p-3">
+                        <p className="mb-2 text-xs font-black">
+                          Kebutuhan Pengguna Cocok ({matchResult.compatibleNeeds.length})
+                        </p>
+                        {matchResult.compatibleNeeds.length === 0 ? (
+                          <p className="text-xs font-semibold text-[#4D4D46]">
+                            Belum ada kebutuhan terbuka yang cocok di {formatLocationLabel(activeResult.location)}.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {matchResult.compatibleNeeds.map((n) => (
+                              <div key={n.id} className="rounded-xl border border-[#111111] bg-white p-2.5 text-xs">
+                                <p className="font-extrabold">{n.title}</p>
+                                <p className="text-[11px] font-bold text-[#008C7B]">
+                                  Butuh {n.quantity} {n.unit} · Skor {n.compatibility.score}%
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="rounded-2xl border-2 border-[#111111] bg-[#F2D2DC]/30 p-3">
+                        <p className="mb-2 text-xs font-black">
+                          Penawaran Tersedia Cocok ({matchResult.compatibleOffers.length})
+                        </p>
+                        {matchResult.compatibleOffers.length === 0 ? (
+                          <p className="text-xs font-semibold text-[#4D4D46]">
+                            Belum ada penawaran aktif serupa dari pengguna lain.
+                          </p>
+                        ) : (
+                          <div className="space-y-2">
+                            {matchResult.compatibleOffers.map((o) => (
+                              <div key={o.id} className="flex items-center justify-between gap-2 rounded-xl border border-[#111111] bg-white p-2.5 text-xs">
+                                <div>
+                                  <p className="font-extrabold">{o.name}</p>
+                                  <p className="text-[11px] font-bold text-[#008C7B]">
+                                    {o.quantity} {o.unit} · Skor {o.compatibility.score}%
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePrepareRequest(o)}
+                                  className="sketch-btn inline-flex items-center gap-1 rounded-lg bg-[#008C7B] px-2.5 py-1.5 text-[10px] font-black text-white"
+                                >
+                                  <Send className="h-3 w-3" />
+                                  Ajukan
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Pending HITL Approval */}
+                {pendingApproval && (
+                  <div className="sketch-card rounded-2xl bg-[#F2EBD2] p-4">
+                    <p className="text-xs font-black text-[#111111]">
+                      Konfirmasi Persetujuan (Human-in-the-Loop)
+                    </p>
+                    <p className="mt-1 text-xs font-bold text-[#111111]">
+                      {pendingApproval.summary}
+                    </p>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        type="button"
+                        disabled={approvalBusy}
+                        onClick={() => handleDecideApproval(true)}
+                        className="sketch-btn rounded-xl bg-[#008C7B] px-4 py-2 text-xs font-extrabold text-white"
+                      >
+                        {approvalBusy ? 'Memproses...' : 'Setujui & Kirim Permintaan'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={approvalBusy}
+                        onClick={() => handleDecideApproval(false)}
+                        className="sketch-btn rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-[#111111]"
+                      >
+                        Batalkan
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: DASHBOARD INTELIJEN */}
+      {tab === 'dashboard' && (
+        <div className="space-y-5">
+          {dashLoading || !dashboard ? (
+            <div className="sketch-card rounded-3xl bg-white p-10 text-center text-sm font-bold text-[#4D4D46]">
+              Memuat statistik nyata dari database...
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  { label: 'Total Dianalisis', val: dashboard.summary.totalAnalyzed, bg: 'bg-white' },
+                  { label: 'Reusable', val: dashboard.summary.reusable, bg: 'bg-[#008C7B] text-white' },
+                  { label: 'Repairable', val: dashboard.summary.repairable, bg: 'bg-[#8DBAB3]' },
+                  { label: 'Upcyclable', val: dashboard.summary.upcyclable, bg: 'bg-[#FDE5EE]' },
+                  { label: 'Recyclable', val: dashboard.summary.recyclable, bg: 'bg-[#F2EBD2]' },
+                  { label: 'Organik', val: dashboard.summary.organicProcessing, bg: 'bg-[#DCEAD0]' },
+                  { label: 'Perlu Verifikasi', val: dashboard.summary.needsVerification, bg: 'bg-[#FDE8EC]' },
+                  { label: 'Penanganan Khusus', val: dashboard.summary.specialHandling, bg: 'bg-[#D12C4A] text-white' },
+                ].map((kpi) => (
+                  <div key={kpi.label} className={`sketch-card-sm rounded-2xl p-4 ${kpi.bg}`}>
+                    <p className="text-[11px] font-extrabold opacity-85">{kpi.label}</p>
+                    <p className="font-hand mt-1 text-4xl leading-none tabular-nums">{kpi.val}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                {/* Category Distribution */}
+                <div className="sketch-card rounded-3xl bg-white p-5">
+                  <h2 className="font-hand text-2xl text-[#111111]">
+                    Distribusi Kategori Material
+                  </h2>
+                  {dashboard.categoryDistribution.length === 0 ? (
+                    <p className="mt-3 text-xs font-bold text-[#4D4D46]">
+                      Belum ada material yang dianalisis. Mulai di tab ANALYZE MATERIAL ya.
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-2.5">
+                      {dashboard.categoryDistribution.map((c) => {
+                        const pct =
+                          dashboard.summary.totalAnalyzed > 0
+                            ? Math.round((c.count / dashboard.summary.totalAnalyzed) * 100)
+                            : 0;
+                        return (
+                          <div key={c.key}>
+                            <div className="mb-0.5 flex justify-between text-xs font-bold">
+                              <span>{c.label}</span>
+                              <span className="tabular-nums">{c.count} ({pct}%)</span>
+                            </div>
+                            <div className="h-3 overflow-hidden rounded-full border-2 border-[#111111] bg-[#DCEEEB]/30">
+                              <div
+                                className="h-full"
+                                style={{ width: `${Math.max(pct, 4)}%`, backgroundColor: c.colorBg }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Top Needed Materials */}
+                <div className="sketch-card rounded-3xl bg-white p-5">
+                  <h2 className="font-hand text-2xl text-[#111111]">
+                    Material Paling Banyak Dibutuhkan
+                  </h2>
+                  {dashboard.topNeededMaterials.length === 0 ? (
+                    <p className="mt-3 text-xs font-bold text-[#4D4D46]">
+                      Belum ada permintaan kebutuhan terbuka di database.
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-2">
+                      {dashboard.topNeededMaterials.map((n) => (
+                        <div
+                          key={n.category}
+                          className="flex items-center justify-between rounded-xl border-2 border-[#111111] bg-[#F2EBD2]/35 px-3 py-2 text-xs font-bold"
+                        >
+                          <span>{n.category}</span>
+                          <span className="tabular-nums">
+                            {n.count} permintaan · {Number(n.totalQuantity.toFixed(1))} total
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                {/* Recent AI Recommendations */}
+                <div className="sketch-card rounded-3xl bg-white p-5">
+                  <h2 className="font-hand text-2xl text-[#111111]">
+                    Rekomendasi Terbaru
+                  </h2>
+                  {dashboard.recentRecommendations.length === 0 ? (
+                    <p className="mt-3 text-xs font-bold text-[#4D4D46]">
+                      Rekomendasi akan tampil di sini setelah kamu menganalisis material.
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-2">
+                      {dashboard.recentRecommendations.map((r, i) => (
+                        <div key={`${r.analysisId}-${i}`} className="rounded-xl border-2 border-[#111111] bg-white p-3 text-xs">
+                          <p className="text-[10px] font-black text-[#008C7B]">
+                            {r.materialTitle} · {r.sortingClass}
+                          </p>
+                          <p className="font-extrabold text-[#111111]">{r.title}</p>
+                          <p className="text-[11px] font-semibold text-[#4D4D46]">{r.description}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Recent Sorting Activity */}
+                <div className="sketch-card rounded-3xl bg-white p-5">
+                  <h2 className="font-hand text-2xl text-[#111111]">
+                    Aktivitas Pemilahan Nyata
+                  </h2>
+                  {dashboard.recentActivity.length === 0 ? (
+                    <p className="mt-3 text-xs font-bold text-[#4D4D46]">
+                      Belum ada aktivitas pemilahan tercatat.
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-2">
+                      {dashboard.recentActivity.slice(0, 7).map((act) => (
+                        <div key={act.id} className="flex items-center justify-between gap-2 rounded-xl border border-[#111111] bg-[#DCEEEB]/25 px-3 py-2 text-xs">
+                          <div className="min-w-0">
+                            <p className="truncate font-extrabold text-[#111111]">
+                              {getFriendlyAgentStepLabel(act.toolName)}
+                            </p>
+                            <p className="text-[10px] font-semibold text-[#4D4D46]">
+                              {formatDateTimeId(act.createdAt)}
+                            </p>
+                          </div>
+                          <span className="shrink-0 font-mono text-[10px] font-bold text-[#008C7B]">
+                            {act.durationMs}ms
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: RIWAYAT & UJI KECOCOKAN */}
+      {tab === 'history' && (
+        <div className="space-y-5">
+          {/* Pairwise Compatibility Checker */}
+          <div className="sketch-card space-y-4 rounded-3xl bg-white p-5">
+            <div className="flex items-center gap-2">
+              <GitCompareArrows className="h-5 w-5 text-[#008C7B]" />
+              <h2 className="font-hand text-2xl text-[#111111]">
+                Uji Kecocokan Dua Material (Compatibility Engine)
+              </h2>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {[
+                { label: 'Material A', state: compA, setState: setCompA, bg: 'bg-[#DCEEEB]/30' },
+                { label: 'Material B', state: compB, setState: setCompB, bg: 'bg-[#F2EBD2]/30' },
+              ].map((side) => (
+                <div key={side.label} className={`space-y-2 rounded-2xl border-2 border-[#111111] p-3.5 ${side.bg}`}>
+                  <p className="text-xs font-black">{side.label}</p>
+                  <select
+                    value={side.state.materialGroup}
+                    onChange={(e) => {
+                      const nextKey = e.target.value as MaterialGroupKey;
+                      side.setState((prev) => ({
+                        ...prev,
+                        materialGroup: nextKey,
+                        subcategory: getMaterialGroupDefinition(nextKey).subcategories[0] || '',
+                      }));
+                    }}
+                    className="w-full rounded-lg border-2 border-[#111111] bg-white px-2.5 py-1.5 text-xs font-bold"
+                  >
+                    {MATERIAL_TAXONOMY_GROUPS.map((g) => (
+                      <option key={g.key} value={g.key}>
+                        {g.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={side.state.subcategory}
+                    onChange={(e) => side.setState((prev) => ({ ...prev, subcategory: e.target.value }))}
+                    className="w-full rounded-lg border-2 border-[#111111] bg-white px-2.5 py-1.5 text-xs font-bold"
+                  >
+                    {getMaterialGroupDefinition(side.state.materialGroup).subcategories.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={side.state.condition}
+                      onChange={(e) => side.setState((prev) => ({ ...prev, condition: e.target.value }))}
+                      placeholder="Kondisi"
+                      className="rounded-lg border-2 border-[#111111] bg-white px-2.5 py-1.5 text-xs font-bold"
+                    />
+                    <select
+                      value={side.state.contaminationLevel}
+                      onChange={(e) =>
+                        side.setState((prev) => ({
+                          ...prev,
+                          contaminationLevel: e.target.value as ContaminationLevel,
+                        }))
+                      }
+                      className="rounded-lg border-2 border-[#111111] bg-white px-2 py-1.5 text-xs font-bold"
+                    >
+                      {Object.entries(CONTAMINATION_LEVEL_LABELS).map(([k, l]) => (
+                        <option key={k} value={k}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={compBusy}
+              onClick={handleCheckCompatibility}
+              className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#008C7B] px-4 py-2.5 text-xs font-extrabold text-white"
+            >
+              <GitCompareArrows className="h-4 w-4" />
+              {compBusy ? 'Memeriksa...' : 'Cek Kompatibilitas'}
+            </button>
+
+            {compResult && (
+              <div
+                className={`rounded-2xl border-2 border-[#111111] p-4 text-xs ${
+                  compResult.compatible ? 'bg-[#DCEEEB]' : 'bg-[#FDE8EC]'
+                }`}
+              >
+                <p className="flex items-center gap-1.5 font-black text-[#111111]">
+                  {compResult.compatible ? (
+                    <CheckCircle2 className="h-4 w-4 text-[#008C7B]" />
+                  ) : (
+                    <ShieldAlert className="h-4 w-4 text-[#B81D3B]" />
+                  )}
+                  {compResult.compatible ? 'Kompatibel' : 'Tidak Kompatibel — Harap Pisahkan'} (Skor: {compResult.score}%)
+                </p>
+                {compResult.reasons.map((r) => (
+                  <p key={r} className="mt-1 font-bold text-[#111111]">• {r}</p>
+                ))}
+                {compResult.warnings.map((w) => (
+                  <p key={w} className="mt-1 font-semibold text-[#B81D3B]">⚠ {w}</p>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Saved History List */}
+          <div className="sketch-card space-y-4 rounded-3xl bg-white p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-hand text-2xl text-[#111111]">
+                Riwayat Analisis Tersimpan
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  value={historySearch}
+                  onChange={(e) => setHistorySearch(e.target.value)}
+                  placeholder="Cari material..."
+                  className="rounded-xl border-2 border-[#111111] bg-[#DCEEEB]/25 px-3 py-1.5 text-xs font-bold outline-none"
+                />
+                <select
+                  value={historyClassFilter}
+                  onChange={(e) => setHistoryClassFilter(e.target.value)}
+                  className="rounded-xl border-2 border-[#111111] bg-white px-2.5 py-1.5 text-xs font-bold"
+                >
+                  <option value="SEMUA">Semua Kelas</option>
+                  {SORTING_CLASSES.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c.shortLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {historyLoading ? (
+              <p className="text-xs font-bold text-[#4D4D46]">Memuat riwayat...</p>
+            ) : historyItems.length === 0 ? (
+              <div className="rounded-2xl bg-[#DCEEEB]/40 p-6 text-center text-xs font-bold text-[#4D4D46]">
+                Belum ada riwayat analisis yang cocok.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {historyItems.map((item) => {
+                  const sDef = getSortingClassDefinition(item.sortingClass);
+                  const gDef = getMaterialGroupDefinition(item.materialGroup);
+                  return (
+                    <div
+                      key={item.id}
+                      className="sketch-card-sm flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-3.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className="rounded border border-[#111111] px-2 py-0.5 text-[10px] font-black"
+                            style={{ backgroundColor: sDef.bg, color: sDef.text }}
+                          >
+                            {sDef.shortLabel}
+                          </span>
+                          <span className="text-[11px] font-bold text-[#008C7B]">
+                            {gDef.label} · {item.subcategory}
+                          </span>
+                          {item.userCorrected && (
+                            <span className="rounded bg-[#F2EBD2] px-1.5 py-0.5 text-[9px] font-black">
+                              Dikoreksi
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-hand mt-1 truncate text-xl text-[#111111]">
+                          {item.title}
+                        </p>
+                        <p className="text-[11px] font-semibold text-[#4D4D46]">
+                          {item.quantity} {item.unit} · {formatLocationLabel(item.location)} · {formatDateTimeId(item.createdAt)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveResult(item);
+                            setEditGroup(item.materialGroup);
+                            setEditSubcategory(item.subcategory);
+                            setEditSorting(item.sortingClass);
+                            setTab('analyze');
+                          }}
+                          className="sketch-btn rounded-lg bg-[#DCEEEB] px-3 py-1.5 text-[11px] font-extrabold text-[#111111]"
+                        >
+                          Buka Detail
+                        </button>
+                        {item.id && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteHistory(item.id!)}
+                            aria-label="Hapus riwayat"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[#111111] bg-[#FDE8EC] text-[#B81D3B]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

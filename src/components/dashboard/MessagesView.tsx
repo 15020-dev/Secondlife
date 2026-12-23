@@ -1,0 +1,357 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  CheckCheck,
+  MapPin,
+  MessageSquare,
+  Send,
+} from 'lucide-react';
+import {
+  apiRequest,
+  type ApiUser,
+  type ChatConversation,
+  type ChatMessageRecord,
+  type SessionConfig,
+} from '../../lib/api.ts';
+import { formatDateTimeId, formatLocationLabel } from '../../shared/constants.ts';
+import { EmptyBoxMascot } from '../SketchDoodles.tsx';
+import { SecondLifeInlineLoader } from '../SecondLifeLoader.tsx';
+
+export interface ActiveChatTarget {
+  otherUserId: number;
+  otherUserName: string;
+  materialId?: number | null;
+  materialName?: string;
+}
+
+interface MessagesViewProps {
+  session: SessionConfig;
+  user: ApiUser;
+  initialTarget?: ActiveChatTarget | null;
+  onClearedInitialTarget?: () => void;
+  onMessagesRead?: () => void;
+  onNotify: (msg: string, tone?: 'success' | 'error') => void;
+}
+
+export function MessagesView({
+  session,
+  user,
+  initialTarget,
+  onClearedInitialTarget,
+  onMessagesRead,
+  onNotify,
+}: MessagesViewProps) {
+  const [conversations, setConversations] = useState<ChatConversation[]>([]);
+  const [loadingList, setLoadingList] = useState(true);
+
+  const [selected, setSelected] = useState<ActiveChatTarget | null>(null);
+  const [messages, setMessages] = useState<ChatMessageRecord[]>([]);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+
+  const endRef = useRef<HTMLDivElement | null>(null);
+
+  const loadConversations = useCallback(async () => {
+    try {
+      const res = await apiRequest<{ conversations: ChatConversation[] }>(
+        session,
+        '/api/messages/conversations',
+      );
+      setConversations(res.conversations);
+    } catch {
+      // Abaikan sementara jika offline saat polling
+    } finally {
+      setLoadingList(false);
+    }
+  }, [session]);
+
+  const loadThread = useCallback(
+    async (target: ActiveChatTarget, silent = false) => {
+      if (!silent) setLoadingThread(true);
+      try {
+        const qs = target.materialId ? `?materialId=${target.materialId}` : '';
+        const res = await apiRequest<{
+          messages: ChatMessageRecord[];
+          otherUser: { id: number; name: string } | null;
+          material: { id: number; name: string } | null;
+        }>(session, `/api/messages/thread/${target.otherUserId}${qs}`);
+        setMessages(res.messages);
+        if (res.otherUser?.name || res.material?.name) {
+          setSelected((prev) =>
+            prev && prev.otherUserId === target.otherUserId
+              ? {
+                  ...prev,
+                  otherUserName: res.otherUser?.name || prev.otherUserName,
+                  materialName: res.material?.name || prev.materialName,
+                }
+              : prev,
+          );
+        }
+        onMessagesRead?.();
+      } catch (err) {
+        if (!silent) {
+          onNotify(err instanceof Error ? err.message : 'Belum bisa memuat pesan.', 'error');
+        }
+      } finally {
+        if (!silent) setLoadingThread(false);
+      }
+    },
+    [session, onMessagesRead, onNotify],
+  );
+
+  useEffect(() => {
+    loadConversations();
+    const timer = window.setInterval(loadConversations, 15_000);
+    return () => window.clearInterval(timer);
+  }, [loadConversations]);
+
+  useEffect(() => {
+    if (initialTarget) {
+      setSelected(initialTarget);
+      loadThread(initialTarget);
+      onClearedInitialTarget?.();
+    }
+  }, [initialTarget, loadThread, onClearedInitialTarget]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const timer = window.setInterval(() => loadThread(selected, true), 10_000);
+    return () => window.clearInterval(timer);
+  }, [selected, loadThread]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length]);
+
+  const handleSelectConversation = (c: ChatConversation) => {
+    const target: ActiveChatTarget = {
+      otherUserId: c.otherUserId,
+      otherUserName: c.otherUserName,
+      materialId: c.materialId,
+      materialName: c.materialName,
+    };
+    setSelected(target);
+    loadThread(target);
+    setConversations((prev) =>
+      prev.map((item) =>
+        item.conversationKey === c.conversationKey ? { ...item, unreadCount: 0 } : item,
+      ),
+    );
+  };
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selected || !draft.trim() || sending) return;
+    setSending(true);
+    try {
+      const res = await apiRequest<{ message: ChatMessageRecord }>(session, '/api/messages', {
+        method: 'POST',
+        body: {
+          recipientId: selected.otherUserId,
+          materialId: selected.materialId ?? null,
+          body: draft.trim(),
+        },
+      });
+      setMessages((prev) => [...prev, res.message]);
+      setDraft('');
+      loadConversations();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Pesan belum berhasil dikirim.', 'error');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-4 pb-12 animate-fade-up">
+      <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDE5EE] p-5 text-[#111111]">
+        <div className="flex items-center gap-3">
+          <MessageSquare className="h-7 w-7" />
+          <div>
+            <h1 className="font-hand text-4xl leading-none">Pesan</h1>
+            <p className="mt-1 text-xs font-bold text-[#111111]/85 sm:text-sm">
+              Ngobrol langsung dengan pemilik atau pencari barang untuk atur kondisi dan jadwal ambil.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="sketch-card grid min-h-[480px] overflow-hidden rounded-2xl bg-white md:grid-cols-12">
+        {/* Daftar Percakapan */}
+        <aside
+          className={`flex flex-col border-b-[2.5px] border-[#111111] bg-[#DCEEEB]/35 md:col-span-4 md:border-r-[2.5px] md:border-b-0 ${
+            selected ? 'hidden md:flex' : 'flex'
+          }`}
+        >
+          <div className="border-b-2 border-[#111111]/15 bg-[#DCEEEB] px-4 py-3 text-xs font-extrabold">
+            Daftar Percakapan ({conversations.length})
+          </div>
+
+          {loadingList ? (
+            <div className="p-5">
+              <SecondLifeInlineLoader variant="dashboard" compact />
+            </div>
+          ) : conversations.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+              <EmptyBoxMascot className="h-16 w-16" />
+              <p className="font-hand text-2xl text-[#111111]">Belum ada obrolan.</p>
+              <p className="text-xs font-semibold text-[#4D4D46]">
+                Buka salah satu barang lalu tekan Hubungi Pemilik untuk mulai mengobrol.
+              </p>
+            </div>
+          ) : (
+            <div className="flex-1 divide-y-2 divide-[#111111]/10 overflow-y-auto">
+              {conversations.map((c) => {
+                const isActive =
+                  selected?.otherUserId === c.otherUserId &&
+                  (selected?.materialId ?? null) === (c.materialId ?? null);
+                return (
+                  <button
+                    key={c.conversationKey}
+                    type="button"
+                    onClick={() => handleSelectConversation(c)}
+                    className={`flex w-full items-start justify-between gap-2 p-3.5 text-left transition-colors ${
+                      isActive ? 'bg-[#F2EBD2]' : 'hover:bg-white'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-extrabold text-[#111111]">
+                          {c.otherUserName}
+                        </p>
+                      </div>
+                      {c.materialName && (
+                        <p className="truncate text-[11px] font-bold text-[#007365]">
+                          {c.materialName}
+                        </p>
+                      )}
+                      <p className="mt-0.5 truncate text-xs font-semibold text-[#4D4D46]">
+                        {c.lastSenderId === user.id ? 'Kamu: ' : ''}
+                        {c.lastMessage}
+                      </p>
+                      <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-[#4D4D46]">
+                        <MapPin className="h-3 w-3" />
+                        {formatLocationLabel(c.otherUserLocation)} · {formatDateTimeId(c.lastMessageAt)}
+                      </p>
+                    </div>
+                    {c.unreadCount > 0 && (
+                      <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border-2 border-[#111111] bg-[#008C7B] px-1 text-[10px] font-black text-white">
+                        {c.unreadCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </aside>
+
+        {/* Area Isi Chat */}
+        <section
+          className={`flex flex-col md:col-span-8 ${!selected ? 'hidden md:flex' : 'flex'}`}
+        >
+          {!selected ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+              <EmptyBoxMascot className="h-20 w-20" />
+              <p className="font-hand text-3xl text-[#111111]">Pilih percakapan</p>
+              <p className="max-w-sm text-xs font-semibold text-[#4D4D46]">
+                Semua pesan tersimpan aman di database sehingga bisa kamu buka lagi dari perangkat mana pun.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-2.5 border-b-[2.5px] border-[#111111] bg-[#B8DED8]/60 px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-[#111111] bg-white md:hidden"
+                  aria-label="Kembali ke daftar pesan"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+                <div className="min-w-0">
+                  <p className="truncate font-hand text-2xl leading-none text-[#111111]">
+                    {selected.otherUserName}
+                  </p>
+                  {selected.materialName && (
+                    <p className="truncate text-xs font-bold text-[#007365]">
+                      Membahas: {selected.materialName}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="max-h-[420px] min-h-[280px] flex-1 space-y-2.5 overflow-y-auto bg-[#F6FAF9] p-4">
+                {loadingThread ? (
+                  <SecondLifeInlineLoader variant="request" compact />
+                ) : messages.length === 0 ? (
+                  <p className="py-10 text-center text-xs font-bold text-[#4D4D46]">
+                    Belum ada pesan di obrolan ini. Yuk sapa duluan!
+                  </p>
+                ) : (
+                  messages.map((m) => {
+                    const isMine = m.senderId === user.id;
+                    return (
+                      <div
+                        key={m.id}
+                        className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
+                      >
+                        <div
+                          className={`max-w-[82%] rounded-2xl border-2 border-[#111111] px-3.5 py-2 text-sm font-bold shadow-[2px_2px_0_#111111] ${
+                            isMine
+                              ? 'rounded-br-sm bg-[#008C7B] text-white'
+                              : 'rounded-bl-sm bg-white text-[#111111]'
+                          }`}
+                        >
+                          <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                          <p
+                            className={`mt-1 flex items-center justify-end gap-1 text-[10px] font-semibold tabular-nums ${
+                              isMine ? 'text-white/85' : 'text-[#4D4D46]'
+                            }`}
+                          >
+                            <span>{formatDateTimeId(m.createdAt)}</span>
+                            {isMine &&
+                              (m.isRead ? (
+                                <CheckCheck className="h-3.5 w-3.5" aria-label="Sudah dibaca" />
+                              ) : (
+                                <Check className="h-3.5 w-3.5" aria-label="Terkirim" />
+                              ))}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+                <div ref={endRef} />
+              </div>
+
+              <form
+                onSubmit={handleSend}
+                className="flex items-end gap-2 border-t-[2.5px] border-[#111111] bg-white p-3"
+              >
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder="Tulis pesan..."
+                  disabled={sending}
+                  className="sketch-input flex-1 rounded-xl bg-[#DCEEEB]/30 px-3.5 py-2.5 text-sm font-bold outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={sending || !draft.trim()}
+                  className="sketch-btn inline-flex h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[#008C7B] px-4 text-sm font-extrabold text-white disabled:opacity-60"
+                >
+                  <Send className="h-4 w-4" />
+                  <span className="hidden sm:inline">Kirim</span>
+                </button>
+              </form>
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

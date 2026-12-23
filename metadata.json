@@ -1,0 +1,6 @@
+{
+  "name": "SECOND LIFE — Material Rescue Agent",
+  "description": "Platform ekonomi sirkular berbasis agen AI yang menghubungkan pemilik kain sisa dengan UMKM kerajinan melalui pencocokan deterministik, agregasi stok mikro, tool calling nyata, dan persetujuan manusia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

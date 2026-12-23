@@ -1,0 +1,546 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.sl-dark, .sl-dark *));
+
+@theme {
+  /* SECOND LIFE Brand Identity Color System */
+  --color-ink: #111111;
+  --color-ink-soft: #3F3F3A;
+  --color-cream: #F2EBD2;
+  --color-cream-soft: #F9F5E8;
+  --color-cyan-brand: #00DCC4;
+  --color-cyan-deep: #00B5A1;
+  --color-magenta-brand: #F20B63;
+  --color-magenta-soft: #FDE5EE;
+  --color-mint-soft: #B8DED8;
+  --color-mint-pale: #DCEEEB;
+  --color-teal-muted: #8DBAB3;
+  --color-surface: #FFFFFF;
+  --color-gray-soft: #F5F5F2;
+  --color-danger: #D12C4A;
+  --color-danger-soft: #FDE8EC;
+
+  /* Backward-compatible semantic aliases (mapped cleanly to new brand system) */
+  --color-mint-bg: #F2EBD2;
+  --color-sidebar-teal: #8DBAB3;
+  --color-items-teal: #00DCC4;
+  --color-items-teal-dark: #00B5A1;
+  --color-food-cream: #F2EBD2;
+  --color-food-cream-dark: #E6DAB4;
+  --color-service-pink: #F20B63;
+  --color-service-pink-dark: #CF0853;
+  --color-forest: #111111;
+  --color-primary: #00DCC4;
+  --color-primary-hover: #00B5A1;
+  --color-mint: #DCEEEB;
+  --color-canvas: #F2EBD2;
+  --color-muted: #4D4D46;
+  --color-line: #111111;
+  --color-warning: #F2EBD2;
+
+  /* Typography: Plus Jakarta Sans primary, Patrick Hand accent only */
+  --font-sans: "Plus Jakarta Sans", "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Patrick Hand", cursive, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    overflow-x: hidden;
+  }
+
+  body {
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    overflow-x: hidden;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    &:focus-visible {
+      outline: 2px solid #00DCC4;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.font-hand {
+  font-family: var(--font-hand);
+  letter-spacing: 0.015em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Modern Editorial + Scrapbook Surface System (cleaner outlines & refined depth) */
+.sketch-card {
+  border: 2px solid #111111;
+  box-shadow: 3px 3px 0px #111111;
+}
+
+.sketch-card-sm {
+  border: 1.5px solid #111111;
+  box-shadow: 2px 2px 0px #111111;
+}
+
+.sl-flat-card {
+  border: 1.5px solid #111111;
+}
+
+.sketch-btn {
+  border: 2px solid #111111;
+  box-shadow: 2px 2px 0px #111111;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease;
+}
+
+.sketch-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0px #111111;
+}
+
+.sketch-btn:active:not(:disabled) {
+  transform: translate(1px, 1px) scale(0.99);
+  box-shadow: 1px 1px 0px #111111;
+}
+
+.sketch-input {
+  border: 2px solid #111111;
+  box-shadow: 2px 2px 0px rgba(17, 17, 17, 0.85);
+}
+
+.sl-input-focus {
+  border: 2px solid #111111;
+  box-shadow: 2px 2px 0px rgba(17, 17, 17, 0.85);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease;
+}
+
+.sl-input-focus:focus-within {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0px #00DCC4;
+  background-color: #FFFFFF;
+}
+
+.sl-dot-canvas {
+  background-color: #F2EBD2;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.06) 1.25px, transparent 1.25px);
+  background-size: 24px 24px;
+}
+
+.writing-vertical {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+/* =====================================================
+   SECOND LIFE Animation System (Compositor-Only)
+   ===================================================== */
+@keyframes subtlePop {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes slLogoSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes slSparkle {
+  0%, 100% {
+    opacity: 0.7;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+@keyframes slScanLine {
+  0% {
+    transform: translateY(-10%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(1050%);
+    opacity: 0;
+  }
+}
+
+@keyframes slDotBounce {
+  0%, 80%, 100% {
+    transform: translateY(0px) scale(0.95);
+    opacity: 0.7;
+  }
+  40% {
+    transform: translateY(-5px) scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes slProgressSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes slArrowNudge {
+  0%, 100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes slMorphIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes slHeartPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.24); }
+  70% { transform: scale(0.93); }
+  100% { transform: scale(1); }
+}
+
+@keyframes slToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes slBellWiggle {
+  0%, 72%, 100% { transform: rotate(0deg); }
+  77% { transform: rotate(-10deg); }
+  84% { transform: rotate(9deg); }
+  90% { transform: rotate(-5deg); }
+  96% { transform: rotate(3deg); }
+}
+
+@keyframes slLeafSway {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+@keyframes slDropdownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes slPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: subtlePop 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-float {
+  animation: slFloat 3.4s ease-in-out infinite;
+}
+
+.sl-float-delayed {
+  animation: slFloat 3.9s ease-in-out 0.6s infinite;
+}
+
+.sl-logo-spin-slow {
+  animation: slLogoSpinSlow 14s linear infinite;
+}
+
+.sl-star-sparkle {
+  animation: slSparkle 2.4s ease-in-out infinite;
+}
+
+.sl-scan-line {
+  animation: slScanLine 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.sl-dot-1 {
+  animation: slDotBounce 1.15s ease-in-out infinite;
+}
+
+.sl-dot-2 {
+  animation: slDotBounce 1.15s ease-in-out 0.16s infinite;
+}
+
+.sl-dot-3 {
+  animation: slDotBounce 1.15s ease-in-out 0.32s infinite;
+}
+
+.sl-progress-runner {
+  animation: slProgressSlide 1.45s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.sl-arrow-nudge {
+  animation: slArrowNudge 1.2s ease-in-out infinite;
+}
+
+.sl-morph-enter {
+  animation: slMorphIn 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-heart-pop {
+  animation: slHeartPop 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sl-toast-in {
+  animation: slToastIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-bell-wiggle {
+  transform-origin: top center;
+  animation: slBellWiggle 3.6s ease-in-out infinite;
+}
+
+.sl-leaf-sway {
+  transform-origin: bottom center;
+  animation: slLeafSway 3.8s ease-in-out infinite;
+}
+
+.sl-sway-slow {
+  transform-origin: bottom center;
+  animation: slLeafSway 4.6s ease-in-out 0.3s infinite;
+}
+
+.sl-dropdown-in {
+  animation: slDropdownIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-page-enter {
+  animation: slPageEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-stagger-item {
+  opacity: 0;
+  animation: subtlePop 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-card-interactive {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sl-card-interactive:hover {
+  transform: translateY(-2px) scale(1.006);
+  box-shadow: 4px 5px 0px #111111;
+}
+
+.sl-card-interactive:active {
+  transform: translate(1px, 1px) scale(0.99);
+  box-shadow: 1.5px 1.5px 0px #111111;
+}
+
+.pb-safe-nav {
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 640px) {
+  .pb-safe-nav {
+    padding-bottom: 2.5rem;
+  }
+}
+
+/* Warm Scrapbook Dark Mode */
+html.sl-dark {
+  background-color: #151716;
+  color: #F5F2E8;
+}
+
+html.sl-dark body,
+html.sl-dark .sl-dot-canvas {
+  background-color: #151716;
+  background-image: radial-gradient(rgba(242, 235, 210, 0.06) 1.25px, transparent 1.25px);
+  color: #F5F2E8;
+}
+
+html.sl-dark .bg-white,
+html.sl-dark .bg-\[\#FFFFFF\] {
+  background-color: #202321 !important;
+  color: #F5F2E8;
+}
+
+html.sl-dark .bg-\[\#F2EBD2\],
+html.sl-dark .bg-\[\#B8DED8\] {
+  background-color: #151716 !important;
+}
+
+html.sl-dark .bg-\[\#F5F5F2\],
+html.sl-dark .bg-\[\#F9F5E8\] {
+  background-color: #1C1F1D !important;
+}
+
+html.sl-dark .sketch-card,
+html.sl-dark .sketch-card-sm,
+html.sl-dark .sketch-btn,
+html.sl-dark .sketch-input {
+  border-color: #090A0A !important;
+  box-shadow: 3px 3px 0px #090A0A !important;
+}
+
+html.sl-dark .text-\[\#111111\] {
+  color: #F5F2E8;
+}
+
+html.sl-dark .text-\[\#3D4A47\],
+html.sl-dark .text-\[\#3F3F3A\],
+html.sl-dark .text-\[\#4D4D46\] {
+  color: #C7C3B6;
+}
+
+html.sl-dark input,
+html.sl-dark select,
+html.sl-dark textarea {
+  background-color: #181B19 !important;
+  color: #F5F2E8 !important;
+}
+
+html.sl-dark input::placeholder,
+html.sl-dark textarea::placeholder {
+  color: #8E8B80 !important;
+}
+
+@keyframes slMarkerPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.28);
+    opacity: 0.15;
+  }
+}
+
+@keyframes slDrawerIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sl-marker-pulse {
+  animation: slMarkerPulse 2.4s ease-in-out infinite;
+}
+
+.sl-drawer-in {
+  animation: slDrawerIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-reveal {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sl-reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .sl-float,
+  .sl-float-delayed,
+  .sl-logo-spin-slow,
+  .sl-star-sparkle,
+  .sl-scan-line,
+  .sl-dot-1,
+  .sl-dot-2,
+  .sl-dot-3,
+  .sl-progress-runner,
+  .sl-arrow-nudge,
+  .sl-morph-enter,
+  .sl-heart-pop,
+  .sl-toast-in,
+  .sl-bell-wiggle,
+  .sl-leaf-sway,
+  .sl-sway-slow,
+  .sl-dropdown-in,
+  .sl-page-enter,
+  .sl-stagger-item,
+  .sl-marker-pulse,
+  .sl-drawer-in {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  .sketch-btn,
+  .sl-card-interactive,
+  .sl-input-focus,
+  .sl-reveal {
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
