@@ -21,23 +21,43 @@ import {
 } from 'firebase/auth';
 import bundledFirebaseConfig from '../../firebase-applet-config.json';
 
-function readEnv(key: string): string {
-  const val = import.meta.env[key];
-  return typeof val === 'string' ? val.trim() : '';
+function readFirebaseEnv(key: string, validator?: (v: string) => boolean): string {
+  const raw = import.meta.env[key];
+  if (typeof raw !== 'string') return '';
+  const val = raw.trim();
+  if (!val) return '';
+  if (/\s/.test(val) || (validator && !validator(val))) {
+    console.warn(`[Auth] Nilai ${key} tidak sesuai format; menggunakan konfigurasi bawaan proyek.`);
+    return '';
+  }
+  return val;
 }
 
 const resolvedFirebaseConfig: FirebaseOptions = {
-  apiKey: readEnv('VITE_FIREBASE_API_KEY') || bundledFirebaseConfig.apiKey,
-  authDomain: readEnv('VITE_FIREBASE_AUTH_DOMAIN') || bundledFirebaseConfig.authDomain,
-  projectId: readEnv('VITE_FIREBASE_PROJECT_ID') || bundledFirebaseConfig.projectId,
-  storageBucket: readEnv('VITE_FIREBASE_STORAGE_BUCKET') || bundledFirebaseConfig.storageBucket,
+  apiKey:
+    readFirebaseEnv('VITE_FIREBASE_API_KEY', (v) => v.startsWith('AIza') && v.length >= 20) ||
+    bundledFirebaseConfig.apiKey,
+  authDomain:
+    readFirebaseEnv('VITE_FIREBASE_AUTH_DOMAIN', (v) => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(v)) ||
+    bundledFirebaseConfig.authDomain,
+  projectId:
+    readFirebaseEnv('VITE_FIREBASE_PROJECT_ID', (v) => /^[a-z0-9-]+$/.test(v)) ||
+    bundledFirebaseConfig.projectId,
+  storageBucket:
+    readFirebaseEnv('VITE_FIREBASE_STORAGE_BUCKET', (v) => /^[a-z0-9.-]+$/i.test(v)) ||
+    bundledFirebaseConfig.storageBucket,
   messagingSenderId:
-    readEnv('VITE_FIREBASE_MESSAGING_SENDER_ID') || bundledFirebaseConfig.messagingSenderId,
-  appId: readEnv('VITE_FIREBASE_APP_ID') || bundledFirebaseConfig.appId,
-  ...(readEnv('VITE_FIREBASE_MEASUREMENT_ID') || bundledFirebaseConfig.measurementId
+    readFirebaseEnv('VITE_FIREBASE_MESSAGING_SENDER_ID', (v) => /^\d+$/.test(v)) ||
+    bundledFirebaseConfig.messagingSenderId,
+  appId:
+    readFirebaseEnv('VITE_FIREBASE_APP_ID', (v) => /^\d+:\d+:web:[a-z0-9]+$/i.test(v)) ||
+    bundledFirebaseConfig.appId,
+  ...(readFirebaseEnv('VITE_FIREBASE_MEASUREMENT_ID', (v) => /^G-[A-Z0-9]+$/i.test(v)) ||
+  bundledFirebaseConfig.measurementId
     ? {
         measurementId:
-          readEnv('VITE_FIREBASE_MEASUREMENT_ID') || bundledFirebaseConfig.measurementId,
+          readFirebaseEnv('VITE_FIREBASE_MEASUREMENT_ID', (v) => /^G-[A-Z0-9]+$/i.test(v)) ||
+          bundledFirebaseConfig.measurementId,
       }
     : {}),
 };

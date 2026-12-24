@@ -247,11 +247,11 @@ export function AuthPage({
           | { email?: string; error?: string }
           | null;
 
-        if (!res.ok || !data?.email) {
+        if (!res.ok || !isJson || !data?.email) {
           const msg =
             data?.error ||
-            (res.status === 404 && !isJson
-              ? 'Server API belum terhubung pada domain ini. Gunakan email lengkap untuk masuk atau hubungi admin.'
+            (!isJson
+              ? 'Server API belum terhubung dengan benar pada domain ini. Gunakan email lengkap atau periksa konfigurasi deployment.'
               : 'Username atau kata sandi belum cocok. Periksa kembali ya.');
           setFormError(msg);
           onNotify?.(msg, 'error');
@@ -323,11 +323,11 @@ export function AuthPage({
         | { available?: boolean; error?: string }
         | null;
 
-      if (!checkRes.ok || !checkData?.available) {
+      if (!checkRes.ok || !isJson || !checkData?.available) {
         const msg =
           checkData?.error ||
-          (checkRes.status === 404 && !isJson
-            ? 'Server API belum terhubung pada domain ini sehingga pemeriksaan username belum tersedia.'
+          (!isJson
+            ? 'Server API belum terhubung dengan benar pada domain ini sehingga pemeriksaan username belum tersedia.'
             : 'Username tersebut sudah dipakai. Coba pilih yang lain ya.');
         setFieldErrors({ regUsername: msg });
         setFormError(msg);

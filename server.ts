@@ -1114,6 +1114,7 @@ app.post('/api/auth/login-username', authStrictLimiter, async (req: Request, res
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           email: found.email,
           password: parsed.data.password,
@@ -3236,6 +3237,10 @@ app.post('/api/agent/run', resolveUserContext, async (req: AuthRequest, res: Res
 
 async function startServer() {
   const isProd = process.env['NODE_ENV'] === 'production';
+
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'Endpoint API tidak ditemukan.' });
+  });
 
   if (!isProd) {
     const vite = await createViteServer({

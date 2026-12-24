@@ -410,7 +410,21 @@ export interface DbNotificationRecord {
   createdAt: string;
 }
 
-const RAW_API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+const RAW_API_BASE_URL = (() => {
+  const candidate = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  if (!candidate) return '';
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return candidate;
+    }
+  } catch {
+    console.warn(
+      '[API] VITE_API_BASE_URL bukan URL yang valid, menggunakan jalur same-origin /api.',
+    );
+  }
+  return '';
+})();
 const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 
 export function resolveApiUrl(path: string): string {
@@ -712,6 +726,11 @@ export async function apiRequest<T>(
                 ? 'Server API Second Life belum terhubung pada domain ini. Periksa konfigurasi VITE_API_BASE_URL dan deployment backend.'
                 : 'Data yang dicari tidak ditemukan.'
               : 'Terjadi kesalahan saat memproses permintaan. Coba lagi sebentar.'),
+    );
+  }
+  if (!isJson && res.status !== 204) {
+    throw new Error(
+      'Server API mengembalikan format yang tidak sesuai. Pastikan alamat API benar dan coba lagi.',
     );
   }
   return data;
