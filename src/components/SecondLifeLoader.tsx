@@ -67,14 +67,14 @@ function HandDrawnArrow({ className = 'w-8 h-6' }: { className?: string }) {
     >
       <path
         d="M3 15C12 7 24 7 33 12"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.8"
         strokeLinecap="round"
         strokeDasharray="4 4"
       />
       <path
         d="M27 7L34 12.5L26 17"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.8"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -90,39 +90,39 @@ function CardboardBeforeSvg({ className = 'w-14 h-14' }: { className?: string })
       <path
         d="M12 24L32 16L52 24V46L32 54L12 46V24Z"
         fill="#E8D1A9"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
       <path
         d="M12 24L4 17L24 10L32 16"
         fill="#D9BD8B"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
       <path
         d="M52 24L60 17L40 10L32 16"
         fill="#D9BD8B"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
       <path
         d="M32 16V54"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.2"
         strokeLinecap="round"
       />
       <path
         d="M18 35L26 39"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2"
         strokeLinecap="round"
       />
       <path
         d="M38 38L46 35"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2"
         strokeLinecap="round"
       />
@@ -140,8 +140,8 @@ function CardboardAfterSvg({ className = 'w-14 h-14' }: { className?: string }) 
         width="44"
         height="30"
         rx="4"
-        fill="#4A9684"
-        stroke="#111111"
+        fill="#287A70"
+        stroke="#17675F"
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
@@ -152,7 +152,7 @@ function CardboardAfterSvg({ className = 'w-14 h-14' }: { className?: string }) 
         height="10"
         rx="3"
         fill="#E8D1A9"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
@@ -163,18 +163,18 @@ function CardboardAfterSvg({ className = 'w-14 h-14' }: { className?: string }) 
         height="11"
         rx="2.5"
         fill="#FFFFFF"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.2"
       />
       <path
         d="M27 39.5H37"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.2"
         strokeLinecap="round"
       />
       <path
         d="M26 21H38"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.4"
         strokeLinecap="round"
       />
@@ -193,20 +193,20 @@ function BottleBeforeSvg({ className = 'w-14 h-14' }: { className?: string }) {
         height="6"
         rx="1.5"
         fill="#D99BAE"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.6"
       />
       <path
         d="M26 14L20 24V50C20 53.3 22.7 56 26 56H38C41.3 56 44 53.3 44 50V24L38 14H26Z"
         fill="#D5ECE7"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
       <path
         d="M20 32H44V42H20V32Z"
         fill="#8DBAB3"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.2"
       />
       <path
@@ -225,21 +225,21 @@ function BottleAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
       {/* Pot tanaman lucu dari botol */}
       <path
         d="M32 34V18"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.6"
         strokeLinecap="round"
       />
       <path
         d="M32 23C25 22 20 17 21 11C27 11 32 16 32 23Z"
         fill="#7DB484"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
       <path
         d="M32 20C39 19 44 14 43 8C37 8 32 13 32 20Z"
-        fill="#4A9684"
-        stroke="#111111"
+        fill="#287A70"
+        stroke="#17675F"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
@@ -249,13 +249,13 @@ function BottleAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
         rx="14"
         ry="4.5"
         fill="#A37C52"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.4"
       />
       <path
         d="M18 34L20 51C20.4 53.8 22.8 56 25.6 56H38.4C41.2 56 43.6 53.8 44 51L46 34"
         fill="#E8D1A9"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
@@ -275,22 +275,22 @@ function FabricBeforeSvg({ className = 'w-14 h-14' }: { className?: string }) {
       {/* Potongan kain perca warna-warni */}
       <path
         d="M10 18L30 12L36 32L14 38L10 18Z"
-        fill="#4A9684"
-        stroke="#111111"
+        fill="#287A70"
+        stroke="#17675F"
         strokeWidth="2.6"
         strokeLinejoin="round"
       />
       <path
         d="M26 24L48 18L54 40L32 46L26 24Z"
         fill="#E8D1A9"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.6"
         strokeLinejoin="round"
       />
       <path
         d="M16 38L36 34L42 52L20 55L16 38Z"
         fill="#D99BAE"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.6"
         strokeLinejoin="round"
       />
@@ -311,21 +311,21 @@ function FabricAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
       {/* Tas kain kecil (tote bag) hasil jahit perca */}
       <path
         d="M23 24V15C23 10.5 27 8 32 8C37 8 41 10.5 41 15V24"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="3"
         strokeLinecap="round"
       />
       <path
         d="M14 24H50L47 54H17L14 24Z"
         fill="#E8D1A9"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
       <path
         d="M16 39H48L47 54H17L16 39Z"
-        fill="#4A9684"
-        stroke="#111111"
+        fill="#287A70"
+        stroke="#17675F"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
@@ -336,12 +336,12 @@ function FabricAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
         height="14"
         rx="2"
         fill="#D99BAE"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.2"
       />
       <path
         d="M27 33H37"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="1.8"
         strokeDasharray="2.5 2.5"
         strokeLinecap="round"
@@ -362,7 +362,7 @@ function PaperBeforeSvg({ className = 'w-14 h-14' }: { className?: string }) {
         rx="2"
         transform="rotate(-8 16 10)"
         fill="#E8D1A9"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.5"
       />
       <rect
@@ -373,7 +373,7 @@ function PaperBeforeSvg({ className = 'w-14 h-14' }: { className?: string }) {
         rx="2"
         transform="rotate(6 20 14)"
         fill="#FFFFFF"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.8"
       />
       <path
@@ -384,7 +384,7 @@ function PaperBeforeSvg({ className = 'w-14 h-14' }: { className?: string }) {
       />
       <path
         d="M14 48C18 45 22 49 26 46"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2"
         strokeLinecap="round"
       />
@@ -402,8 +402,8 @@ function PaperAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
         width="35"
         height="44"
         rx="4"
-        fill="#4A9684"
-        stroke="#111111"
+        fill="#287A70"
+        stroke="#17675F"
         strokeWidth="2.8"
       />
       <rect
@@ -413,7 +413,7 @@ function PaperAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
         height="44"
         rx="2"
         fill="#E8D1A9"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.6"
       />
       <rect
@@ -423,12 +423,12 @@ function PaperAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
         height="11"
         rx="2"
         fill="#FFFFFF"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.1"
       />
       <path
         d="M32.5 24.5H41.5"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2"
         strokeLinecap="round"
       />
@@ -436,7 +436,7 @@ function PaperAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
       <path
         d="M39 54V43H45V54L42 50.5L39 54Z"
         fill="#D99BAE"
-        stroke="#111111"
+        stroke="#17675F"
         strokeWidth="2.2"
         strokeLinejoin="round"
       />
@@ -523,8 +523,8 @@ export function UpcycleMorphIllustration({
       >
         {/* Barang sebelum diolah */}
         <div
-          className={`flex items-center justify-center rounded-xl border-2 border-[#111111] bg-white transition-all duration-300 ${
-            compact ? 'h-14 w-14' : 'h-20 w-20 shadow-[3px_3px_0px_#111111]'
+          className={`flex items-center justify-center rounded-xl border border-[#287A70]/15 bg-white transition-all duration-300 ${
+            compact ? 'h-14 w-14' : 'h-20 w-20 shadow-[0_10px_28px_rgba(23,103,95,0.08)]'
           } ${transformed ? 'scale-95 opacity-65' : 'scale-105 opacity-100'}`}
         >
           {pair.before}
@@ -536,8 +536,8 @@ export function UpcycleMorphIllustration({
 
         {/* Barang setelah dimanfaatkan kembali */}
         <div
-          className={`sl-float flex items-center justify-center rounded-xl border-2 border-[#111111] bg-[#D5ECE7] transition-all duration-300 ${
-            compact ? 'h-14 w-14' : 'h-20 w-20 shadow-[3px_3px_0px_#111111]'
+          className={`sl-float flex items-center justify-center rounded-xl border border-[#287A70]/15 bg-[#D5ECE7] transition-all duration-300 ${
+            compact ? 'h-14 w-14' : 'h-20 w-20 shadow-[0_10px_28px_rgba(23,103,95,0.08)]'
           } ${transformed ? 'scale-105 opacity-100' : 'scale-95 opacity-75'}`}
         >
           {pair.after}
@@ -545,7 +545,7 @@ export function UpcycleMorphIllustration({
       </div>
 
       {showCaption && (
-        <p className="font-hand text-base text-[#111111]/85 sm:text-lg">
+        <p className="font-heading text-base text-[#133A35]/85 sm:text-lg">
           {STORY_CAPTIONS[activeStory]}
         </p>
       )}
@@ -621,7 +621,7 @@ export function SecondLifeInlineLoader({
           showCaption={false}
         />
         <div className="flex flex-col items-center gap-1.5 sm:items-start">
-          <p className="font-hand text-xl leading-tight text-[#111111]">
+          <p className="font-heading text-xl leading-tight text-[#133A35]">
             {label}
           </p>
           <SketchLoadingIndicator compact />
@@ -638,7 +638,7 @@ export function SecondLifeInlineLoader({
     >
       <UpcycleMorphIllustration story={cfg.story} showCaption />
       <div className="space-y-2.5">
-        <p className="font-hand text-2xl leading-tight text-[#111111] sm:text-3xl">
+        <p className="font-heading text-2xl leading-tight text-[#133A35] sm:text-3xl">
           {label}
         </p>
         <SketchLoadingIndicator />

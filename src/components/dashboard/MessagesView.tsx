@@ -166,12 +166,12 @@ export function MessagesView({
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 pb-12 animate-fade-up">
-      <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDE5EE] p-5 text-[#111111]">
+      <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDE5EE] p-5 text-[#133A35]">
         <div className="flex items-center gap-3">
           <MessageSquare className="h-7 w-7" />
           <div>
-            <h1 className="font-hand text-4xl leading-none">Pesan</h1>
-            <p className="mt-1 text-xs font-bold text-[#111111]/85 sm:text-sm">
+            <h1 className="font-heading text-4xl leading-none">Pesan</h1>
+            <p className="mt-1 text-xs font-bold text-[#133A35]/85 sm:text-sm">
               Ngobrol langsung dengan pemilik atau pencari barang untuk atur kondisi dan jadwal ambil.
             </p>
           </div>
@@ -181,11 +181,11 @@ export function MessagesView({
       <div className="sketch-card grid min-h-[480px] overflow-hidden rounded-2xl bg-white md:grid-cols-12">
         {/* Daftar Percakapan */}
         <aside
-          className={`flex flex-col border-b-[2.5px] border-[#111111] bg-[#DCEEEB]/35 md:col-span-4 md:border-r-[2.5px] md:border-b-0 ${
+          className={`flex flex-col border-b-[2.5px] border-[#287A70]/18 bg-[#E8F6F3]/35 md:col-span-4 md:border-r-[2.5px] md:border-b-0 ${
             selected ? 'hidden md:flex' : 'flex'
           }`}
         >
-          <div className="border-b-2 border-[#111111]/15 bg-[#DCEEEB] px-4 py-3 text-xs font-extrabold">
+          <div className="border-b border-[#287A70]/12/15 bg-[#E8F6F3] px-4 py-3 text-xs font-extrabold">
             Daftar Percakapan ({conversations.length})
           </div>
 
@@ -196,13 +196,13 @@ export function MessagesView({
           ) : conversations.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
               <EmptyBoxMascot className="h-16 w-16" />
-              <p className="font-hand text-2xl text-[#111111]">Belum ada obrolan.</p>
+              <p className="font-heading text-2xl text-[#133A35]">Belum ada obrolan.</p>
               <p className="text-xs font-semibold text-[#4D4D46]">
                 Buka salah satu barang lalu tekan Hubungi Pemilik untuk mulai mengobrol.
               </p>
             </div>
           ) : (
-            <div className="flex-1 divide-y-2 divide-[#111111]/10 overflow-y-auto">
+            <div className="flex-1 divide-y-2 divide-[#287A70]/12/10 overflow-y-auto">
               {conversations.map((c) => {
                 const isActive =
                   selected?.otherUserId === c.otherUserId &&
@@ -213,12 +213,12 @@ export function MessagesView({
                     type="button"
                     onClick={() => handleSelectConversation(c)}
                     className={`flex w-full items-start justify-between gap-2 p-3.5 text-left transition-colors ${
-                      isActive ? 'bg-[#F2EBD2]' : 'hover:bg-white'
+                      isActive ? 'bg-[#F6F3E9]' : 'hover:bg-white'
                     }`}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <p className="truncate text-sm font-extrabold text-[#111111]">
+                        <p className="truncate text-sm font-extrabold text-[#133A35]">
                           {c.otherUserName}
                         </p>
                       </div>
@@ -237,7 +237,7 @@ export function MessagesView({
                       </p>
                     </div>
                     {c.unreadCount > 0 && (
-                      <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border-2 border-[#111111] bg-[#008C7B] px-1 text-[10px] font-black text-white">
+                      <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-[#287A70]/15 bg-[#17675F] px-1 text-[10px] font-black text-white">
                         {c.unreadCount}
                       </span>
                     )}
@@ -255,24 +255,24 @@ export function MessagesView({
           {!selected ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
               <EmptyBoxMascot className="h-20 w-20" />
-              <p className="font-hand text-3xl text-[#111111]">Pilih percakapan</p>
+              <p className="font-heading text-3xl text-[#133A35]">Pilih percakapan</p>
               <p className="max-w-sm text-xs font-semibold text-[#4D4D46]">
                 Semua pesan tersimpan aman di database sehingga bisa kamu buka lagi dari perangkat mana pun.
               </p>
             </div>
           ) : (
             <>
-              <div className="flex items-center gap-2.5 border-b-[2.5px] border-[#111111] bg-[#B8DED8]/60 px-4 py-3">
+              <div className="flex items-center gap-2.5 border-b-[2.5px] border-[#287A70]/18 bg-[#A5DCD0]/60 px-4 py-3">
                 <button
                   type="button"
                   onClick={() => setSelected(null)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-[#111111] bg-white md:hidden"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#287A70]/15 bg-white md:hidden"
                   aria-label="Kembali ke daftar pesan"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
                 <div className="min-w-0">
-                  <p className="truncate font-hand text-2xl leading-none text-[#111111]">
+                  <p className="truncate font-heading text-2xl leading-none text-[#133A35]">
                     {selected.otherUserName}
                   </p>
                   {selected.materialName && (
@@ -299,10 +299,10 @@ export function MessagesView({
                         className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
                       >
                         <div
-                          className={`max-w-[82%] rounded-2xl border-2 border-[#111111] px-3.5 py-2 text-sm font-bold shadow-[2px_2px_0_#111111] ${
+                          className={`max-w-[82%] rounded-2xl border border-[#287A70]/15 px-3.5 py-2 text-sm font-bold shadow-[0_6px_18px_rgba(23,103,95,0.08)] ${
                             isMine
-                              ? 'rounded-br-sm bg-[#008C7B] text-white'
-                              : 'rounded-bl-sm bg-white text-[#111111]'
+                              ? 'rounded-br-sm bg-[#17675F] text-white'
+                              : 'rounded-bl-sm bg-white text-[#133A35]'
                           }`}
                         >
                           <p className="whitespace-pre-wrap break-words">{m.body}</p>
@@ -329,7 +329,7 @@ export function MessagesView({
 
               <form
                 onSubmit={handleSend}
-                className="flex items-end gap-2 border-t-[2.5px] border-[#111111] bg-white p-3"
+                className="flex items-end gap-2 border-t-[2.5px] border-[#287A70]/18 bg-white p-3"
               >
                 <input
                   type="text"
@@ -337,12 +337,12 @@ export function MessagesView({
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="Tulis pesan..."
                   disabled={sending}
-                  className="sketch-input flex-1 rounded-xl bg-[#DCEEEB]/30 px-3.5 py-2.5 text-sm font-bold outline-none"
+                  className="sketch-input flex-1 rounded-xl bg-[#E8F6F3]/30 px-3.5 py-2.5 text-sm font-bold outline-none"
                 />
                 <button
                   type="submit"
                   disabled={sending || !draft.trim()}
-                  className="sketch-btn inline-flex h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[#008C7B] px-4 text-sm font-extrabold text-white disabled:opacity-60"
+                  className="sketch-btn inline-flex h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[#17675F] px-4 text-sm font-extrabold text-white disabled:opacity-60"
                 >
                   <Send className="h-4 w-4" />
                   <span className="hidden sm:inline">Kirim</span>

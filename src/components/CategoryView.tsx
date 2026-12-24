@@ -83,7 +83,7 @@ export function CategoryView({
         <button
           type="button"
           onClick={onBack}
-          className="sketch-btn inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-[#111111]"
+          className="sketch-btn inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-[#133A35]"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Home
@@ -95,10 +95,10 @@ export function CategoryView({
               key={g}
               type="button"
               onClick={() => handleSwitch(g)}
-              className={`min-h-[40px] rounded-xl border-2 border-[#111111] px-4 py-1.5 text-xs font-extrabold whitespace-nowrap transition-transform ${
+              className={`min-h-[40px] rounded-xl border border-[#287A70]/15 px-4 py-1.5 text-xs font-extrabold whitespace-nowrap transition-transform ${
                 group === g
-                  ? 'bg-[#00DCC4] text-[#111111] shadow-[2px_2px_0px_#111111]'
-                  : 'bg-white text-[#111111] hover:bg-[#F5F5F2]'
+                  ? 'bg-[#DDF1EA] text-[#17675F] shadow-[0_10px_28px_rgba(23,103,95,0.08)]'
+                  : 'bg-white text-[#133A35] hover:bg-[#F5F5F2]'
               }`}
             >
               {LISTING_GROUP_META[g].title}
@@ -116,21 +116,21 @@ export function CategoryView({
           <h1 className="text-3xl font-extrabold leading-none tracking-tight sm:text-4xl">
             {meta.title}
           </h1>
-          <p className="max-w-xl text-sm font-medium leading-relaxed text-[#111111]/85">
+          <p className="max-w-xl text-sm font-medium leading-relaxed text-[#133A35]/85">
             {meta.description}
           </p>
           <div className="pt-1">
             <button
               type="button"
               onClick={() => onOpenAdd(group)}
-              className="sketch-btn inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-[#111111]"
+              className="sketch-btn inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-[#133A35]"
             >
-              <PlusCircle className="h-4 w-4 text-[#008C7B]" />
+              <PlusCircle className="h-4 w-4 text-[#17675F]" />
               Tambah ke {group}
             </button>
           </div>
         </div>
-        <div className="overflow-hidden border-t-2 border-[#111111] sm:col-span-5 sm:border-t-0 sm:border-l-2">
+        <div className="overflow-hidden border-t border-[#287A70]/12 sm:col-span-5 sm:border-t-0 sm:border-l-2">
           <img
             src={
               group === 'FOOD'
@@ -149,14 +149,14 @@ export function CategoryView({
       {/* Filter Sub-kategori + Status + Pencarian */}
       <section className="sketch-card space-y-4 rounded-2xl bg-white p-4">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div className="sketch-input flex flex-1 items-center gap-2 rounded-xl bg-[#DCEEEB]/60 px-3 py-2">
-            <Search className="h-4 w-4 shrink-0 text-[#111111]" />
+          <div className="sketch-input flex flex-1 items-center gap-2 rounded-xl bg-[#E8F6F3]/60 px-3 py-2">
+            <Search className="h-4 w-4 shrink-0 text-[#133A35]" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={`Cari di kategori ${meta.title}...`}
-              className="w-full bg-transparent text-sm font-bold text-[#111111] placeholder:text-[#4D4D46] outline-none"
+              className="w-full bg-transparent text-sm font-bold text-[#133A35] placeholder:text-[#4D4D46] outline-none"
             />
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -165,8 +165,8 @@ export function CategoryView({
                 key={f.key}
                 type="button"
                 onClick={() => setStatusFilter(f.key)}
-                className={`rounded-lg border-2 border-[#111111] px-2.5 py-1.5 text-xs font-extrabold ${
-                  statusFilter === f.key ? 'bg-[#111111] text-white' : 'bg-white text-[#111111]'
+                className={`rounded-lg border border-[#287A70]/15 px-2.5 py-1.5 text-xs font-extrabold ${
+                  statusFilter === f.key ? 'bg-[#17675F] text-white' : 'bg-white text-[#133A35]'
                 }`}
               >
                 {f.label}
@@ -179,8 +179,8 @@ export function CategoryView({
           <button
             type="button"
             onClick={() => setSubCategory('Semua')}
-            className={`rounded-lg border-2 border-[#111111] px-3 py-1.5 text-xs font-extrabold ${
-              subCategory === 'Semua' ? 'bg-[#008C7B] text-white' : 'bg-[#DCEEEB]/60 text-[#111111]'
+            className={`rounded-lg border border-[#287A70]/15 px-3 py-1.5 text-xs font-extrabold ${
+              subCategory === 'Semua' ? 'bg-[#17675F] text-white' : 'bg-[#E8F6F3]/60 text-[#133A35]'
             }`}
           >
             Semua Sub-kategori
@@ -190,8 +190,8 @@ export function CategoryView({
               key={cat}
               type="button"
               onClick={() => setSubCategory(cat)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border-2 border-[#111111] px-3 py-1.5 text-xs font-extrabold transition-colors ${
-                subCategory === cat ? 'bg-[#008C7B] text-white' : 'bg-white text-[#111111] hover:bg-[#DCEEEB]/60'
+              className={`inline-flex items-center gap-1.5 rounded-lg border border-[#287A70]/15 px-3 py-1.5 text-xs font-extrabold transition-colors ${
+                subCategory === cat ? 'bg-[#17675F] text-white' : 'bg-white text-[#133A35] hover:bg-[#E8F6F3]/60'
               }`}
             >
               <CategoryMiniIcon category={cat} className="h-4 w-4 shrink-0" />
@@ -206,13 +206,13 @@ export function CategoryView({
         <div className="space-y-6">
           {/* Zona 1: Makanan Layak Dikonsumsi */}
           <div className="space-y-3">
-            <div className="sketch-card-sm flex items-start gap-3 rounded-xl bg-[#F2EBD2] p-3.5">
-              <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#111111]" />
+            <div className="sketch-card-sm flex items-start gap-3 rounded-xl bg-[#F6F3E9] p-3.5">
+              <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#133A35]" />
               <div>
-                <h2 className="font-hand text-2xl leading-tight text-[#111111]">
+                <h2 className="font-heading text-2xl leading-tight text-[#133A35]">
                   Makanan Layak Dibagikan & Bahan Makanan
                 </h2>
-                <p className="text-xs font-bold text-[#111111]/85">
+                <p className="text-xs font-bold text-[#133A35]/85">
                   Khusus makanan segar/tersegel yang masih aman dikonsumsi. Selalu cek kemasan, aroma, dan batas waktu ambil.
                 </p>
               </div>
@@ -239,12 +239,12 @@ export function CategoryView({
           {/* Zona 2: Sisa Organik Khusus Kompos */}
           <div className="space-y-3">
             <div className="sketch-card-sm flex items-start gap-3 rounded-xl bg-[#D9E5C3] p-3.5">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#111111]" />
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#133A35]" />
               <div>
-                <h2 className="font-hand text-2xl leading-tight text-[#111111]">
+                <h2 className="font-heading text-2xl leading-tight text-[#133A35]">
                   Sisa Organik untuk Kompos (Bukan untuk Dimakan)
                 </h2>
-                <p className="text-xs font-bold text-[#111111]/85">
+                <p className="text-xs font-bold text-[#133A35]/85">
                   Dipisahkan khusus untuk kompos, eco-enzyme, atau media tanam. Jangan dicampur dengan makanan siap konsumsi.
                 </p>
               </div>
@@ -271,14 +271,14 @@ export function CategoryView({
       ) : groupItems.length === 0 ? (
         <div className="sketch-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
           <EmptyBoxMascot className="h-20 w-20" />
-          <h3 className="font-hand text-3xl text-[#111111]">Belum ada barang di sini.</h3>
+          <h3 className="font-heading text-3xl text-[#133A35]">Belum ada barang di sini.</h3>
           <p className="max-w-md text-sm font-semibold text-[#4D4D46]">
             Yuk, jadi yang pertama membagikan barang atau layanan di kategori ini.
           </p>
           <button
             type="button"
             onClick={() => onOpenAdd(group)}
-            className="sketch-btn rounded-xl bg-[#008C7B] px-5 py-2.5 text-sm font-extrabold text-white"
+            className="sketch-btn rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white"
           >
             Tambahkan Barang
           </button>

@@ -23,6 +23,7 @@ import {
   DEFAULT_APP_PREFS,
   DEFAULT_NOTIFICATION_PREFS,
   requireAdmin,
+  requireVerifiedEmail,
   resolveUserContext,
   type AuthRequest,
 } from '../middleware/auth.ts';
@@ -47,7 +48,7 @@ const writeLimiter = createRateLimiter({
 // KATEGORI PUBLIK DARI DATABASE
 // ========================
 
-productionRouter.get('/api/public/categories', async (_req: Request, res: Response) => {
+productionRouter.get('/api/public/categories', resolveUserContext, requireVerifiedEmail, async (_req: Request, res: Response) => {
   try {
     const rows = await db
       .select({

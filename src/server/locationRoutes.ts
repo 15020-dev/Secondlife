@@ -939,8 +939,13 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
     res.json({ service: updated });
   });
 
-  // 10. Public Explore Ecosystem Stats (strictly real DB, separated lifecycle statuses)
+  // 10. Authenticated Explore Ecosystem Stats (strictly real DB, separated lifecycle statuses)
   router.get('/public/explore-stats', async (req: Request, res: Response) => {
+    const authUser = await resolveAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ error: 'Silakan masuk ke akun Second Life terlebih dahulu.' });
+    }
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     try {
       const scope = String(req.query.scope || 'samarinda').trim().toLowerCase();
       const provinceId = typeof req.query.provinceId === 'string' ? req.query.provinceId.trim() : '';
@@ -1114,8 +1119,13 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
     }
   });
 
-  // 11. Privacy-safe public list of UMKM material needs (NO emails, phones, or private addresses)
+  // 11. Authenticated privacy-safe list of UMKM material needs (NO emails, phones, or private addresses)
   router.get('/public/needs', async (req: Request, res: Response) => {
+    const authUser = await resolveAuthUser(req);
+    if (!authUser) {
+      return res.status(401).json({ error: 'Silakan masuk ke akun Second Life terlebih dahulu.' });
+    }
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     try {
       const q = String(req.query.q || '').trim().toLowerCase();
       const materialType = String(req.query.materialType || '').trim().toLowerCase();

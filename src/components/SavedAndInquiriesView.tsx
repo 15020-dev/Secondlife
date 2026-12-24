@@ -152,13 +152,13 @@ export function SavedAndInquiriesView({
   if (mode === 'faq') {
     return (
       <div className="mx-auto w-full max-w-4xl space-y-5 pb-8 animate-fade-up">
-        <div className="sketch-card flex items-center gap-3 rounded-2xl bg-[#F2EBD2] p-5">
-          <HelpCircle className="h-8 w-8 shrink-0 text-[#111111]" />
+        <div className="sketch-card flex items-center gap-3 rounded-2xl bg-[#F6F3E9] p-5">
+          <HelpCircle className="h-8 w-8 shrink-0 text-[#133A35]" />
           <div>
-            <h1 className="font-hand text-4xl leading-none text-[#111111]">
+            <h1 className="font-heading text-4xl leading-none text-[#133A35]">
               FAQ &amp; Panduan
             </h1>
-            <p className="mt-1 text-sm font-bold text-[#111111]/80">
+            <p className="mt-1 text-sm font-bold text-[#133A35]/80">
               Jawaban singkat seputar cara berbagi, mencari, dan memanfaatkan barang di SECOND LIFE.
             </p>
           </div>
@@ -177,7 +177,7 @@ export function SavedAndInquiriesView({
                   onClick={() => setOpenFaq(expanded ? -1 : idx)}
                   className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
                 >
-                  <span className="font-hand text-2xl leading-snug text-[#111111]">
+                  <span className="font-heading text-2xl leading-snug text-[#133A35]">
                     {item.q}
                   </span>
                   <ChevronDown
@@ -187,7 +187,7 @@ export function SavedAndInquiriesView({
                   />
                 </button>
                 {expanded && (
-                  <div className="border-t-2 border-[#111111]/15 bg-[#DCEEEB]/40 px-5 py-4 text-sm font-semibold leading-relaxed text-[#111111]">
+                  <div className="border-t border-[#287A70]/12/15 bg-[#E8F6F3]/40 px-5 py-4 text-sm font-semibold leading-relaxed text-[#133A35]">
                     {item.a}
                   </div>
                 )}
@@ -196,10 +196,10 @@ export function SavedAndInquiriesView({
           })}
         </div>
 
-        <div className="sketch-card flex flex-col items-center gap-3 rounded-2xl bg-[#008C7B] p-6 text-center text-white sm:flex-row sm:text-left">
+        <div className="sketch-card flex flex-col items-center gap-3 rounded-2xl bg-[#17675F] p-6 text-center text-white sm:flex-row sm:text-left">
           <LeafMascot className="h-16 w-16 shrink-0" />
           <div className="flex-1">
-            <h2 className="font-hand text-3xl leading-none">
+            <h2 className="font-heading text-3xl leading-none">
               Masih punya pertanyaan lain?
             </h2>
             <p className="mt-1 text-sm font-semibold text-white/90">
@@ -209,7 +209,7 @@ export function SavedAndInquiriesView({
           <button
             type="button"
             onClick={() => onOpenTab('agent')}
-            className="sketch-btn shrink-0 rounded-xl bg-[#F2EBD2] px-4 py-2.5 text-sm font-extrabold text-[#111111]"
+            className="sketch-btn shrink-0 rounded-xl bg-[#F6F3E9] px-4 py-2.5 text-sm font-extrabold text-[#133A35]"
           >
             Buka Agent
           </button>
@@ -223,10 +223,10 @@ export function SavedAndInquiriesView({
 
     const renderNotifStyle = (type: string) => {
       if (type === 'saved') {
-        return { bg: 'bg-[#FDE5EE]', icon: <Heart className="h-5 w-5 fill-[#111111]" /> };
+        return { bg: 'bg-[#FDE5EE]', icon: <Heart className="h-5 w-5 fill-[#17675F]" /> };
       }
       if (type === 'approval') {
-        return { bg: 'bg-[#008C7B] text-white', icon: <CheckCircle2 className="h-5 w-5" /> };
+        return { bg: 'bg-[#17675F] text-white', icon: <CheckCircle2 className="h-5 w-5" /> };
       }
       if (type === 'message' || type === 'inquiry') {
         return { bg: 'bg-[#FDE5EE]', icon: <MessageSquare className="h-5 w-5" /> };
@@ -234,15 +234,15 @@ export function SavedAndInquiriesView({
       if (type === 'status') {
         return { bg: 'bg-[#8DBAB3]', icon: <Truck className="h-5 w-5" /> };
       }
-      return { bg: 'bg-[#F2EBD2]', icon: <PackageCheck className="h-5 w-5" /> };
+      return { bg: 'bg-[#F6F3E9]', icon: <PackageCheck className="h-5 w-5" /> };
     };
 
     if (!session) {
       return (
         <div className="mx-auto max-w-lg py-10">
           <div className="sketch-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
-            <Bell className="h-10 w-10 text-[#008C7B]" />
-            <h1 className="font-hand text-3xl text-[#111111]">
+            <Bell className="h-10 w-10 text-[#17675F]" />
+            <h1 className="font-heading text-3xl text-[#133A35]">
               Masuk untuk melihat notifikasi
             </h1>
             <p className="text-sm font-semibold text-[#4D4D46]">
@@ -251,7 +251,7 @@ export function SavedAndInquiriesView({
             <button
               type="button"
               onClick={onRequireAuth}
-              className="sketch-btn rounded-xl bg-[#008C7B] px-5 py-2.5 text-sm font-extrabold text-white"
+              className="sketch-btn rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white"
             >
               Masuk / Daftar
             </button>
@@ -264,12 +264,12 @@ export function SavedAndInquiriesView({
       <div className="mx-auto w-full max-w-4xl space-y-5 pb-8 animate-fade-up">
         <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDE5EE] p-5">
           <div className="flex items-center gap-3">
-            <Bell className="h-7 w-7 text-[#111111]" />
+            <Bell className="h-7 w-7 text-[#133A35]" />
             <div>
-              <h1 className="font-hand text-4xl leading-none text-[#111111]">
+              <h1 className="font-heading text-4xl leading-none text-[#133A35]">
                 Notifikasi
               </h1>
-              <p className="mt-1 text-sm font-bold text-[#111111]/85">
+              <p className="mt-1 text-sm font-bold text-[#133A35]/85">
                 {unreadCount > 0
                   ? `${unreadCount} notifikasi belum dibaca.`
                   : 'Semua kabar sudah kamu baca.'}
@@ -281,7 +281,7 @@ export function SavedAndInquiriesView({
               type="button"
               disabled={markingAll}
               onClick={handleMarkAllRead}
-              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#111111] disabled:opacity-60"
+              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#133A35] disabled:opacity-60"
             >
               <CheckCheck className="h-4 w-4" />
               {markingAll ? 'Menyimpan...' : 'Tandai semua dibaca'}
@@ -294,7 +294,7 @@ export function SavedAndInquiriesView({
         ) : notifications.length === 0 ? (
           <div className="sketch-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
             <EmptyBoxMascot className="h-20 w-20" />
-            <p className="font-hand text-3xl text-[#111111]">
+            <p className="font-heading text-3xl text-[#133A35]">
               Belum ada notifikasi baru.
             </p>
             <p className="text-sm font-semibold text-[#4D4D46]">
@@ -315,17 +315,17 @@ export function SavedAndInquiriesView({
                   }`}
                 >
                   <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border-2 border-[#111111] ${st.bg}`}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#287A70]/15 ${st.bg}`}
                   >
                     {st.icon}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-hand text-2xl leading-tight text-[#111111]">
+                      <p className="font-heading text-2xl leading-tight text-[#133A35]">
                         {n.title}
                       </p>
                       {!n.isRead && (
-                        <span className="mt-1 shrink-0 rounded border border-[#111111] bg-[#F2EBD2] px-1.5 py-0.5 text-[10px] font-black">
+                        <span className="mt-1 shrink-0 rounded border border-[#287A70]/18 bg-[#F6F3E9] px-1.5 py-0.5 text-[10px] font-black">
                           Baru
                         </span>
                       )}
@@ -333,7 +333,7 @@ export function SavedAndInquiriesView({
                     <p className="mt-0.5 text-xs font-bold text-[#4D4D46]">
                       {n.description}
                     </p>
-                    <p className="mt-1 text-[11px] font-bold text-[#008C7B]">
+                    <p className="mt-1 text-[11px] font-bold text-[#17675F]">
                       {formatDateTimeId(n.createdAt)}
                     </p>
                   </div>
@@ -350,17 +350,17 @@ export function SavedAndInquiriesView({
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8 pb-8 animate-fade-up">
       <section className="space-y-4">
-        <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDE5EE] p-5 text-[#111111]">
+        <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDE5EE] p-5 text-[#133A35]">
           <div className="flex items-center gap-3">
-            <Heart className="h-7 w-7 fill-[#111111]" />
+            <Heart className="h-7 w-7 fill-[#17675F]" />
             <div>
-              <h1 className="font-hand text-4xl leading-none">Favorit</h1>
-              <p className="mt-1 text-sm font-bold text-[#111111]/85">
+              <h1 className="font-heading text-4xl leading-none">Favorit</h1>
+              <p className="mt-1 text-sm font-bold text-[#133A35]/85">
                 Daftar barang yang sudah kamu simpan agar mudah ditemukan lagi.
               </p>
             </div>
           </div>
-          <span className="rounded-lg border-2 border-[#111111] bg-white px-3 py-1 text-sm font-black text-[#111111] tabular-nums">
+          <span className="rounded-lg border border-[#287A70]/15 bg-white px-3 py-1 text-sm font-black text-[#133A35] tabular-nums">
             {savedItems.length} item
           </span>
         </div>
@@ -368,7 +368,7 @@ export function SavedAndInquiriesView({
         {savedItems.length === 0 ? (
           <div className="sketch-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
             <EmptyBoxMascot className="h-20 w-20" />
-            <p className="font-hand text-3xl text-[#111111]">
+            <p className="font-heading text-3xl text-[#133A35]">
               Belum ada barang favorit.
             </p>
             <p className="max-w-md text-sm font-semibold text-[#4D4D46]">
@@ -377,7 +377,7 @@ export function SavedAndInquiriesView({
             <button
               type="button"
               onClick={() => onOpenTab('home')}
-              className="sketch-btn rounded-xl bg-[#008C7B] px-5 py-2.5 text-sm font-extrabold text-white"
+              className="sketch-btn rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white"
             >
               Jelajahi Beranda
             </button>
@@ -399,8 +399,8 @@ export function SavedAndInquiriesView({
 
       <section className="space-y-4">
         <div className="flex items-center gap-2">
-          <MessageSquare className="h-6 w-6 text-[#111111]" />
-          <h2 className="font-hand text-3xl text-[#111111]">
+          <MessageSquare className="h-6 w-6 text-[#133A35]" />
+          <h2 className="font-heading text-3xl text-[#133A35]">
             Riwayat Tanya Barang
           </h2>
         </div>
@@ -417,10 +417,10 @@ export function SavedAndInquiriesView({
               <div key={inq.id} className="sketch-card rounded-xl bg-white p-4">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <span
-                    className={`rounded border-2 border-[#111111] px-2 py-0.5 text-[10px] font-extrabold ${
+                    className={`rounded border border-[#287A70]/15 px-2 py-0.5 text-[10px] font-extrabold ${
                       inq.inquiryType === 'contact'
-                        ? 'bg-[#DCEEEB]'
-                        : 'bg-[#F2EBD2]'
+                        ? 'bg-[#E8F6F3]'
+                        : 'bg-[#F6F3E9]'
                     }`}
                   >
                     {inq.inquiryType === 'contact' ? 'Pesan Tanya' : 'Permintaan'}
@@ -429,10 +429,10 @@ export function SavedAndInquiriesView({
                     {formatDateTimeId(inq.createdAt)}
                   </span>
                 </div>
-                <p className="font-hand text-2xl leading-tight text-[#111111]">
+                <p className="font-heading text-2xl leading-tight text-[#133A35]">
                   {inq.materialName}
                 </p>
-                <p className="mt-1 rounded-lg border-2 border-[#111111] bg-[#DCEEEB]/40 p-2 text-xs font-semibold text-[#111111]">
+                <p className="mt-1 rounded-lg border border-[#287A70]/15 bg-[#E8F6F3]/40 p-2 text-xs font-semibold text-[#133A35]">
                   {inq.message}
                 </p>
                 <p className="mt-2 text-[11px] font-bold text-[#4D4D46]">

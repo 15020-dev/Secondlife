@@ -221,9 +221,9 @@ export function RequestsMatchingView({
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-12 animate-fade-up">
-      <div className="sketch-card flex flex-col justify-between gap-4 rounded-2xl bg-[#008C7B] p-5 text-white sm:flex-row sm:items-center">
+      <div className="sketch-card flex flex-col justify-between gap-4 rounded-2xl bg-[#17675F] p-5 text-white sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-hand text-4xl leading-none">Kebutuhan & Pencocokan</h1>
+          <h1 className="font-heading text-4xl leading-none">Kebutuhan & Pencocokan</h1>
           <p className="mt-1 text-sm font-bold text-white/90">
             Sistem menghitung skor kecocokan 7 kriteria dan menggabungkan stok kecil yang benar-benar cocok.
           </p>
@@ -231,7 +231,7 @@ export function RequestsMatchingView({
         <button
           type="button"
           onClick={openCreateModal}
-          className="sketch-btn inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-extrabold text-[#111111]"
+          className="sketch-btn inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-extrabold text-[#133A35]"
         >
           <Plus className="h-4 w-4" />
           Buat Kebutuhan
@@ -240,9 +240,9 @@ export function RequestsMatchingView({
 
       {/* Daftar Kebutuhan */}
       <div className="sketch-card overflow-hidden rounded-2xl bg-white">
-        <div className="flex items-center justify-between border-b-[2.5px] border-[#111111] bg-[#DCEEEB] px-5 py-3">
-          <h2 className="font-hand text-2xl text-[#111111]">Daftar Kebutuhan</h2>
-          <span className="rounded border-2 border-[#111111] bg-white px-2 py-0.5 text-xs font-extrabold tabular-nums">
+        <div className="flex items-center justify-between border-b-[2.5px] border-[#287A70]/18 bg-[#E8F6F3] px-5 py-3">
+          <h2 className="font-heading text-2xl text-[#133A35]">Daftar Kebutuhan</h2>
+          <span className="rounded border border-[#287A70]/15 bg-white px-2 py-0.5 text-xs font-extrabold tabular-nums">
             {requests.length} permintaan
           </span>
         </div>
@@ -256,7 +256,7 @@ export function RequestsMatchingView({
             Belum ada kebutuhan yang dicatat.
           </div>
         ) : (
-          <div className="divide-y-2 divide-[#111111]/15">
+          <div className="divide-y-2 divide-[#287A70]/12/15">
             {matchingId !== null && (
               <div className="p-4">
                 <SecondLifeInlineLoader variant="request" compact />
@@ -268,14 +268,14 @@ export function RequestsMatchingView({
                 <div
                   key={r.id}
                   className={`flex flex-col justify-between gap-4 p-5 lg:flex-row lg:items-center ${
-                    isSelected ? 'bg-[#F2EBD2]/35' : ''
+                    isSelected ? 'bg-[#F6F3E9]/35' : ''
                   }`}
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-[#4D4D46]">
                       <span>{r.seekerOrg || r.seekerName}</span>
                       <span>·</span>
-                      <span className="rounded border border-[#111111] bg-white px-1.5 py-0.5 font-mono text-[#111111] tabular-nums">
+                      <span className="rounded border border-[#287A70]/18 bg-white px-1.5 py-0.5 font-mono text-[#133A35] tabular-nums">
                         {formatWeight(r.requiredQuantity, r.unit)}
                       </span>
                       <span>·</span>
@@ -284,7 +284,7 @@ export function RequestsMatchingView({
                       <span>Min. Kelas {r.minimumQuality}</span>
                       {r.deadline && <span>· Tenggat {formatDateId(r.deadline)}</span>}
                     </div>
-                    <h3 className="font-hand text-2xl leading-tight text-[#111111]">
+                    <h3 className="font-heading text-2xl leading-tight text-[#133A35]">
                       {r.requiredMaterial}
                     </h3>
                     <p className="text-xs font-bold text-[#4D4D46]">
@@ -297,9 +297,9 @@ export function RequestsMatchingView({
                       type="button"
                       onClick={() => runMatch(r.id)}
                       disabled={matchingId === r.id}
-                      className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#111111]"
+                      className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#133A35]"
                     >
-                      <SlidersHorizontal className="h-3.5 w-3.5 text-[#008C7B]" />
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-[#17675F]" />
                       {matchingId === r.id ? 'Menghitung...' : 'Hitung Cocok'}
                     </button>
                     <button
@@ -310,7 +310,7 @@ export function RequestsMatchingView({
                           `Carikan ${r.requiredQuantity} ${r.unit} ${r.materialType.toLowerCase()} bersih buat "${r.requiredMaterial}", cek kecocokan, gabung stok kecil kalau perlu, lalu susun proposal untuk ditinjau manusia.`,
                         )
                       }
-                      className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#008C7B] px-3.5 py-2 text-xs font-extrabold text-white"
+                      className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#17675F] px-3.5 py-2 text-xs font-extrabold text-white"
                     >
                       <Bot className="h-3.5 w-3.5" />
                       Minta Agen AI
@@ -321,7 +321,7 @@ export function RequestsMatchingView({
                           type="button"
                           onClick={() => openEditModal(r)}
                           aria-label={`Edit ${r.requiredMaterial}`}
-                          className="sketch-btn rounded-xl bg-[#F2EBD2] p-2 text-[#111111]"
+                          className="sketch-btn rounded-xl bg-[#F6F3E9] p-2 text-[#133A35]"
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
@@ -346,28 +346,28 @@ export function RequestsMatchingView({
       {/* Hasil Pencocokan & Agregasi */}
       {matchData && (
         <div className="space-y-6">
-          <div className="sketch-card-sm rounded-xl bg-[#F2EBD2] p-3.5 text-xs font-bold text-[#111111]">
+          <div className="sketch-card-sm rounded-xl bg-[#F6F3E9] p-3.5 text-xs font-bold text-[#133A35]">
             {matchData.scoringNote}
           </div>
 
           {matchData.aggregationOptions.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <Layers className="h-5 w-5 text-[#111111]" />
-                <h2 className="font-hand text-3xl text-[#111111]">Usulan Gabungan Stok Kecil</h2>
+                <Layers className="h-5 w-5 text-[#133A35]" />
+                <h2 className="font-heading text-3xl text-[#133A35]">Usulan Gabungan Stok Kecil</h2>
               </div>
 
               {matchData.aggregationOptions.map((opt) => (
                 <div key={opt.label} className="sketch-card space-y-4 rounded-2xl bg-white p-5">
-                  <div className="flex flex-col justify-between gap-3 border-b-2 border-[#111111]/15 pb-3 md:flex-row md:items-center">
+                  <div className="flex flex-col justify-between gap-3 border-b border-[#287A70]/12/15 pb-3 md:flex-row md:items-center">
                     <div>
-                      <h3 className="font-hand text-2xl text-[#111111]">{opt.label}</h3>
+                      <h3 className="font-heading text-2xl text-[#133A35]">{opt.label}</h3>
                       <p className="text-xs font-bold text-[#4D4D46]">{opt.explanation}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-4">
                       <div className="text-right">
                         <p className="text-[11px] font-bold text-[#4D4D46]">Terkumpul</p>
-                        <p className="font-mono text-xl font-black text-[#008C7B] tabular-nums">
+                        <p className="font-mono text-xl font-black text-[#17675F] tabular-nums">
                           {formatWeight(opt.totalAllocatedQuantity, matchData.request.unit)}
                           <span className="text-xs font-bold text-[#4D4D46]">
                             {' '}/ {formatWeight(opt.targetQuantity, matchData.request.unit)}
@@ -378,7 +378,7 @@ export function RequestsMatchingView({
                         type="button"
                         disabled={creatingProposal}
                         onClick={() => handleCreateManualProposal(opt)}
-                        className="sketch-btn whitespace-nowrap rounded-xl bg-[#008C7B] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60"
+                        className="sketch-btn whitespace-nowrap rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60"
                       >
                         Buat Proposal
                       </button>
@@ -389,17 +389,17 @@ export function RequestsMatchingView({
                     {opt.selectedItems.map((it) => (
                       <div
                         key={it.materialId}
-                        className="sketch-card-sm space-y-1 rounded-xl bg-[#DCEEEB]/70 p-3.5 text-xs"
+                        className="sketch-card-sm space-y-1 rounded-xl bg-[#E8F6F3]/70 p-3.5 text-xs"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-extrabold text-[#111111]">
+                          <span className="font-extrabold text-[#133A35]">
                             {it.ownerOrg || it.ownerName}
                           </span>
                           <span className="font-mono font-black text-[#007365] tabular-nums">
                             {formatWeight(it.allocatedQuantity, it.unit)}
                           </span>
                         </div>
-                        <p className="font-bold text-[#111111]">{it.materialName}</p>
+                        <p className="font-bold text-[#133A35]">{it.materialName}</p>
                         <p className="font-semibold text-[#4D4D46] tabular-nums">
                           Skor {it.compatibilityScore}/100 · {it.materialType} · Kelas {it.qualityGrade}
                         </p>
@@ -414,13 +414,13 @@ export function RequestsMatchingView({
           {/* Kompatibel vs Ditolak */}
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="sketch-card overflow-hidden rounded-2xl bg-white lg:col-span-7">
-              <div className="flex items-center gap-2 border-b-[2.5px] border-[#111111] bg-[#DCEEEB] px-5 py-3">
-                <CheckCircle2 className="h-4 w-4 text-[#111111]" />
-                <h3 className="font-hand text-2xl text-[#111111]">
+              <div className="flex items-center gap-2 border-b-[2.5px] border-[#287A70]/18 bg-[#E8F6F3] px-5 py-3">
+                <CheckCircle2 className="h-4 w-4 text-[#133A35]" />
+                <h3 className="font-heading text-2xl text-[#133A35]">
                   Cocok ({matchData.compatibleResults.length})
                 </h3>
               </div>
-              <div className="divide-y-2 divide-[#111111]/10">
+              <div className="divide-y-2 divide-[#287A70]/12/10">
                 {matchData.compatibleResults.length === 0 ? (
                   <p className="p-5 text-sm font-bold text-[#4D4D46]">
                     Belum ada stok yang memenuhi syarat minimum.
@@ -430,24 +430,24 @@ export function RequestsMatchingView({
                     <div key={m.materialId} className="space-y-2 p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="font-hand text-2xl leading-tight text-[#111111]">
+                          <p className="font-heading text-2xl leading-tight text-[#133A35]">
                             {m.materialName}
                           </p>
                           <p className="text-xs font-bold text-[#4D4D46]">
                             {m.ownerOrg || m.ownerName} · {formatWeight(m.quantity, m.unit)} · {formatLocationLabel(m.location)}
                           </p>
                         </div>
-                        <span className="rounded-lg border-2 border-[#111111] bg-[#008C7B] px-2.5 py-0.5 font-mono text-sm font-black text-white tabular-nums">
+                        <span className="rounded-lg border border-[#287A70]/15 bg-[#17675F] px-2.5 py-0.5 font-mono text-sm font-black text-white tabular-nums">
                           {m.compatibilityScore}/100
                         </span>
                       </div>
-                      <div className="h-2.5 w-full overflow-hidden rounded-full border-2 border-[#111111] bg-[#DCEEEB]">
+                      <div className="h-2.5 w-full overflow-hidden rounded-full border border-[#287A70]/15 bg-[#E8F6F3]">
                         <div
-                          className="h-full bg-[#008C7B]"
+                          className="h-full bg-[#17675F]"
                           style={{ width: `${Math.min(100, m.compatibilityScore)}%` }}
                         />
                       </div>
-                      <p className="text-xs font-semibold text-[#111111]">{m.matchingReason}</p>
+                      <p className="text-xs font-semibold text-[#133A35]">{m.matchingReason}</p>
                     </div>
                   ))
                 )}
@@ -455,25 +455,25 @@ export function RequestsMatchingView({
             </div>
 
             <div className="sketch-card overflow-hidden rounded-2xl bg-white lg:col-span-5">
-              <div className="flex items-center gap-2 border-b-[2.5px] border-[#111111] bg-[#FDE8EC] px-5 py-3">
+              <div className="flex items-center gap-2 border-b-[2.5px] border-[#287A70]/18 bg-[#FDE8EC] px-5 py-3">
                 <AlertCircle className="h-4 w-4 text-[#B81D3B]" />
-                <h3 className="font-hand text-2xl text-[#111111]">
+                <h3 className="font-heading text-2xl text-[#133A35]">
                   Dilewati ({matchData.rejectedResults.length})
                 </h3>
               </div>
-              <div className="divide-y-2 divide-[#111111]/10">
+              <div className="divide-y-2 divide-[#287A70]/12/10">
                 {matchData.rejectedResults.length === 0 ? (
                   <p className="p-5 text-sm font-bold text-[#4D4D46]">Semua stok cocok.</p>
                 ) : (
                   matchData.rejectedResults.map((m) => (
                     <div key={m.materialId} className="space-y-1.5 p-4">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-extrabold text-[#111111]">{m.materialName}</p>
-                        <span className="shrink-0 rounded border border-[#111111] bg-[#FDE8EC] px-1.5 py-0.5 font-mono text-[11px] font-black text-[#B81D3B] tabular-nums">
+                        <p className="text-sm font-extrabold text-[#133A35]">{m.materialName}</p>
+                        <span className="shrink-0 rounded border border-[#287A70]/18 bg-[#FDE8EC] px-1.5 py-0.5 font-mono text-[11px] font-black text-[#B81D3B] tabular-nums">
                           {m.compatibilityScore}
                         </span>
                       </div>
-                      <div className="rounded-lg border border-[#111111]/20 bg-[#FDE8EC]/60 p-2 text-[11px] font-bold text-[#B81D3B]">
+                      <div className="rounded-lg border border-[#287A70]/16 bg-[#FDE8EC]/60 p-2 text-[11px] font-bold text-[#B81D3B]">
                         {m.potentialIssues.map((iss, i) => (
                           <p key={i}>• {iss}</p>
                         ))}
@@ -490,13 +490,13 @@ export function RequestsMatchingView({
       {/* Modal Buat Kebutuhan */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#111111]/60 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#133A35]/45 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
         >
           <div className="sketch-card my-6 w-full max-w-2xl overflow-hidden rounded-2xl bg-white">
-            <div className="flex items-center justify-between border-b-[2.5px] border-[#111111] bg-[#F2EBD2] px-5 py-3.5">
-              <h2 className="font-hand text-3xl text-[#111111]">
+            <div className="flex items-center justify-between border-b-[2.5px] border-[#287A70]/18 bg-[#F6F3E9] px-5 py-3.5">
+              <h2 className="font-heading text-3xl text-[#133A35]">
                 {editingRequest ? 'Edit Kebutuhan' : 'Buat Kebutuhan Baru'}
               </h2>
               <button
@@ -506,7 +506,7 @@ export function RequestsMatchingView({
                   setEditingRequest(null);
                 }}
                 aria-label="Tutup modal kebutuhan"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[#111111] bg-white"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#287A70]/15 bg-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -641,7 +641,7 @@ export function RequestsMatchingView({
                 <button
                   type="submit"
                   disabled={savingRequest}
-                  className="sketch-btn rounded-xl bg-[#008C7B] px-5 py-2 text-sm font-extrabold text-white disabled:opacity-60"
+                  className="sketch-btn rounded-xl bg-[#17675F] px-5 py-2 text-sm font-extrabold text-white disabled:opacity-60"
                 >
                   {savingRequest
                     ? 'Menyimpan...'

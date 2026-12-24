@@ -5,7 +5,6 @@ import {
   ExternalLink,
   Handshake,
   Leaf,
-  MapPin,
   Mic,
   MicOff,
   RotateCcw,
@@ -15,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  fetchWithAuth,
   sendAgentMessage,
   type AgentItemResult,
   type AgentProviderStatus,
@@ -30,6 +30,10 @@ import {
 } from '../shared/constants.ts';
 import { BrandLogo } from './BrandLogo.tsx';
 import { ImageWithFallback } from './ImageWithFallback.tsx';
+import type {
+  CompatibilityMatchResult,
+  MultiSupplierSuggestion,
+} from '../shared/compatibilityEngine.ts';
 
 interface PublicAgentItem {
   id: number;
@@ -51,7 +55,7 @@ interface PublicAgentItem {
 
 interface AgentActionLink {
   label: string;
-  target: 'category' | 'map' | 'materials' | 'agent_full';
+  target: 'category' | 'map' | 'materials' | 'compatibility' | 'agent_full';
   group?: ListingGroup;
 }
 
@@ -65,6 +69,8 @@ interface DrawerMessage {
   providerLabel?: string;
   usedLlm?: boolean;
   items?: Array<PublicAgentItem | AgentItemResult>;
+  compatibilityMatches?: CompatibilityMatchResult[];
+  multiSupplierSuggestion?: MultiSupplierSuggestion | null;
   actions?: AgentActionLink[];
   followUps?: string[];
   isError?: boolean;
@@ -94,29 +100,20 @@ function getSpeechCtor(): SpeechRecognitionCtor | null {
 
 const SUGGESTED_PROMPTS = [
   {
-    text: 'Find sustainable textile products.',
-    category: 'Textile',
-    icon: Shirt,
-  },
-  {
-    text: 'Discover organic products near me.',
-    category: 'Organic',
-    icon: Leaf,
-  },
-  {
-    text: 'Find trusted local services.',
-    category: 'Service',
-    icon: Handshake,
-  },
-  {
-    text: 'Recommend eco-friendly alternatives.',
-    category: 'Eco Tips',
+    text: 'Saya membutuhkan 5 meter kain katun berwarna biru dengan kondisi baik.',
     icon: Sparkles,
   },
   {
-    text: 'Help me find the best products.',
-    category: 'Smart Search',
-    icon: MapPin,
+    text: 'Carikan produk tekstil lokal.',
+    icon: Shirt,
+  },
+  {
+    text: 'Temukan produk organik.',
+    icon: Leaf,
+  },
+  {
+    text: 'Rekomendasikan layanan di Samarinda.',
+    icon: Handshake,
   },
 ];
 
@@ -128,7 +125,10 @@ interface SecondLifeAiDrawerProps {
   activeLocation: SupportedLocation | 'semua';
   presetPrompt?: string | null;
   onConsumePreset?: () => void;
-  onOpenDetailById: (itemId: number, fallbackItem?: PublicAgentItem | AgentItemResult) => void;
+  onOpenDetailById: (
+    itemId: number,
+    fallbackItem?: PublicAgentItem | AgentItemResult,
+  ) => void;
   onNavigateGroup: (group: ListingGroup) => void;
   onNavigateTab: (tab: string) => void;
   onOpenScan: () => void;
@@ -153,7 +153,9 @@ export function SecondLifeAiDrawer({
   const [messages, setMessages] = useState<DrawerMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
-  const [providerStatus, setProviderStatus] = useState<AgentProviderStatus | null>(null);
+  const [providerStatus, setProviderStatus] = useState<AgentProviderStatus | null>(
+    null,
+  );
   const [agentSessionId, setAgentSessionId] = useState(
     () => `sl-quick-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   );
@@ -165,11 +167,10 @@ export function SecondLifeAiDrawer({
   const recRef = useRef<SpeechRecognitionLike | null>(null);
   const sentPresetRef = useRef<string | null>(null);
 
-  // Fetch honest backend AI provider status whenever drawer opens
   useEffect(() => {
     if (!open) return;
     let active = true;
-    fetch('/api/public/agent/status')
+    fetchWithAuth('/api/public/agent/status')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data?.providerStatus) return;
@@ -181,7 +182,6 @@ export function SecondLifeAiDrawer({
     };
   }, [open]);
 
-  // Focus input & Escape key close
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
@@ -222,7 +222,6 @@ export function SecondLifeAiDrawer({
 
       try {
         if (session && user) {
-          // Authenticated full orchestrated Second Life Agent (DeepSeek + tools + real DB)
           const res = await sendAgentMessage(session, {
             message: content,
             sessionId: agentSessionId,
@@ -246,25 +245,28 @@ export function SecondLifeAiDrawer({
                 ? 'Samarinda & Kalimantan'
                 : formatLocationLabel(activeLocation),
             providerLabel: res.usedLlm
-              ? 'DeepSeek AI · Live DB'
-              : 'Local Discovery · Live DB',
+              ? 'DeepSeek AI · Database Nyata'
+              : 'Pencarian Database Lokal',
             usedLlm: res.usedLlm,
             items: res.items ?? [],
+            compatibilityMatches: res.compatibilityMatches ?? [],
+            multiSupplierSuggestion: res.multiSupplierSuggestion ?? null,
             actions: res.pendingConfirmation
-              ? [{ label: 'Review & Confirm in Workspace', target: 'agent_full' }]
+              ? [{ label: 'Tinjau & Konfirmasi di Ruang Kerja', target: 'agent_full' }]
               : [
-                  { label: 'Explore Textile', target: 'category', group: 'ITEMS' },
-                  { label: 'Explore Organic', target: 'category', group: 'FOOD' },
-                  { label: 'Explore Service', target: 'category', group: 'SERVICE' },
+                  ...(res.compatibilityMatches && res.compatibilityMatches.length > 0
+                    ? [{ label: 'Buka Find Your Material Match', target: 'compatibility' as const }]
+                    : []),
+                  { label: 'Jelajahi Textile', target: 'category', group: 'ITEMS' },
+                  { label: 'Jelajahi Organic', target: 'category', group: 'FOOD' },
+                  { label: 'Jelajahi Service', target: 'category', group: 'SERVICE' },
                 ],
             followUps: res.followUpSuggestions?.slice(0, 2) ?? [],
           };
           setMessages((prev) => [...prev, assistantMsg]);
         } else {
-          // Public read-only AI Assistant backed strictly by real PostgreSQL catalog + optional DeepSeek
-          const res = await fetch('/api/public/agent/chat', {
+          const res = await fetchWithAuth('/api/public/agent/chat', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               message: content,
               location: activeLocation,
@@ -272,7 +274,9 @@ export function SecondLifeAiDrawer({
           });
           const data = await res.json();
           if (!res.ok) {
-            throw new Error(data?.error || 'Assistant is temporarily unavailable.');
+            throw new Error(
+              data?.error || 'Asisten sedang tidak tersedia sementara waktu.',
+            );
           }
           const assistantMsg: DrawerMessage = {
             id: `a-${Date.now()}`,
@@ -284,6 +288,10 @@ export function SecondLifeAiDrawer({
             providerLabel: data.providerLabel,
             usedLlm: Boolean(data.usedLlm),
             items: Array.isArray(data.items) ? data.items : [],
+            compatibilityMatches: Array.isArray(data.compatibilityMatches)
+              ? data.compatibilityMatches
+              : [],
+            multiSupplierSuggestion: data.multiSupplierSuggestion ?? null,
             actions: Array.isArray(data.actions) ? data.actions : [],
             followUps: Array.isArray(data.followUpSuggestions)
               ? data.followUpSuggestions
@@ -295,7 +303,7 @@ export function SecondLifeAiDrawer({
         const errText =
           err instanceof Error
             ? err.message
-            : 'Unable to reach Second Life AI right now. Please try again.';
+            : 'Belum dapat terhubung ke Second Life AI saat ini. Silakan coba lagi sebentar ya.';
         setMessages((prev) => [
           ...prev,
           {
@@ -313,7 +321,6 @@ export function SecondLifeAiDrawer({
     [activeLocation, agentSessionId, input, sending, session, user],
   );
 
-  // Auto-send preset prompt if opened from a contextual trigger
   useEffect(() => {
     if (!open || !presetPrompt?.trim()) return;
     if (sentPresetRef.current === presetPrompt) return;
@@ -326,7 +333,9 @@ export function SecondLifeAiDrawer({
     setMessages([]);
     setInput('');
     sentPresetRef.current = null;
-    setAgentSessionId(`sl-quick-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+    setAgentSessionId(
+      `sl-quick-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    );
   };
 
   const handleVoiceToggle = () => {
@@ -339,7 +348,7 @@ export function SecondLifeAiDrawer({
     }
     try {
       const rec = new Ctor();
-      rec.lang = 'en-US';
+      rec.lang = 'id-ID';
       rec.interimResults = false;
       rec.maxAlternatives = 1;
       rec.onresult = (ev) => {
@@ -366,6 +375,8 @@ export function SecondLifeAiDrawer({
       onNavigateTab('map');
     } else if (action.target === 'materials') {
       onNavigateTab('materials');
+    } else if (action.target === 'compatibility') {
+      onNavigateTab('compatibility');
     } else if (action.target === 'agent_full') {
       onOpenFullWorkspace();
     }
@@ -374,8 +385,8 @@ export function SecondLifeAiDrawer({
   if (!open) return null;
 
   const statusLine = providerStatus?.isLlmActive
-    ? `${providerStatus.providerName} · Ready`
-    : 'Smart Assistant · Real-Time DB Discovery';
+    ? `${providerStatus.providerName} · Siap membantu`
+    : 'Asisten Cerdas · Pencarian Database Nyata';
 
   const locationDisplay =
     activeLocation === 'semua'
@@ -395,20 +406,26 @@ export function SecondLifeAiDrawer({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile grab handle */}
-        <div className="flex justify-center pt-2.5 pb-1 sm:hidden" aria-hidden="true">
+        <div
+          className="flex justify-center pt-2.5 pb-1 sm:hidden"
+          aria-hidden="true"
+        >
           <span className="h-1 w-10 rounded-full bg-[#287A70]/25" />
         </div>
 
-        {/* Header: Official Logo + Second Life AI + Honest Status + Controls */}
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#287A70]/12 bg-white/85 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-4">
+        {/* Header */}
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#287A70]/12 bg-white/88 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-3">
             <BrandLogo variant="mark" sizeClass="h-9 w-9 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h2 className="truncate font-heading text-base font-semibold text-[#17675F] sm:text-lg">
+                <h2 className="truncate font-heading text-base font-bold text-[#17675F] sm:text-lg">
                   Second Life AI
                 </h2>
-                <Sparkles className="h-4 w-4 shrink-0 text-[#287A70]" aria-hidden="true" />
+                <Sparkles
+                  className="h-4 w-4 shrink-0 text-[#287A70]"
+                  aria-hidden="true"
+                />
               </div>
               <p className="truncate text-[11px] font-medium text-[#4B635E]">
                 {statusLine}
@@ -421,8 +438,8 @@ export function SecondLifeAiDrawer({
               <button
                 type="button"
                 onClick={handleReset}
-                aria-label="New conversation"
-                title="New conversation"
+                aria-label="Percakapan baru"
+                title="Percakapan baru"
                 className="flex h-10 w-10 items-center justify-center rounded-full text-[#4B635E] transition-colors hover:bg-[#DDF1EA] hover:text-[#17675F]"
               >
                 <RotateCcw className="h-4 w-4" />
@@ -431,7 +448,8 @@ export function SecondLifeAiDrawer({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close AI Agent"
+              aria-label="Tutup AI Agent"
+              title="Tutup AI Agent"
               className="flex h-10 w-10 items-center justify-center rounded-full bg-[#DDF1EA]/70 text-[#17675F] transition-colors hover:bg-[#A5DCD0]"
             >
               <X className="h-5 w-5" />
@@ -441,7 +459,6 @@ export function SecondLifeAiDrawer({
 
         {/* Scrollable Body */}
         <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
-          {/* Welcome Empty State */}
           {messages.length === 0 ? (
             <div className="mx-auto flex max-w-lg flex-col items-center space-y-6 py-4 text-center sm:py-6">
               <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#DDF1EA] to-[#A5DCD0]/70 shadow-[0_12px_28px_rgba(40,122,112,0.16)] ring-1 ring-white">
@@ -449,16 +466,16 @@ export function SecondLifeAiDrawer({
               </div>
 
               <div className="space-y-2">
-                <h3 className="font-heading text-xl font-semibold tracking-tight text-[#17675F] sm:text-2xl [text-wrap:balance]">
-                  Hello! I&apos;m your Second Life AI Agent.
+                <h3 className="font-heading text-xl font-bold tracking-tight text-[#17675F] sm:text-2xl [text-wrap:balance]">
+                  Halo! Saya Second Life AI.
                 </h3>
                 <p className="text-sm leading-relaxed text-[#4B635E]">
-                  I&apos;m here to help you discover products, explore sustainable choices, and find the right services.
+                  Ada yang bisa saya bantu? Temukan produk, layanan, dan peluang yang sesuai dengan kebutuhanmu.
                 </p>
                 <p className="pt-1 text-xs font-medium text-[#287A70]">
-                  Active area: {locationDisplay}
+                  Wilayah aktif: {locationDisplay}
                   {!providerStatus?.isLlmActive && providerStatus && (
-                    <span> · Connected to live database discovery</span>
+                    <span> · Terhubung ke pencarian database langsung</span>
                   )}
                 </p>
               </div>
@@ -466,7 +483,7 @@ export function SecondLifeAiDrawer({
               {/* Suggested Prompts */}
               <div className="w-full space-y-2 text-left">
                 <p className="px-1 text-xs font-semibold text-[#4B635E]">
-                  Try asking
+                  Coba tanyakan
                 </p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {SUGGESTED_PROMPTS.map((prompt) => {
@@ -476,7 +493,7 @@ export function SecondLifeAiDrawer({
                         key={prompt.text}
                         type="button"
                         onClick={() => sendMessage(prompt.text)}
-                        className="group flex min-h-[48px] items-center gap-3 rounded-2xl border border-[#287A70]/14 bg-white px-3.5 py-2.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#287A70]/35 hover:bg-[#F3FBF8] hover:shadow-sm"
+                        className="group flex min-h-[50px] items-center gap-3 rounded-2xl border border-[#287A70]/14 bg-white px-3.5 py-2.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#287A70]/35 hover:bg-[#F3FBF8] hover:shadow-sm"
                       >
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#DDF1EA] text-[#17675F] transition-colors group-hover:bg-[#17675F] group-hover:text-white">
                           <Icon className="h-4 w-4" />
@@ -499,8 +516,8 @@ export function SecondLifeAiDrawer({
                   }}
                   className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[#287A70] transition-colors hover:text-[#17675F]"
                 >
-                  Open full matching &amp; approvals workspace
-                  <ExternalLink className="h-3.5 w-3.5" />
+                  Buka ruang kerja matching &amp; persetujuan lengkap
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -522,34 +539,111 @@ export function SecondLifeAiDrawer({
                             : 'rounded-bl-md border border-[#287A70]/12 bg-white text-[#133A35] shadow-[0_6px_20px_rgba(23,103,95,0.06)]'
                       }`}
                     >
-                      {!isUser && !msg.isError && (msg.detectedCategory || msg.providerLabel) && (
-                        <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#287A70]">
-                          {msg.detectedCategory && msg.detectedCategory !== 'ALL' && (
-                            <span className="font-semibold text-[#17675F]">
-                              {msg.detectedCategory === 'TEXTILE'
-                                ? 'Textile'
-                                : msg.detectedCategory === 'ORGANIC'
-                                  ? 'Organic'
-                                  : 'Service'}
-                            </span>
-                          )}
-                          {msg.detectedCategory && msg.detectedCategory !== 'ALL' && msg.detectedLocation && (
-                            <span aria-hidden="true">·</span>
-                          )}
-                          {msg.detectedLocation && <span>{msg.detectedLocation}</span>}
-                          {msg.providerLabel && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="text-[#5B726D]">{msg.providerLabel}</span>
-                            </>
-                          )}
-                        </div>
-                      )}
+                      {!isUser &&
+                        !msg.isError &&
+                        (msg.detectedCategory || msg.providerLabel) && (
+                          <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#287A70]">
+                            {msg.detectedCategory && msg.detectedCategory !== 'ALL' && (
+                              <span className="font-semibold text-[#17675F]">
+                                {msg.detectedCategory === 'TEXTILE'
+                                  ? 'Textile'
+                                  : msg.detectedCategory === 'ORGANIC'
+                                    ? 'Organic'
+                                    : 'Service'}
+                              </span>
+                            )}
+                            {msg.detectedCategory &&
+                              msg.detectedCategory !== 'ALL' &&
+                              msg.detectedLocation && <span aria-hidden="true">·</span>}
+                            {msg.detectedLocation && <span>{msg.detectedLocation}</span>}
+                            {msg.providerLabel && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-[#5B726D]">
+                                  {msg.providerLabel}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        )}
                       <p className="whitespace-pre-line">{msg.text}</p>
                     </div>
 
-                    {/* Real Database Product Cards */}
-                    {msg.items && msg.items.length > 0 && (
+                    {/* Deterministic AI Compatibility Score Cards */}
+                    {msg.compatibilityMatches && msg.compatibilityMatches.length > 0 && (
+                      <div className="w-full max-w-[96%] space-y-2">
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {msg.compatibilityMatches.slice(0, 4).map((cm) => {
+                            const r = 18;
+                            const circ = 2 * Math.PI * r;
+                            const dash = circ - (cm.compatibilityScore / 100) * circ;
+                            return (
+                              <button
+                                key={`cm-${cm.materialId}`}
+                                type="button"
+                                onClick={() => {
+                                  onClose();
+                                  onOpenDetailById(cm.materialId);
+                                }}
+                                className="flex items-center gap-3 rounded-2xl border border-[#287A70]/16 bg-white p-3 text-left shadow-sm transition-all hover:border-[#287A70]/40 hover:shadow-md"
+                              >
+                                <div className="relative h-12 w-12 shrink-0">
+                                  <svg viewBox="0 0 44 44" className="h-12 w-12 -rotate-90">
+                                    <circle
+                                      cx="22"
+                                      cy="22"
+                                      r={r}
+                                      fill="none"
+                                      stroke="#DDF1EA"
+                                      strokeWidth="4"
+                                    />
+                                    <circle
+                                      cx="22"
+                                      cy="22"
+                                      r={r}
+                                      fill="none"
+                                      stroke={cm.tier.color}
+                                      strokeWidth="4"
+                                      strokeLinecap="round"
+                                      strokeDasharray={circ}
+                                      strokeDashoffset={dash}
+                                    />
+                                  </svg>
+                                  <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-bold text-[#17675F] tabular-nums">
+                                    {cm.compatibilityScore}%
+                                  </span>
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-xs font-bold text-[#17675F]">
+                                    {cm.materialName}
+                                  </p>
+                                  <p
+                                    className="truncate text-[10px] font-semibold"
+                                    style={{ color: cm.tier.color }}
+                                  >
+                                    {cm.tier.label}
+                                  </p>
+                                  <p className="truncate text-[10px] text-[#4B635E]">
+                                    {cm.supplierName} · {cm.availableQuantity} {cm.unit}
+                                    {cm.shortfallMeters ? ` (kurang ${cm.shortfallMeters} m)` : ''}
+                                  </p>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {msg.multiSupplierSuggestion?.canSuggest && (
+                          <p className="rounded-xl border border-[#D8C99A]/60 bg-[#FAF6EA] px-3 py-2 text-[11px] leading-relaxed text-[#5D4E2E]">
+                            {msg.multiSupplierSuggestion.explanation}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Real Database Cards */}
+                    {(!msg.compatibilityMatches || msg.compatibilityMatches.length === 0) &&
+                      msg.items &&
+                      msg.items.length > 0 && (
                       <div className="grid w-full max-w-[96%] gap-2.5 sm:grid-cols-2">
                         {msg.items.map((item) => {
                           const priceLabel = formatPrice(
@@ -584,7 +678,10 @@ export function SecondLifeAiDrawer({
                                   {priceLabel} · {item.quantity} {item.unit}
                                 </p>
                               </div>
-                              <ArrowRight className="h-4 w-4 shrink-0 text-[#287A70] transition-transform group-hover:translate-x-0.5" />
+                              <ArrowRight
+                                className="h-4 w-4 shrink-0 text-[#287A70] transition-transform group-hover:translate-x-0.5"
+                                aria-hidden="true"
+                              />
                             </button>
                           );
                         })}
@@ -602,7 +699,7 @@ export function SecondLifeAiDrawer({
                             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#287A70]/20 bg-[#E8F6F3] px-3.5 py-1.5 text-xs font-semibold text-[#17675F] transition-colors hover:bg-[#17675F] hover:text-white"
                           >
                             {act.label}
-                            <ArrowRight className="h-3 w-3" />
+                            <ArrowRight className="h-3 w-3" aria-hidden="true" />
                           </button>
                         ))}
                       </div>
@@ -627,7 +724,6 @@ export function SecondLifeAiDrawer({
                 );
               })}
 
-              {/* Typing indicator while awaiting real response */}
               {sending && (
                 <div className="flex items-start">
                   <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-md border border-[#287A70]/12 bg-white px-4 py-3 text-xs font-medium text-[#4B635E] shadow-sm">
@@ -636,7 +732,7 @@ export function SecondLifeAiDrawer({
                       <span className="sl-dot-2 h-1.5 w-1.5 rounded-full bg-[#287A70]" />
                       <span className="sl-dot-3 h-1.5 w-1.5 rounded-full bg-[#A5DCD0]" />
                     </span>
-                    Searching Second Life data...
+                    Mencari data Second Life...
                   </div>
                 </div>
               )}
@@ -659,8 +755,8 @@ export function SecondLifeAiDrawer({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="What are you looking for today?"
-              aria-label="What are you looking for today?"
+              placeholder="Apa yang sedang kamu cari hari ini?"
+              aria-label="Apa yang sedang kamu cari hari ini?"
               disabled={sending}
               className="min-w-0 flex-1 bg-transparent text-sm text-[#133A35] placeholder:text-[#5B726D] outline-none disabled:opacity-60"
             />
@@ -671,8 +767,8 @@ export function SecondLifeAiDrawer({
                 onClose();
                 onOpenScan();
               }}
-              aria-label="Upload material image for AI analysis"
-              title="Upload photo for material analysis"
+              aria-label="Unggah foto untuk analisis material"
+              title="Unggah foto untuk analisis material"
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#287A70] transition-colors hover:bg-[#DDF1EA] hover:text-[#17675F]"
             >
               <Camera className="h-4.5 w-4.5" />
@@ -682,11 +778,13 @@ export function SecondLifeAiDrawer({
               <button
                 type="button"
                 onClick={handleVoiceToggle}
-                aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
-                title={isListening ? 'Listening...' : 'Voice input'}
+                aria-label={
+                  isListening ? 'Hentikan input suara' : 'Mulai input suara'
+                }
+                title={isListening ? 'Mendengarkan...' : 'Input suara'}
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${
                   isListening
-                    ? 'bg-[#F20B63] text-white'
+                    ? 'bg-[#D12C4A] text-white'
                     : 'text-[#287A70] hover:bg-[#DDF1EA] hover:text-[#17675F]'
                 }`}
               >
@@ -701,17 +799,17 @@ export function SecondLifeAiDrawer({
             <button
               type="submit"
               disabled={!input.trim() || sending}
-              aria-label="Send message"
+              aria-label="Kirim pesan"
               className="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] px-4 text-xs font-semibold text-white shadow-sm transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <Send className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Send</span>
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Kirim</span>
             </button>
           </form>
 
           {!providerStatus?.isLlmActive && providerStatus && (
             <p className="mt-2 px-2 text-center text-[10px] leading-snug text-[#5B726D]">
-              Showing live database discovery results. DeepSeek LLM summarization activates once <span className="font-mono">DEEPSEEK_API_KEY</span> is configured on the server.
+              Menampilkan hasil pencarian database nyata. Ringkasan cerdas aktif otomatis saat layanan LLM tersedia di server.
             </p>
           )}
         </footer>

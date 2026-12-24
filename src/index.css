@@ -11,6 +11,7 @@
   --color-cream-eco: #F6F3E9;
   --color-muted-pink: #D9AEBB;
   --color-warm-beige: #E8DFC0;
+  --color-forest-green: #315D4D;
 
   /* Core semantic palette (backward-compatible with existing views) */
   --color-ink: #111111;
@@ -47,10 +48,10 @@
   --color-line: #17675F;
   --color-warning: #E8DFC0;
 
-  /* Typography: Poppins headings + Plus Jakarta Sans UI/body + Fraunces editorial accent + JetBrains Mono data */
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Typography: Poppins headings + Plus Jakarta Sans / Inter body + JetBrains Mono data */
+  --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-heading: "Poppins", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
-  --font-display: "Fraunces", Georgia, serif;
+  --font-display: "Poppins", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
   --font-hand: "Poppins", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
@@ -160,62 +161,72 @@
   box-shadow: 0 -8px 30px rgba(23, 103, 95, 0.08);
 }
 
-/* Soft hairline framing for existing shared SketchItemCard & secondary views */
+/* Unified Eco-Tech Elevation System (modernizes all secondary views automatically) */
 .sketch-card {
-  border: 2px solid #111111;
-  box-shadow: 3px 3px 0px #111111;
+  border: 1px solid rgba(40, 122, 112, 0.13);
+  box-shadow: 0 10px 30px rgba(23, 103, 95, 0.06);
 }
 
 .sketch-card-sm {
-  border: 1.5px solid #111111;
-  box-shadow: 2px 2px 0px #111111;
+  border: 1px solid rgba(40, 122, 112, 0.12);
+  box-shadow: 0 4px 16px rgba(23, 103, 95, 0.05);
 }
 
 .sl-flat-card {
-  border: 1.5px solid #111111;
+  border: 1px solid rgba(40, 122, 112, 0.14);
 }
 
 .sketch-btn {
-  border: 2px solid #111111;
-  box-shadow: 2px 2px 0px #111111;
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 150ms ease;
+  border: 1px solid rgba(40, 122, 112, 0.18);
+  box-shadow: 0 3px 12px rgba(23, 103, 95, 0.08);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 160ms ease,
+    border-color 160ms ease;
 }
 
 .sketch-btn:hover:not(:disabled) {
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0px #111111;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(23, 103, 95, 0.14);
+  border-color: rgba(40, 122, 112, 0.3);
 }
 
 .sketch-btn:active:not(:disabled) {
-  transform: translate(1px, 1px) scale(0.99);
-  box-shadow: 1px 1px 0px #111111;
+  transform: translateY(0) scale(0.985);
+  box-shadow: 0 2px 6px rgba(23, 103, 95, 0.08);
 }
 
 .sketch-input {
-  border: 2px solid #111111;
-  box-shadow: 2px 2px 0px rgba(17, 17, 17, 0.85);
+  border: 1px solid rgba(40, 122, 112, 0.2);
+  box-shadow: 0 2px 8px rgba(23, 103, 95, 0.04);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.sketch-input:focus {
+  border-color: #287A70;
+  box-shadow: 0 0 0 3px rgba(165, 220, 208, 0.45);
 }
 
 .sl-input-focus {
-  border: 2px solid #111111;
-  box-shadow: 2px 2px 0px rgba(17, 17, 17, 0.85);
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 150ms ease;
+  border: 1px solid rgba(40, 122, 112, 0.18);
+  box-shadow: 0 3px 10px rgba(23, 103, 95, 0.05);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 160ms ease,
+    background-color 160ms ease;
 }
 
 .sl-input-focus:focus-within {
-  transform: translate(-1px, -1px);
-  box-shadow: 3px 3px 0px #00DCC4;
+  border-color: #287A70;
+  box-shadow: 0 0 0 3px rgba(165, 220, 208, 0.48);
   background-color: #FFFFFF;
 }
 
 .sl-dot-canvas {
-  background-color: #F2EBD2;
-  background-image: radial-gradient(rgba(17, 17, 17, 0.06) 1.25px, transparent 1.25px);
-  background-size: 24px 24px;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(221, 241, 234, 0.92) 0%, transparent 45%),
+    radial-gradient(circle at 88% 12%, rgba(217, 174, 187, 0.2) 0%, transparent 40%),
+    linear-gradient(180deg, #E8F6F3 0%, #F6F3E9 52%, #DDF1EA 100%);
 }
 
 .writing-vertical {
@@ -488,18 +499,20 @@
 }
 
 .sl-card-interactive {
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms ease;
 }
 
 .sl-card-interactive:hover {
-  transform: translateY(-2px) scale(1.006);
-  box-shadow: 4px 5px 0px #111111;
+  transform: translateY(-3px);
+  box-shadow: 0 16px 36px rgba(23, 103, 95, 0.12);
+  border-color: rgba(40, 122, 112, 0.28);
 }
 
 .sl-card-interactive:active {
-  transform: translate(1px, 1px) scale(0.99);
-  box-shadow: 1.5px 1.5px 0px #111111;
+  transform: translateY(-1px) scale(0.992);
+  box-shadow: 0 6px 16px rgba(23, 103, 95, 0.08);
 }
 
 .pb-safe-nav {
@@ -512,41 +525,42 @@
   }
 }
 
-/* Warm Scrapbook Dark Mode */
+/* Deep Eco-Teal Dark Mode */
 html.sl-dark {
-  background-color: #151716;
-  color: #F5F2E8;
+  background-color: #0E1D1B;
+  color: #EAF4F1;
 }
 
 html.sl-dark body,
-html.sl-dark .sl-dot-canvas {
-  background-color: #151716;
-  background-image: radial-gradient(rgba(242, 235, 210, 0.06) 1.25px, transparent 1.25px);
-  color: #F5F2E8;
+html.sl-dark .sl-dot-canvas,
+html.sl-dark .sl-eco-canvas {
+  background: #0E1D1B;
+  color: #EAF4F1;
 }
 
 html.sl-dark .bg-white,
 html.sl-dark .bg-\[\#FFFFFF\] {
-  background-color: #202321 !important;
-  color: #F5F2E8;
+  background-color: #162A27 !important;
+  color: #EAF4F1;
 }
 
 html.sl-dark .bg-\[\#F2EBD2\],
-html.sl-dark .bg-\[\#B8DED8\] {
-  background-color: #151716 !important;
+html.sl-dark .bg-\[\#B8DED8\],
+html.sl-dark .bg-\[\#F6F3E9\] {
+  background-color: #0E1D1B !important;
 }
 
 html.sl-dark .bg-\[\#F5F5F2\],
 html.sl-dark .bg-\[\#F9F5E8\] {
-  background-color: #1C1F1D !important;
+  background-color: #132522 !important;
 }
 
 html.sl-dark .sketch-card,
 html.sl-dark .sketch-card-sm,
 html.sl-dark .sketch-btn,
 html.sl-dark .sketch-input {
-  border-color: #090A0A !important;
-  box-shadow: 3px 3px 0px #090A0A !important;
+  border-color: rgba(165, 220, 208, 0.16) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28) !important;
 }
 
 html.sl-dark .text-\[\#111111\] {

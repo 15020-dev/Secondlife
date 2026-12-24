@@ -112,8 +112,8 @@ function evaluatePasswordStrength(pw: string): { score: number; label: string; c
   if (/[^A-Za-z0-9]/.test(pw)) score += 1;
   if (score <= 1) return { score: 1, label: 'Lemah', color: '#D12C4A' };
   if (score <= 2) return { score: 2, label: 'Cukup', color: '#FDE5EE' };
-  if (score <= 3) return { score: 3, label: 'Sedang', color: '#F2EBD2' };
-  return { score: Math.min(4, score), label: 'Kuat', color: '#008C7B' };
+  if (score <= 3) return { score: 3, label: 'Sedang', color: '#F6F3E9' };
+  return { score: Math.min(4, score), label: 'Kuat', color: '#17675F' };
 }
 
 export function ActivitySettingsView({
@@ -418,9 +418,9 @@ export function ActivitySettingsView({
   if (mode === 'activity') {
     return (
       <div className="mx-auto max-w-6xl space-y-6 pb-12 sl-page-enter">
-        <div className="sketch-card rounded-2xl bg-[#F2EBD2] p-5">
-          <h1 className="font-hand text-4xl leading-none text-[#111111]">Aktivitas</h1>
-          <p className="mt-1 text-sm font-bold text-[#111111]/80">
+        <div className="sketch-card rounded-2xl bg-[#F6F3E9] p-5">
+          <h1 className="font-heading text-4xl leading-none text-[#133A35]">Aktivitas</h1>
+          <p className="mt-1 text-sm font-bold text-[#133A35]/80">
             Catatan langkah dan pembaruan terbaru dari akunmu di SECOND LIFE.
           </p>
         </div>
@@ -437,7 +437,7 @@ export function ActivitySettingsView({
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b-[2.5px] border-[#111111] bg-[#DCEEEB] text-[#111111]">
+                <thead className="border-b-[2.5px] border-[#287A70]/18 bg-[#E8F6F3] text-[#133A35]">
                   <tr>
                     <th className="px-4 py-3 font-extrabold">Waktu</th>
                     <th className="px-4 py-3 font-extrabold">Langkah</th>
@@ -446,27 +446,27 @@ export function ActivitySettingsView({
                     <th className="px-4 py-3 font-extrabold">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y-2 divide-[#111111]/10">
+                <tbody className="divide-y-2 divide-[#287A70]/12/10">
                   {logs.map((log) => (
-                    <tr key={log.id} className="hover:bg-[#DCEEEB]/30">
+                    <tr key={log.id} className="hover:bg-[#E8F6F3]/30">
                       <td className="px-4 py-3 font-bold whitespace-nowrap text-[#4D4D46] tabular-nums">
                         {formatDateTimeId(log.createdAt)}
                       </td>
-                      <td className="px-4 py-3 font-extrabold whitespace-nowrap text-[#111111]">
+                      <td className="px-4 py-3 font-extrabold whitespace-nowrap text-[#133A35]">
                         {getFriendlyAgentStepLabel(log.toolName)}
                       </td>
-                      <td className="px-4 py-3 font-semibold text-[#111111]">{log.action}</td>
+                      <td className="px-4 py-3 font-semibold text-[#133A35]">{log.action}</td>
                       <td className="px-4 py-3 font-bold whitespace-nowrap text-[#4D4D46]">
                         {log.actorName || '—'}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span
-                          className={`rounded-md border border-[#111111] px-2 py-0.5 text-[10px] font-extrabold ${
+                          className={`rounded-md border border-[#287A70]/18 px-2 py-0.5 text-[10px] font-extrabold ${
                             log.status === 'blocked'
-                              ? 'bg-[#F2EBD2]'
+                              ? 'bg-[#F6F3E9]'
                               : log.status === 'error'
                                 ? 'bg-[#FDE8EC] text-[#B81D3B]'
-                                : 'bg-[#DCEEEB]'
+                                : 'bg-[#E8F6F3]'
                           }`}
                         >
                           {log.status === 'blocked'
@@ -507,8 +507,8 @@ export function ActivitySettingsView({
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-12 sl-page-enter">
       <div className="sketch-card rounded-2xl bg-[#FDE5EE] p-5">
-        <h1 className="font-hand text-4xl leading-none text-[#111111]">Pengaturan Akun</h1>
-        <p className="mt-1 text-sm font-bold text-[#111111]/85">
+        <h1 className="font-heading text-4xl leading-none text-[#133A35]">Pengaturan Akun</h1>
+        <p className="mt-1 text-sm font-bold text-[#133A35]/85">
           Kelola profil, keamanan, notifikasi, preferensi tampilan, bantuan, dan status akunmu secara aman.
         </p>
       </div>
@@ -525,7 +525,7 @@ export function ActivitySettingsView({
                 type="button"
                 onClick={() => setSection(sec.id)}
                 className={`sketch-btn flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-extrabold lg:w-full ${
-                  active ? 'bg-[#008C7B] text-white' : 'bg-white text-[#111111]'
+                  active ? 'bg-[#17675F] text-white' : 'bg-white text-[#133A35]'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -542,12 +542,12 @@ export function ActivitySettingsView({
             <div className="grid gap-5 xl:grid-cols-[1fr_280px]">
               <form onSubmit={handleSaveProfile} className="sketch-card space-y-4 rounded-2xl bg-white p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-hand text-3xl leading-none text-[#111111]">Profil Saya</h2>
+                  <h2 className="font-heading text-3xl leading-none text-[#133A35]">Profil Saya</h2>
                   {!editingProfile && (
                     <button
                       type="button"
                       onClick={() => setEditingProfile(true)}
-                      className="sketch-btn rounded-xl bg-[#F2EBD2] px-3.5 py-1.5 text-xs font-extrabold"
+                      className="sketch-btn rounded-xl bg-[#F6F3E9] px-3.5 py-1.5 text-xs font-extrabold"
                     >
                       Edit Profil
                     </button>
@@ -556,7 +556,7 @@ export function ActivitySettingsView({
 
                 {/* Foto Profil */}
                 <div className="flex flex-wrap items-center gap-4">
-                  <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#111111] bg-[#DCEEEB]">
+                  <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#287A70]/15 bg-[#E8F6F3]">
                     {profileForm.avatarUrl ? (
                       <img
                         src={profileForm.avatarUrl}
@@ -564,12 +564,12 @@ export function ActivitySettingsView({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <span className="font-hand text-3xl text-[#007365]">{previewInitials}</span>
+                      <span className="font-heading text-3xl text-[#007365]">{previewInitials}</span>
                     )}
                   </div>
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap gap-2">
-                      <label className="sketch-btn inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#F2EBD2] px-3 py-1.5 text-xs font-extrabold">
+                      <label className="sketch-btn inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#F6F3E9] px-3 py-1.5 text-xs font-extrabold">
                         <Upload className="h-3.5 w-3.5" /> Unggah Foto
                         <input
                           type="file"
@@ -624,7 +624,7 @@ export function ActivitySettingsView({
                     <input
                       readOnly
                       value={user.email}
-                      className="sketch-input w-full rounded-xl bg-[#DCEEEB]/40 px-3 py-2 text-sm font-bold text-[#4D4D46] outline-none"
+                      className="sketch-input w-full rounded-xl bg-[#E8F6F3]/40 px-3 py-2 text-sm font-bold text-[#4D4D46] outline-none"
                     />
                   </div>
                   <div>
@@ -641,7 +641,7 @@ export function ActivitySettingsView({
                   </div>
                 </div>
 
-                <div className="rounded-xl border-2 border-[#111111] bg-[#F5F5F2] p-3.5">
+                <div className="rounded-xl border border-[#287A70]/15 bg-[#F5F5F2] p-3.5">
                   <LocationPicker
                     label="Lokasi Utama (Pulau Kalimantan)"
                     value={{
@@ -721,7 +721,7 @@ export function ActivitySettingsView({
                   <button
                     type="submit"
                     disabled={savingProfile}
-                    className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#008C7B] px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-60"
+                    className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-60"
                   >
                     <Save className="h-4 w-4" />
                     {savingProfile ? 'Menyimpan...' : 'Simpan Perubahan'}
@@ -730,12 +730,12 @@ export function ActivitySettingsView({
               </form>
 
               {/* Preview Profil Langsung */}
-              <div className="sketch-card h-fit space-y-3 rounded-2xl bg-[#F2EBD2] p-5">
-                <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#111111]/70">
+              <div className="sketch-card h-fit space-y-3 rounded-2xl bg-[#F6F3E9] p-5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#133A35]/70">
                   Preview Profil
                 </p>
-                <div className="flex flex-col items-center rounded-2xl border-2 border-[#111111] bg-white p-4 text-center">
-                  <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#111111] bg-[#DCEEEB]">
+                <div className="flex flex-col items-center rounded-2xl border border-[#287A70]/15 bg-white p-4 text-center">
+                  <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-[#287A70]/15 bg-[#E8F6F3]">
                     {profileForm.avatarUrl ? (
                       <img
                         src={profileForm.avatarUrl}
@@ -743,10 +743,10 @@ export function ActivitySettingsView({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <span className="font-hand text-3xl text-[#007365]">{previewInitials}</span>
+                      <span className="font-heading text-3xl text-[#007365]">{previewInitials}</span>
                     )}
                   </div>
-                  <p className="font-hand mt-2 text-2xl leading-tight text-[#111111]">
+                  <p className="font-heading mt-2 text-2xl leading-tight text-[#133A35]">
                     {profileForm.name || 'Nama Kamu'}
                   </p>
                   {profileForm.username && (
@@ -754,15 +754,15 @@ export function ActivitySettingsView({
                       @{profileForm.username.toLowerCase()}
                     </p>
                   )}
-                  <p className="mt-1 inline-flex items-center gap-1 rounded border border-[#111111] bg-[#DCEEEB] px-2 py-0.5 text-[11px] font-extrabold">
-                    <MapPin className="h-3 w-3 text-[#008C7B]" />
+                  <p className="mt-1 inline-flex items-center gap-1 rounded border border-[#287A70]/18 bg-[#E8F6F3] px-2 py-0.5 text-[11px] font-extrabold">
+                    <MapPin className="h-3 w-3 text-[#17675F]" />
                     {formatLocationLabel(profileForm.location)}
                   </p>
                   <p className="mt-2 text-xs font-semibold text-[#4D4D46]">
                     {profileForm.bio || 'Bio singkatmu akan tampil di sini.'}
                   </p>
                 </div>
-                <p className="text-[11px] font-bold text-[#111111]/80">
+                <p className="text-[11px] font-bold text-[#133A35]/80">
                   Nomor telepon dan email tidak pernah ditampilkan ke publik.
                 </p>
               </div>
@@ -775,12 +775,12 @@ export function ActivitySettingsView({
               <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-5">
                 <div className="flex items-start gap-3">
                   {isVerified ? (
-                    <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#008C7B]" />
+                    <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#17675F]" />
                   ) : (
-                    <Mail className="mt-0.5 h-6 w-6 shrink-0 text-[#111111]" />
+                    <Mail className="mt-0.5 h-6 w-6 shrink-0 text-[#133A35]" />
                   )}
                   <div>
-                    <p className="font-hand text-2xl leading-none text-[#111111]">
+                    <p className="font-heading text-2xl leading-none text-[#133A35]">
                       {isVerified ? 'Email Terverifikasi' : 'Email Belum Diverifikasi'}
                     </p>
                     <p className="mt-1 text-xs font-bold text-[#4D4D46]">{user.email}</p>
@@ -791,7 +791,7 @@ export function ActivitySettingsView({
                     type="button"
                     disabled={resendingVerif}
                     onClick={handleResendVerification}
-                    className="sketch-btn rounded-xl bg-[#F2EBD2] px-4 py-2 text-xs font-extrabold disabled:opacity-60"
+                    className="sketch-btn rounded-xl bg-[#F6F3E9] px-4 py-2 text-xs font-extrabold disabled:opacity-60"
                   >
                     {resendingVerif ? 'Mengirim...' : 'Kirim Ulang Verifikasi'}
                   </button>
@@ -800,8 +800,8 @@ export function ActivitySettingsView({
 
               <div className="sketch-card space-y-3 rounded-2xl bg-white p-6">
                 <div className="flex items-center gap-2">
-                  <KeyRound className="h-5 w-5 text-[#008C7B]" />
-                  <h2 className="font-hand text-3xl leading-none text-[#111111]">Ubah Kata Sandi</h2>
+                  <KeyRound className="h-5 w-5 text-[#17675F]" />
+                  <h2 className="font-heading text-3xl leading-none text-[#133A35]">Ubah Kata Sandi</h2>
                 </div>
                 {hasPasswordProvider ? (
                   <form onSubmit={handleChangePassword} className="space-y-3">
@@ -850,7 +850,7 @@ export function ActivitySettingsView({
                         </div>
                         {newPassword && (
                           <div className="mt-2 space-y-1">
-                            <div className="h-2 w-full overflow-hidden rounded-full border border-[#111111] bg-white">
+                            <div className="h-2 w-full overflow-hidden rounded-full border border-[#287A70]/18 bg-white">
                               <div
                                 className="h-full transition-all"
                                 style={{
@@ -860,7 +860,7 @@ export function ActivitySettingsView({
                               />
                             </div>
                             <p className="text-[11px] font-bold text-[#4D4D46]">
-                              Kekuatan sandi: <span className="text-[#111111]">{pwStrength.label}</span>
+                              Kekuatan sandi: <span className="text-[#133A35]">{pwStrength.label}</span>
                             </p>
                           </div>
                         )}
@@ -886,7 +886,7 @@ export function ActivitySettingsView({
                     <button
                       type="submit"
                       disabled={changingPass}
-                      className="sketch-btn rounded-xl bg-[#F2EBD2] px-5 py-2 text-xs font-extrabold disabled:opacity-60"
+                      className="sketch-btn rounded-xl bg-[#F6F3E9] px-5 py-2 text-xs font-extrabold disabled:opacity-60"
                     >
                       {changingPass ? 'Memperbarui...' : 'Perbarui Kata Sandi'}
                     </button>
@@ -898,11 +898,11 @@ export function ActivitySettingsView({
                 )}
               </div>
 
-              <div className="sketch-card space-y-3 rounded-2xl bg-[#DCEEEB] p-5">
+              <div className="sketch-card space-y-3 rounded-2xl bg-[#E8F6F3] p-5">
                 <div className="flex items-start gap-2.5">
                   <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#007365]" />
                   <div>
-                    <h2 className="font-hand text-2xl leading-none text-[#111111]">Informasi Sesi Login</h2>
+                    <h2 className="font-heading text-2xl leading-none text-[#133A35]">Informasi Sesi Login</h2>
                     <p className="mt-1 text-xs font-bold text-[#4D4D46]">
                       Terakhir aktif: {user.lastLoginAt ? formatDateTimeId(user.lastLoginAt) : 'Sesi aktif saat ini'}. Token login diverifikasi aman oleh server pada setiap permintaan.
                     </p>
@@ -935,12 +935,12 @@ export function ActivitySettingsView({
           {section === 'notifications' && (
             <div className="sketch-card space-y-4 rounded-2xl bg-white p-6">
               <div>
-                <h2 className="font-hand text-3xl leading-none text-[#111111]">Preferensi Notifikasi</h2>
+                <h2 className="font-heading text-3xl leading-none text-[#133A35]">Preferensi Notifikasi</h2>
                 <p className="mt-1 text-xs font-bold text-[#4D4D46]">
                   Pengaturan ini tersimpan di database dan menentukan notifikasi baru yang dikirim ke akunmu.
                 </p>
               </div>
-              <div className="divide-y-2 divide-[#111111]/10">
+              <div className="divide-y-2 divide-[#287A70]/12/10">
                 {[
                   { key: 'requests' as const, label: 'Permintaan Masuk', desc: 'Saat seseorang meminta barang yang kamu tawarkan.' },
                   { key: 'approvals' as const, label: 'Persetujuan & Konfirmasi', desc: 'Saat permintaan disetujui atau butuh konfirmasi ulang.' },
@@ -951,14 +951,14 @@ export function ActivitySettingsView({
                 ].map((item) => (
                   <label key={item.key} className="flex cursor-pointer items-center justify-between gap-4 py-3">
                     <div>
-                      <p className="text-sm font-extrabold text-[#111111]">{item.label}</p>
+                      <p className="text-sm font-extrabold text-[#133A35]">{item.label}</p>
                       <p className="text-xs font-semibold text-[#4D4D46]">{item.desc}</p>
                     </div>
                     <input
                       type="checkbox"
                       checked={notifPrefs[item.key]}
                       onChange={(e) => setNotifPrefs((p) => ({ ...p, [item.key]: e.target.checked }))}
-                      className="h-5 w-5 accent-[#008C7B]"
+                      className="h-5 w-5 accent-[#17675F]"
                     />
                   </label>
                 ))}
@@ -967,7 +967,7 @@ export function ActivitySettingsView({
                 type="button"
                 disabled={savingPrefs}
                 onClick={() => handleSavePreferences(notifPrefs, appPrefs)}
-                className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#008C7B] px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-60"
+                className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-60"
               >
                 <Save className="h-4 w-4" />
                 {savingPrefs ? 'Menyimpan...' : 'Simpan Pengaturan Notifikasi'}
@@ -978,7 +978,7 @@ export function ActivitySettingsView({
           {/* D. PREFERENSI APLIKASI */}
           {section === 'preferences' && (
             <div className="sketch-card space-y-5 rounded-2xl bg-white p-6">
-              <h2 className="font-hand text-3xl leading-none text-[#111111]">Preferensi Aplikasi</h2>
+              <h2 className="font-heading text-3xl leading-none text-[#133A35]">Preferensi Aplikasi</h2>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -1040,7 +1040,7 @@ export function ActivitySettingsView({
                         type="button"
                         onClick={() => setAppPrefs((p) => ({ ...p, theme: opt.value }))}
                         className={`sketch-btn flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold ${
-                          active ? 'bg-[#F2EBD2] text-[#111111]' : 'bg-white text-[#111111]'
+                          active ? 'bg-[#F6F3E9] text-[#133A35]' : 'bg-white text-[#133A35]'
                         }`}
                       >
                         <Icon className="h-4 w-4" />
@@ -1060,7 +1060,7 @@ export function ActivitySettingsView({
                       <label
                         key={cat}
                         className={`sketch-btn inline-flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold ${
-                          checked ? 'bg-[#DCEEEB]' : 'bg-white'
+                          checked ? 'bg-[#E8F6F3]' : 'bg-white'
                         }`}
                       >
                         <input
@@ -1073,7 +1073,7 @@ export function ActivitySettingsView({
                             if (next.length === 0) return;
                             setAppPrefs((p) => ({ ...p, preferredCategories: next }));
                           }}
-                          className="accent-[#008C7B]"
+                          className="accent-[#17675F]"
                         />
                         {cat}
                       </label>
@@ -1092,17 +1092,17 @@ export function ActivitySettingsView({
                   ].map((opt) => (
                     <label
                       key={opt.value}
-                      className="flex cursor-pointer items-start gap-2.5 rounded-xl border-2 border-[#111111]/20 bg-[#DCEEEB]/25 p-3"
+                      className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#287A70]/15/20 bg-[#E8F6F3]/25 p-3"
                     >
                       <input
                         type="radio"
                         name="privacy"
                         checked={appPrefs.profilePrivacy === opt.value}
                         onChange={() => setAppPrefs((p) => ({ ...p, profilePrivacy: opt.value }))}
-                        className="mt-0.5 accent-[#008C7B]"
+                        className="mt-0.5 accent-[#17675F]"
                       />
                       <div>
-                        <p className="text-xs font-extrabold text-[#111111]">{opt.label}</p>
+                        <p className="text-xs font-extrabold text-[#133A35]">{opt.label}</p>
                         <p className="text-[11px] font-semibold text-[#4D4D46]">{opt.desc}</p>
                       </div>
                     </label>
@@ -1114,7 +1114,7 @@ export function ActivitySettingsView({
                 type="button"
                 disabled={savingPrefs}
                 onClick={() => handleSavePreferences(notifPrefs, appPrefs)}
-                className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#008C7B] px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-60"
+                className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-60"
               >
                 <Save className="h-4 w-4" />
                 {savingPrefs ? 'Menyimpan...' : 'Simpan Preferensi'}
@@ -1126,14 +1126,14 @@ export function ActivitySettingsView({
           {section === 'help' && (
             <div className="space-y-5">
               <div className="sketch-card space-y-3 rounded-2xl bg-white p-6">
-                <h2 className="font-hand text-3xl leading-none text-[#111111]">Pusat Bantuan &amp; FAQ</h2>
+                <h2 className="font-heading text-3xl leading-none text-[#133A35]">Pusat Bantuan &amp; FAQ</h2>
                 <div className="space-y-2">
                   {FAQ_ITEMS.map((item, idx) => (
-                    <div key={item.q} className="overflow-hidden rounded-xl border-2 border-[#111111]">
+                    <div key={item.q} className="overflow-hidden rounded-xl border border-[#287A70]/15">
                       <button
                         type="button"
                         onClick={() => setOpenFaq((prev) => (prev === idx ? null : idx))}
-                        className="flex w-full items-center justify-between gap-2 bg-[#DCEEEB]/55 px-4 py-3 text-left text-xs font-extrabold text-[#111111]"
+                        className="flex w-full items-center justify-between gap-2 bg-[#E8F6F3]/55 px-4 py-3 text-left text-xs font-extrabold text-[#133A35]"
                       >
                         <span>{item.q}</span>
                         {openFaq === idx ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
@@ -1164,7 +1164,7 @@ export function ActivitySettingsView({
                   <button
                     type="button"
                     onClick={() => setInfoModal('about')}
-                    className="sketch-btn rounded-xl bg-[#F2EBD2] px-3.5 py-2 text-xs font-extrabold"
+                    className="sketch-btn rounded-xl bg-[#F6F3E9] px-3.5 py-2 text-xs font-extrabold"
                   >
                     Tentang SECOND LIFE (v1.0.0)
                   </button>
@@ -1172,7 +1172,7 @@ export function ActivitySettingsView({
               </div>
 
               <form onSubmit={handleSendContact} className="sketch-card space-y-3 rounded-2xl bg-white p-6">
-                <h2 className="font-hand text-3xl leading-none text-[#111111]">Hubungi Tim SECOND LIFE</h2>
+                <h2 className="font-heading text-3xl leading-none text-[#133A35]">Hubungi Tim SECOND LIFE</h2>
                 <p className="text-xs font-semibold text-[#4D4D46]">
                   Pesanmu tersimpan langsung di database untuk ditinjau tim pengelola.
                 </p>
@@ -1205,7 +1205,7 @@ export function ActivitySettingsView({
                 <button
                   type="submit"
                   disabled={sendingContact}
-                  className="sketch-btn rounded-xl bg-[#008C7B] px-5 py-2 text-xs font-extrabold text-white disabled:opacity-60"
+                  className="sketch-btn rounded-xl bg-[#17675F] px-5 py-2 text-xs font-extrabold text-white disabled:opacity-60"
                 >
                   {sendingContact ? 'Mengirim...' : 'Kirim Pesan'}
                 </button>
@@ -1218,7 +1218,7 @@ export function ActivitySettingsView({
             <div className="space-y-5">
               <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-6">
                 <div>
-                  <h2 className="font-hand text-3xl leading-none text-[#111111]">Keluar dari Akun</h2>
+                  <h2 className="font-heading text-3xl leading-none text-[#133A35]">Keluar dari Akun</h2>
                   <p className="mt-1 text-xs font-bold text-[#4D4D46]">
                     Akhiri sesi login di perangkat ini. Data barang dan riwayatmu tetap tersimpan aman.
                   </p>
@@ -1227,7 +1227,7 @@ export function ActivitySettingsView({
                   <button
                     type="button"
                     onClick={() => setLogoutConfirmOpen(true)}
-                    className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#F2EBD2] px-4 py-2 text-xs font-extrabold"
+                    className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#F6F3E9] px-4 py-2 text-xs font-extrabold"
                   >
                     <LogOut className="h-4 w-4" /> Keluar
                   </button>
@@ -1238,7 +1238,7 @@ export function ActivitySettingsView({
                 <div className="flex items-start gap-2.5">
                   <Trash2 className="mt-0.5 h-5 w-5 shrink-0 text-[#B81D3B]" />
                   <div>
-                    <h2 className="font-hand text-3xl leading-none text-[#B81D3B]">
+                    <h2 className="font-heading text-3xl leading-none text-[#B81D3B]">
                       Pengajuan Penghapusan Akun
                     </h2>
                     <p className="mt-1 text-xs font-bold text-[#B81D3B]/90">
@@ -1248,8 +1248,8 @@ export function ActivitySettingsView({
                 </div>
 
                 {deletionRequest && deletionRequest.status === 'pending' ? (
-                  <div className="space-y-3 rounded-xl border-2 border-[#111111] bg-white p-4">
-                    <p className="text-xs font-extrabold text-[#111111]">
+                  <div className="space-y-3 rounded-xl border border-[#287A70]/15 bg-white p-4">
+                    <p className="text-xs font-extrabold text-[#133A35]">
                       Status: Menunggu Peninjauan Admin
                     </p>
                     <p className="text-xs font-semibold text-[#4D4D46]">
@@ -1259,7 +1259,7 @@ export function ActivitySettingsView({
                       type="button"
                       disabled={deletionBusy}
                       onClick={handleCancelDeletion}
-                      className="sketch-btn rounded-xl bg-[#DCEEEB] px-4 py-2 text-xs font-extrabold disabled:opacity-60"
+                      className="sketch-btn rounded-xl bg-[#E8F6F3] px-4 py-2 text-xs font-extrabold disabled:opacity-60"
                     >
                       {deletionBusy ? 'Membatalkan...' : 'Batalkan Pengajuan'}
                     </button>
@@ -1281,9 +1281,9 @@ export function ActivitySettingsView({
 
       {/* Modal Konfirmasi Logout */}
       {logoutConfirmOpen && onLogout && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/60 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#133A35]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
           <div className="sketch-card w-full max-w-sm space-y-4 rounded-2xl bg-white p-5">
-            <h3 className="font-hand text-3xl text-[#111111]">Yakin ingin keluar?</h3>
+            <h3 className="font-heading text-3xl text-[#133A35]">Yakin ingin keluar?</h3>
             <p className="text-xs font-semibold text-[#4D4D46]">
               Kamu perlu masuk kembali nanti untuk mengelola barang, pesan, dan permintaanmu.
             </p>
@@ -1312,9 +1312,9 @@ export function ActivitySettingsView({
 
       {/* Modal Konfirmasi Hapus Akun */}
       {deletionModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/60 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#133A35]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
           <div className="sketch-card w-full max-w-md space-y-4 rounded-2xl bg-white p-5">
-            <h3 className="font-hand text-3xl text-[#B81D3B]">Konfirmasi Pengajuan Hapus Akun</h3>
+            <h3 className="font-heading text-3xl text-[#B81D3B]">Konfirmasi Pengajuan Hapus Akun</h3>
             <p className="text-xs font-bold text-[#4D4D46]">
               Tindakan ini akan mengirim permintaan penonaktifan akun ke admin SECOND LIFE. Kamu masih dapat membatalkannya selama belum diproses.
             </p>
@@ -1349,9 +1349,9 @@ export function ActivitySettingsView({
 
       {/* Modal Informasi Kebijakan / Syarat / Tentang */}
       {infoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/60 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#133A35]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
           <div className="sketch-card w-full max-w-lg space-y-3 rounded-2xl bg-white p-6">
-            <h3 className="font-hand text-3xl text-[#111111]">
+            <h3 className="font-heading text-3xl text-[#133A35]">
               {infoModal === 'privacy'
                 ? 'Kebijakan Privasi'
                 : infoModal === 'terms'
@@ -1369,7 +1369,7 @@ export function ActivitySettingsView({
               <button
                 type="button"
                 onClick={() => setInfoModal(null)}
-                className="sketch-btn rounded-xl bg-[#F2EBD2] px-4 py-2 text-xs font-extrabold"
+                className="sketch-btn rounded-xl bg-[#F6F3E9] px-4 py-2 text-xs font-extrabold"
               >
                 Tutup
               </button>

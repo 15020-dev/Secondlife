@@ -394,19 +394,19 @@ export function MaterialsView({
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-12 animate-fade-up">
       {/* Header */}
-      <div className="sketch-card flex flex-col justify-between gap-4 rounded-2xl bg-[#F2EBD2] p-5 sm:flex-row sm:items-center">
+      <div className="sketch-card flex flex-col justify-between gap-4 rounded-2xl bg-[#F6F3E9] p-5 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-hand text-4xl leading-none text-[#111111]">
+          <h1 className="font-heading text-4xl leading-none text-[#133A35]">
             Tambah / Scan Barang
           </h1>
-          <p className="mt-1 text-sm font-bold text-[#111111]/80">
+          <p className="mt-1 text-sm font-bold text-[#133A35]/80">
             Bagikan barang bekas, makanan layak, kompos, atau jasamu. Bisa pakai Scan Foto AI juga!
           </p>
         </div>
         <button
           type="button"
           onClick={() => openAddModal('ITEMS')}
-          className="sketch-btn inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#008C7B] px-5 py-2.5 text-sm font-extrabold text-white"
+          className="sketch-btn inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white"
         >
           <Plus className="h-4 w-4" />
           Tambah / Scan Barang
@@ -416,12 +416,12 @@ export function MaterialsView({
       {/* Filter Bar */}
       <div className="sketch-card flex flex-col justify-between gap-3 rounded-2xl bg-white p-4 lg:flex-row lg:items-center">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border-2 border-[#111111] bg-[#DCEEEB]/50 p-1">
+          <div className="inline-flex rounded-xl border border-[#287A70]/15 bg-[#E8F6F3]/50 p-1">
             <button
               type="button"
               onClick={() => setScope('mine')}
               className={`rounded-lg px-3 py-1 text-xs font-extrabold ${
-                scope === 'mine' ? 'bg-[#008C7B] text-white' : 'text-[#111111]'
+                scope === 'mine' ? 'bg-[#17675F] text-white' : 'text-[#133A35]'
               }`}
             >
               Punya Saya
@@ -430,7 +430,7 @@ export function MaterialsView({
               type="button"
               onClick={() => setScope('all')}
               className={`rounded-lg px-3 py-1 text-xs font-extrabold ${
-                scope === 'all' ? 'bg-[#008C7B] text-white' : 'text-[#111111]'
+                scope === 'all' ? 'bg-[#17675F] text-white' : 'text-[#133A35]'
               }`}
             >
               Semua Tersedia
@@ -465,15 +465,15 @@ export function MaterialsView({
             e.preventDefault();
             loadMaterials();
           }}
-          className="sketch-input flex items-center gap-2 rounded-xl bg-[#DCEEEB]/40 px-3 py-1.5"
+          className="sketch-input flex items-center gap-2 rounded-xl bg-[#E8F6F3]/40 px-3 py-1.5"
         >
-          <Search className="h-4 w-4 text-[#111111]" />
+          <Search className="h-4 w-4 text-[#133A35]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari barang, warna, lokasi..."
-            className="w-full bg-transparent text-xs font-bold text-[#111111] outline-none lg:w-56"
+            className="w-full bg-transparent text-xs font-bold text-[#133A35] outline-none lg:w-56"
           />
         </form>
       </div>
@@ -484,14 +484,14 @@ export function MaterialsView({
       ) : materials.length === 0 ? (
         <div className="sketch-card flex flex-col items-center gap-3 rounded-2xl bg-white p-10 text-center">
           <EmptyBoxMascot className="h-20 w-20" />
-          <p className="font-hand text-3xl text-[#111111]">Belum ada barang di sini.</p>
+          <p className="font-heading text-3xl text-[#133A35]">Belum ada barang di sini.</p>
           <p className="max-w-md text-sm font-semibold text-[#4D4D46]">
             Yuk, tambahkan barang bekas, sisa bahan, makanan, atau jasa yang masih bermanfaat.
           </p>
           <button
             type="button"
             onClick={() => openAddModal('ITEMS')}
-            className="sketch-btn mt-1 inline-flex items-center gap-2 rounded-xl bg-[#008C7B] px-5 py-2.5 text-sm font-extrabold text-white"
+            className="sketch-btn mt-1 inline-flex items-center gap-2 rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white"
           >
             <Camera className="h-4 w-4" />
             Tambahkan Barang
@@ -507,7 +507,7 @@ export function MaterialsView({
                 key={m.id}
                 className="sketch-card flex flex-col overflow-hidden rounded-xl bg-white"
               >
-                <div className="relative aspect-[16/10] border-b-[2.5px] border-[#111111] bg-[#DCEEEB]">
+                <div className="relative aspect-[16/10] border-b-[2.5px] border-[#287A70]/18 bg-[#E8F6F3]">
                   {hasPhoto ? (
                     <img
                       src={m.imageUrl}
@@ -517,36 +517,36 @@ export function MaterialsView({
                   ) : (
                     <CategoryPlaceholderArt group={m.listingGroup} category={m.category} />
                   )}
-                  <span className="absolute top-2 left-2 rounded-md border-2 border-[#111111] bg-white px-2 py-0.5 text-[10px] font-extrabold">
+                  <span className="absolute top-2 left-2 rounded-md border border-[#287A70]/15 bg-white px-2 py-0.5 text-[10px] font-extrabold">
                     {m.listingGroup} · {ITEM_STATUS_LABELS[m.itemStatus] || m.itemStatus}
                   </span>
-                  <span className="absolute bottom-2 left-2 rounded-md border-2 border-[#111111] bg-[#F2EBD2] px-2 py-0.5 text-xs font-black tabular-nums">
+                  <span className="absolute bottom-2 left-2 rounded-md border border-[#287A70]/15 bg-[#F6F3E9] px-2 py-0.5 text-xs font-black tabular-nums">
                     {formatWeight(m.quantity, m.unit)} · {formatPrice(m.isFree, m.priceAmount)}
                   </span>
                 </div>
                 <div className="flex flex-1 flex-col p-4">
                   <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[#4D4D46]">
                     <span className="truncate">{m.category}</span>
-                    <span className="shrink-0 text-[#008C7B]">
+                    <span className="shrink-0 text-[#17675F]">
                       {AVAILABILITY_LABELS[m.availabilityStatus] || m.availabilityStatus}
                     </span>
                   </div>
-                  <h3 className="font-hand mt-1 text-2xl leading-tight text-[#111111]">
+                  <h3 className="font-heading mt-1 text-2xl leading-tight text-[#133A35]">
                     {m.name}
                   </h3>
                   <p className="mt-1 text-xs font-semibold text-[#4D4D46]">
                     {m.publicAreaLabel || formatLocationLabel(m.location)} · {m.condition}
                   </p>
                   {isMine && (
-                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#111111]/10 pt-3">
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#287A70]/12/10 pt-3">
                       <button
                         type="button"
                         disabled={togglingId === m.id}
                         onClick={() => handleToggleAvailability(m)}
-                        className={`rounded-lg border-2 border-[#111111] px-2.5 py-1 text-[11px] font-extrabold ${
+                        className={`rounded-lg border border-[#287A70]/15 px-2.5 py-1 text-[11px] font-extrabold ${
                           m.availabilityStatus === 'available'
-                            ? 'bg-[#DCEEEB] text-[#111111]'
-                            : 'bg-[#F2EBD2] text-[#111111]'
+                            ? 'bg-[#E8F6F3] text-[#133A35]'
+                            : 'bg-[#F6F3E9] text-[#133A35]'
                         }`}
                       >
                         {togglingId === m.id
@@ -561,14 +561,14 @@ export function MaterialsView({
                           <button
                             type="button"
                             onClick={() => handleDelete(m)}
-                            className="rounded-lg border-2 border-[#111111] bg-[#B81D3B] px-2.5 py-1 text-[11px] font-extrabold text-white"
+                            className="rounded-lg border border-[#287A70]/15 bg-[#B81D3B] px-2.5 py-1 text-[11px] font-extrabold text-white"
                           >
                             Ya, Hapus
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="rounded-lg border-2 border-[#111111] bg-white px-2 py-1 text-[11px] font-extrabold"
+                            className="rounded-lg border border-[#287A70]/15 bg-white px-2 py-1 text-[11px] font-extrabold"
                           >
                             Batal
                           </button>
@@ -578,7 +578,7 @@ export function MaterialsView({
                           <button
                             type="button"
                             onClick={() => openEditModal(m)}
-                            className="sketch-btn inline-flex items-center gap-1 rounded-lg bg-[#F2EBD2] px-3 py-1 text-xs font-extrabold text-[#111111]"
+                            className="sketch-btn inline-flex items-center gap-1 rounded-lg bg-[#F6F3E9] px-3 py-1 text-xs font-extrabold text-[#133A35]"
                           >
                             <Pencil className="h-3.5 w-3.5" /> Ubah
                           </button>
@@ -603,19 +603,19 @@ export function MaterialsView({
       {/* Modal Tambah / Scan Barang */}
       {formOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#111111]/60 p-3 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#133A35]/45 p-3 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
         >
-          <div className="sketch-card my-6 w-full max-w-3xl overflow-hidden rounded-2xl bg-[#B8DED8]">
-            <div className="flex items-center justify-between border-b-[2.5px] border-[#111111] bg-white px-5 py-3.5">
-              <h2 className="font-hand text-3xl text-[#111111]">
+          <div className="sketch-card my-6 w-full max-w-3xl overflow-hidden rounded-2xl bg-[#A5DCD0]">
+            <div className="flex items-center justify-between border-b-[2.5px] border-[#287A70]/18 bg-white px-5 py-3.5">
+              <h2 className="font-heading text-3xl text-[#133A35]">
                 {editingId ? 'Ubah Data Barang' : 'Tambah / Scan Barang Baru'}
               </h2>
               <button
                 type="button"
                 onClick={() => setFormOpen(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border-2 border-[#111111] bg-[#DCEEEB]"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#287A70]/15 bg-[#E8F6F3]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -627,7 +627,7 @@ export function MaterialsView({
             >
               {/* Foto + Scan AI */}
               <div className="grid items-start gap-4 sm:grid-cols-12">
-                <div className="aspect-[4/3] overflow-hidden rounded-xl border-[2.5px] border-[#111111] bg-[#DCEEEB] sm:col-span-5">
+                <div className="aspect-[4/3] overflow-hidden rounded-xl border border-[#287A70]/16 bg-[#E8F6F3] sm:col-span-5">
                   {form.imageUrl ? (
                     <img
                       src={form.imageUrl}
@@ -639,8 +639,8 @@ export function MaterialsView({
                   )}
                 </div>
                 <div className="space-y-2.5 sm:col-span-7">
-                  <p className="font-hand text-2xl text-[#111111]">Foto Barang</p>
-                  <label className="sketch-btn inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#F2EBD2] px-4 py-2 text-xs font-extrabold text-[#111111]">
+                  <p className="font-heading text-2xl text-[#133A35]">Foto Barang</p>
+                  <label className="sketch-btn inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#F6F3E9] px-4 py-2 text-xs font-extrabold text-[#133A35]">
                     <Upload className="h-4 w-4" />
                     Unggah Foto (maks 2,5 MB)
                     <input
@@ -657,7 +657,7 @@ export function MaterialsView({
                     <button
                       type="button"
                       onClick={() => setForm((p) => ({ ...p, imageUrl: '' }))}
-                      className="rounded-lg border-2 border-[#111111] bg-white px-3 py-1 text-[11px] font-extrabold text-[#B81D3B]"
+                      className="rounded-lg border border-[#287A70]/15 bg-white px-3 py-1 text-[11px] font-extrabold text-[#B81D3B]"
                     >
                       Hapus Foto
                     </button>
@@ -667,20 +667,20 @@ export function MaterialsView({
 
               {/* Pilih Grup: ITEMS / FOOD / SERVICE */}
               <div>
-                <p className="mb-1.5 text-xs font-extrabold text-[#111111]">Pilih Jenis Daftar</p>
+                <p className="mb-1.5 text-xs font-extrabold text-[#133A35]">Pilih Jenis Daftar</p>
                 <div className="grid grid-cols-3 gap-2">
                   {(['ITEMS', 'FOOD', 'SERVICE'] as ListingGroup[]).map((g) => (
                     <button
                       key={g}
                       type="button"
                       onClick={() => handleGroupChange(g)}
-                      className={`rounded-xl border-2 border-[#111111] px-3 py-2 font-hand text-2xl transition-all ${
+                      className={`rounded-xl border border-[#287A70]/15 px-3 py-2 font-heading text-2xl transition-all ${
                         form.listingGroup === g
                           ? g === 'ITEMS'
-                            ? 'bg-[#008C7B] text-white shadow-[3px_3px_0px_#111111]'
+                            ? 'bg-[#17675F] text-white shadow-[0_10px_28px_rgba(23,103,95,0.08)]'
                             : g === 'FOOD'
-                              ? 'bg-[#F2EBD2] text-[#111111] shadow-[3px_3px_0px_#111111]'
-                              : 'bg-[#FDE5EE] text-[#111111] shadow-[3px_3px_0px_#111111]'
+                              ? 'bg-[#F6F3E9] text-[#133A35] shadow-[0_10px_28px_rgba(23,103,95,0.08)]'
+                              : 'bg-[#FDE5EE] text-[#133A35] shadow-[0_10px_28px_rgba(23,103,95,0.08)]'
                           : 'bg-white text-[#4D4D46]'
                       }`}
                     >
@@ -691,7 +691,7 @@ export function MaterialsView({
               </div>
 
               {isCompostSelected && (
-                <div className="flex items-start gap-2 rounded-xl border-2 border-[#111111] bg-[#D9E5C3] p-3 text-xs font-bold text-[#111111]">
+                <div className="flex items-start gap-2 rounded-xl border border-[#287A70]/15 bg-[#D9E5C3] p-3 text-xs font-bold text-[#133A35]">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
                     Kategori ini khusus <strong>sisa organik untuk kompos</strong> — pastikan tidak dicampur dengan makanan layak konsumsi.
@@ -788,7 +788,7 @@ export function MaterialsView({
                   </select>
                 </div>
 
-                <div className="sm:col-span-2 rounded-xl border-2 border-[#111111] bg-[#F5F5F2] p-3.5 space-y-3">
+                <div className="sm:col-span-2 rounded-xl border border-[#287A70]/15 bg-[#F5F5F2] p-3.5 space-y-3">
                   <LocationPicker
                     label="Lokasi Material (boleh berbeda dari domisili profil)"
                     value={{
@@ -835,7 +835,7 @@ export function MaterialsView({
                 <div>
                   <label className="mb-1 block text-xs font-extrabold">Harga</label>
                   <div className="flex items-center gap-2">
-                    <label className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#111111] bg-[#DCEEEB] px-3 py-2 text-xs font-extrabold">
+                    <label className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#287A70]/15 bg-[#E8F6F3] px-3 py-2 text-xs font-extrabold">
                       <input
                         type="checkbox"
                         checked={form.isFree}
@@ -916,10 +916,10 @@ export function MaterialsView({
               </div>
 
               {/* Panel Scan Barang AI */}
-              <div className="sketch-card-sm space-y-3 rounded-xl bg-[#DCEEEB] p-4">
+              <div className="sketch-card-sm space-y-3 rounded-xl bg-[#E8F6F3] p-4">
                 <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                   <div>
-                    <p className="font-hand text-2xl leading-none text-[#111111]">
+                    <p className="font-heading text-2xl leading-none text-[#133A35]">
                       Bantu Isi Deskripsi dari Foto (Opsional)
                     </p>
                     <p className="mt-0.5 text-xs font-bold text-[#4D4D46]">
@@ -930,7 +930,7 @@ export function MaterialsView({
                     type="button"
                     onClick={handleScanWithAi}
                     disabled={analyzing}
-                    className="sketch-btn inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#111111] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60"
+                    className="sketch-btn inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60"
                   >
                     <Camera className="h-4 w-4" />
                     {analyzing ? 'Memindai...' : aiResult ? 'Scan Ulang' : 'Scan Barang'}
@@ -942,18 +942,18 @@ export function MaterialsView({
                 )}
 
                 {aiError && (
-                  <div className="rounded-lg border-2 border-[#111111] bg-[#FDE8EC] p-2.5 text-xs font-bold text-[#B81D3B]">
+                  <div className="rounded-lg border border-[#287A70]/15 bg-[#FDE8EC] p-2.5 text-xs font-bold text-[#B81D3B]">
                     {aiError}
                   </div>
                 )}
 
                 {aiResult && (
-                  <div className="space-y-2 rounded-xl border-2 border-[#111111] bg-white p-3.5 text-xs">
+                  <div className="space-y-2 rounded-xl border border-[#287A70]/15 bg-white p-3.5 text-xs">
                     <div className="flex flex-wrap justify-between gap-2 font-extrabold">
                       <span>Perkiraan: {aiResult.predictedType}</span>
-                      <span className="text-[#008C7B]">Keyakinan: {aiResult.confidence}</span>
+                      <span className="text-[#17675F]">Keyakinan: {aiResult.confidence}</span>
                     </div>
-                    <p className="font-semibold text-[#111111]">{aiResult.visualCharacteristics}</p>
+                    <p className="font-semibold text-[#133A35]">{aiResult.visualCharacteristics}</p>
                     <p className="font-bold text-[#4D4D46]">
                       Ide pemanfaatan: {aiResult.recommendations.join(' · ')}
                     </p>
@@ -961,14 +961,14 @@ export function MaterialsView({
                       <button
                         type="button"
                         onClick={() => setShowThinking((v) => !v)}
-                        className="inline-flex items-center gap-1 font-extrabold text-[#008C7B]"
+                        className="inline-flex items-center gap-1 font-extrabold text-[#17675F]"
                       >
                         {showThinking ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                         Catatan penalaran
                       </button>
                     )}
                     {showThinking && aiResult.thinkingSummary && (
-                      <p className="rounded-lg bg-[#DCEEEB]/40 p-2 font-semibold text-[#4D4D46]">
+                      <p className="rounded-lg bg-[#E8F6F3]/40 p-2 font-semibold text-[#4D4D46]">
                         {aiResult.thinkingSummary}
                       </p>
                     )}
@@ -976,7 +976,7 @@ export function MaterialsView({
                       <button
                         type="button"
                         onClick={handleAcceptAi}
-                        className="sketch-btn inline-flex items-center gap-1 rounded-lg bg-[#008C7B] px-3 py-1.5 font-extrabold text-white"
+                        className="sketch-btn inline-flex items-center gap-1 rounded-lg bg-[#17675F] px-3 py-1.5 font-extrabold text-white"
                       >
                         <Check className="h-3.5 w-3.5" />
                         Masukkan ke Deskripsi
@@ -984,7 +984,7 @@ export function MaterialsView({
                       <button
                         type="button"
                         onClick={() => setAiResult(null)}
-                        className="rounded-lg border-2 border-[#111111] bg-white px-3 py-1.5 font-extrabold"
+                        className="rounded-lg border border-[#287A70]/15 bg-white px-3 py-1.5 font-extrabold"
                       >
                         Edit Manual Aja
                       </button>
@@ -1003,7 +1003,7 @@ export function MaterialsView({
                 <SecondLifeInlineLoader variant="save" compact />
               )}
 
-              <div className="flex flex-wrap justify-end gap-2.5 border-t-2 border-[#111111]/15 pt-3">
+              <div className="flex flex-wrap justify-end gap-2.5 border-t border-[#287A70]/12/15 pt-3">
                 <button
                   type="button"
                   onClick={() => setFormOpen(false)}
@@ -1015,14 +1015,14 @@ export function MaterialsView({
                   type="button"
                   disabled={saving}
                   onClick={(e) => handleSave(e, true)}
-                  className="sketch-btn rounded-xl bg-[#F2EBD2] px-4 py-2 text-sm font-extrabold text-[#111111] disabled:opacity-60"
+                  className="sketch-btn rounded-xl bg-[#F6F3E9] px-4 py-2 text-sm font-extrabold text-[#133A35] disabled:opacity-60"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan sebagai Draft'}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="sketch-btn rounded-xl bg-[#008C7B] px-6 py-2 text-sm font-extrabold text-white disabled:opacity-60"
+                  className="sketch-btn rounded-xl bg-[#17675F] px-6 py-2 text-sm font-extrabold text-white disabled:opacity-60"
                 >
                   {saving ? 'Menyimpan...' : editingId ? 'Simpan & Tayangkan' : 'Publikasikan'}
                 </button>

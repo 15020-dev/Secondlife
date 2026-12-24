@@ -116,7 +116,7 @@ export function ExplorePartnerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#111111]/60 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#133A35]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="propose-partner-title"
@@ -126,9 +126,9 @@ export function ExplorePartnerModal({
         className="sketch-card sl-drawer-in max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-5 sm:rounded-3xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b-2 border-[#111111]/15 pb-3">
+        <div className="flex items-start justify-between gap-3 border-b border-[#287A70]/12/15 pb-3">
           <div>
-            <h2 id="propose-partner-title" className="text-xl font-extrabold text-[#111111]">
+            <h2 id="propose-partner-title" className="text-xl font-extrabold text-[#133A35]">
               Usulkan Mitra Jasa Pendukung
             </h2>
             <p className="mt-0.5 text-xs font-medium text-[#4D4D46]">
@@ -141,7 +141,7 @@ export function ExplorePartnerModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup formulir"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#111111] bg-[#F5F5F2] hover:bg-[#FDE5EE]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#287A70]/15 bg-[#F5F5F2] hover:bg-[#FDE5EE]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -156,22 +156,22 @@ export function ExplorePartnerModal({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1">
-              <span className="text-xs font-extrabold text-[#111111]">Nama Mitra / Usaha *</span>
+              <span className="text-xs font-extrabold text-[#133A35]">Nama Mitra / Usaha *</span>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Contoh: Penjahit Harapan Jaya"
-                className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#111111] outline-none"
+                className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#133A35] outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-extrabold text-[#111111]">Jenis Layanan *</span>
+              <span className="text-xs font-extrabold text-[#133A35]">Jenis Layanan *</span>
               <select
                 value={serviceType}
                 onChange={(e) => setServiceType(e.target.value)}
-                className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#111111] outline-none"
+                className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#133A35] outline-none"
               >
                 {SERVICE_DIRECTORY_TYPES.map((t) => (
                   <option key={t.key} value={t.key}>
@@ -183,7 +183,7 @@ export function ExplorePartnerModal({
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-xs font-extrabold text-[#111111]">Material yang Ditangani</span>
+            <span className="text-xs font-extrabold text-[#133A35]">Material yang Ditangani</span>
             <div className="flex flex-wrap gap-1.5">
               {COMMON_MATERIAL_TAGS.map((tag) => {
                 const active = acceptedMaterials.includes(tag);
@@ -192,8 +192,8 @@ export function ExplorePartnerModal({
                     key={tag}
                     type="button"
                     onClick={() => toggleMaterialTag(tag)}
-                    className={`rounded-lg border-2 border-[#111111] px-2.5 py-1 text-xs font-bold transition-colors ${
-                      active ? 'bg-[#00DCC4] text-[#111111]' : 'bg-white text-[#4D4D46] hover:bg-[#F5F5F2]'
+                    className={`rounded-lg border border-[#287A70]/15 px-2.5 py-1 text-xs font-bold transition-colors ${
+                      active ? 'bg-[#DDF1EA] text-[#17675F]' : 'bg-white text-[#4D4D46] hover:bg-[#F5F5F2]'
                     }`}
                   >
                     {tag}
@@ -203,7 +203,7 @@ export function ExplorePartnerModal({
             </div>
           </div>
 
-          <div className="rounded-2xl border-2 border-[#111111]/20 bg-[#F2EBD2]/45 p-3">
+          <div className="rounded-2xl border border-[#287A70]/15/20 bg-[#F6F3E9]/45 p-3">
             <LocationPicker
               value={location}
               onChange={setLocation}
@@ -215,53 +215,53 @@ export function ExplorePartnerModal({
           </div>
 
           <label className="block space-y-1">
-            <span className="text-xs font-extrabold text-[#111111]">Area / Alamat Publik *</span>
+            <span className="text-xs font-extrabold text-[#133A35]">Area / Alamat Publik *</span>
             <input
               type="text"
               required
               value={publicAddress}
               onChange={(e) => setPublicAddress(e.target.value)}
               placeholder="Contoh: Kawasan Jl. Antasari, Kec. Samarinda Ulu (area usaha publik)"
-              className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#111111] outline-none"
+              className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#133A35] outline-none"
             />
           </label>
 
           <label className="block space-y-1">
-            <span className="text-xs font-extrabold text-[#111111]">Deskripsi Layanan</span>
+            <span className="text-xs font-extrabold text-[#133A35]">Deskripsi Layanan</span>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Jelaskan layanan yang disediakan, kapasitas kerja, atau jenis proyek."
-              className="sketch-input w-full resize-none rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#111111] outline-none"
+              className="sketch-input w-full resize-none rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#133A35] outline-none"
             />
           </label>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1">
-              <span className="text-xs font-extrabold text-[#111111]">Kontak Publik (Opsional)</span>
+              <span className="text-xs font-extrabold text-[#133A35]">Kontak Publik (Opsional)</span>
               <input
                 type="text"
                 value={contactInfo}
                 onChange={(e) => setContactInfo(e.target.value)}
                 placeholder="Akun bisnis / jam hubungi"
-                className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#111111] outline-none"
+                className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#133A35] outline-none"
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-extrabold text-[#111111]">Jam Operasional</span>
+              <span className="text-xs font-extrabold text-[#133A35]">Jam Operasional</span>
               <input
                 type="text"
                 value={operatingHours}
                 onChange={(e) => setOperatingHours(e.target.value)}
                 placeholder="Contoh: Senin–Sabtu, 09.00–17.00"
-                className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#111111] outline-none"
+                className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#133A35] outline-none"
               />
             </label>
           </div>
 
           <label className="block space-y-1">
-            <span className="text-xs font-extrabold text-[#111111]">
+            <span className="text-xs font-extrabold text-[#133A35]">
               Catatan Sumber / Persetujuan (Opsional)
             </span>
             <input
@@ -269,12 +269,12 @@ export function ExplorePartnerModal({
               value={sourceNote}
               onChange={(e) => setSourceNote(e.target.value)}
               placeholder="Contoh: Diusulkan dengan izin pemilik usaha"
-              className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#111111] outline-none"
+              className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-semibold text-[#133A35] outline-none"
             />
           </label>
 
-          <div className="flex items-start gap-2 rounded-xl border-2 border-[#111111]/15 bg-[#B8DED8]/35 px-3 py-2 text-[11px] font-semibold text-[#111111]">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#008C7B]" />
+          <div className="flex items-start gap-2 rounded-xl border border-[#287A70]/15/15 bg-[#A5DCD0]/35 px-3 py-2 text-[11px] font-semibold text-[#133A35]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#17675F]" />
             <span>
               Jangan cantumkan alamat rumah pribadi atau nomor pribadi tanpa izin pemilik layanan.
             </span>
@@ -284,14 +284,14 @@ export function ExplorePartnerModal({
             <button
               type="button"
               onClick={onClose}
-              className="sketch-btn min-h-[42px] rounded-xl bg-white px-4 text-sm font-bold text-[#111111]"
+              className="sketch-btn min-h-[42px] rounded-xl bg-white px-4 text-sm font-bold text-[#133A35]"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="sketch-btn inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#00DCC4] px-5 text-sm font-extrabold text-[#111111] disabled:opacity-60"
+              className="sketch-btn inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#DDF1EA] px-5 text-sm font-extrabold text-[#133A35] disabled:opacity-60"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {user.isAdmin ? 'Simpan & Verifikasi' : 'Kirim Usulan Mitra'}

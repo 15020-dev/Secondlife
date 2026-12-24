@@ -1,5 +1,7 @@
 import { createRoot } from 'react-dom/client';
+import { MotionConfig } from 'framer-motion';
 import App from './App.tsx';
+import { AuthProvider } from './contexts/AuthContext.tsx';
 import './index.css';
 
 // Register Tier 1 Google Maps Platform quota/auth failure listeners before React mounts
@@ -15,4 +17,10 @@ console.error = (...args: unknown[]) => {
   }
 };
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <MotionConfig reducedMotion="user">
+    <AuthProvider>
+      <App />
+    </AuthProvider>
+  </MotionConfig>,
+);

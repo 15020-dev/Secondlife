@@ -237,7 +237,7 @@ export function LocationPicker({
   };
 
   const selectClass =
-    'w-full rounded-xl border-2 border-[#111111] bg-white px-3 py-2 text-sm font-bold text-[#111111] focus:border-[#00DCC4] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#F5F5F2] disabled:opacity-70';
+    'w-full rounded-xl border border-[#287A70]/15 bg-white px-3 py-2 text-sm font-bold text-[#133A35] focus:border-[#287A70]/30 focus:outline-none disabled:cursor-not-allowed disabled:bg-[#F5F5F2] disabled:opacity-70';
 
   const levelBadge = (level: SearchHit['level']) => {
     if (level === 'province') return 'Provinsi';
@@ -251,7 +251,7 @@ export function LocationPicker({
       {(label || allowGeolocation) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {label && (
-            <label className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#111111]">
+            <label className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#133A35]">
               <MapPin className="h-3.5 w-3.5 text-[#F20B63]" />
               {label}
               {required && <span className="text-[#F20B63]">*</span>}
@@ -262,7 +262,7 @@ export function LocationPicker({
               type="button"
               disabled={geoBusy || disabled}
               onClick={handleUseMyLocation}
-              className="sketch-btn inline-flex items-center gap-1.5 rounded-lg bg-[#00DCC4] px-2.5 py-1 text-xs font-extrabold text-[#111111] disabled:opacity-60"
+              className="sketch-btn inline-flex items-center gap-1.5 rounded-lg bg-[#DDF1EA] px-2.5 py-1 text-xs font-extrabold text-[#133A35] disabled:opacity-60"
             >
               {geoBusy ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -286,10 +286,10 @@ export function LocationPicker({
               onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Cari cepat: Pontianak, Palangka Raya, Banjarmasin, Samarinda, Tarakan, atau kecamatan..."
-              className="w-full rounded-xl border-2 border-[#111111] bg-[#F5F5F2] py-2 pr-9 pl-9 text-sm font-semibold text-[#111111] placeholder:text-[#6B7280] focus:border-[#00DCC4] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#287A70]/15 bg-[#F5F5F2] py-2 pr-9 pl-9 text-sm font-semibold text-[#133A35] placeholder:text-[#6B7280] focus:border-[#287A70]/30 focus:bg-white focus:outline-none"
             />
             {searching ? (
-              <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-[#111111]" />
+              <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-[#133A35]" />
             ) : searchTerm ? (
               <button
                 type="button"
@@ -299,7 +299,7 @@ export function LocationPicker({
                   setSearchResults([]);
                   setSearchOpen(false);
                 }}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-0.5 text-[#111111] hover:bg-[#E5E7EB]"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-0.5 text-[#133A35] hover:bg-[#E5E7EB]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -307,16 +307,16 @@ export function LocationPicker({
           </div>
 
           {searchOpen && searchResults.length > 0 && (
-            <div className="absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-xl border-2 border-[#111111] bg-white p-1.5 shadow-[4px_4px_0_#111111]">
+            <div className="absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-xl border border-[#287A70]/15 bg-white p-1.5 shadow-[0_6px_18px_rgba(23,103,95,0.08)]">
               {searchResults.map((hit) => (
                 <button
                   key={`${hit.level}:${hit.id}`}
                   type="button"
                   onClick={() => handleSelectHit(hit)}
-                  className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-[#111111] hover:bg-[#B8DED8]"
+                  className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-[#133A35] hover:bg-[#A5DCD0]"
                 >
                   <span className="min-w-0 flex-1 truncate">{hit.fullLabel}</span>
-                  <span className="shrink-0 rounded-md border border-[#111111] bg-[#F2EBD2] px-1.5 py-0.5 text-[10px] font-extrabold">
+                  <span className="shrink-0 rounded-md border border-[#287A70]/18 bg-[#F6F3E9] px-1.5 py-0.5 text-[10px] font-extrabold">
                     {levelBadge(hit.level)}
                   </span>
                 </button>

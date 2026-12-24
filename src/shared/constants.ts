@@ -5,6 +5,7 @@ export const GENERATED_IMAGES = {
   cardOrganic: '/src/assets/images/card_organic_produce_1798044777465.jpg',
   cardService: '/src/assets/images/card_service_handshake_1798044779240.jpg',
   ctaOceanIsland: '/src/assets/images/cta_ocean_island_1798044778494.jpg',
+  aboutVision: '/src/assets/images/about_vision_seamless_1798102499691.jpg',
   heroCircular: '/src/assets/images/hero_circular_transformation_1797929925189.jpg',
   aiAgent: '/src/assets/images/ai_rescue_agent_illustration_1797929924179.jpg',
   catItems: '/src/assets/images/category_items_art_1797929926670.jpg',
@@ -40,7 +41,7 @@ export const LISTING_GROUP_META: Record<
   FOOD: {
     title: 'FOOD',
     subtitle: 'Makanan layak berbagi & organik kompos',
-    bg: '#F2EBD2',
+    bg: '#F6F3E9',
     text: '#111111',
     description: 'Makanan layak dibagikan dan bahan organik yang dipisahkan untuk pengolahan kompos yang sesuai.',
   },
@@ -88,10 +89,10 @@ export const HOME_GROUP_FILTERS: Array<{
   bg: string;
   text: string;
 }> = [
-  { key: 'SEMUA', label: 'Semua', bg: '#111111', text: '#FFFFFF' },
-  { key: 'ITEMS', label: 'Items', bg: '#B8DED8', text: '#111111' },
-  { key: 'FOOD', label: 'Food', bg: '#F2EBD2', text: '#111111' },
-  { key: 'SERVICE', label: 'Service', bg: '#F20B63', text: '#FFFFFF' },
+  { key: 'SEMUA', label: 'Semua', bg: '#17675F', text: '#FFFFFF' },
+  { key: 'ITEMS', label: 'Textile', bg: '#DDF1EA', text: '#17675F' },
+  { key: 'FOOD', label: 'Organic', bg: '#F4E6EA', text: '#7C4555' },
+  { key: 'SERVICE', label: 'Service', bg: '#EFE8D2', text: '#5D4E2E' },
 ];
 
 export const ITEM_STATUS_FILTERS: Array<{ key: 'semua' | ItemStatusKey; label: string }> = [
@@ -373,9 +374,9 @@ export function sanitizeImageSrc(url: string | null | undefined): string {
 }
 
 export function getGroupColor(group: string | undefined): { bg: string; text: string } {
-  if (group === 'FOOD') return { bg: '#F2EBD2', text: '#111111' };
-  if (group === 'SERVICE') return { bg: '#FDE5EE', text: '#111111' };
-  return { bg: '#B8DED8', text: '#111111' };
+  if (group === 'FOOD') return { bg: '#F4E6EA', text: '#7C4555' };
+  if (group === 'SERVICE') return { bg: '#EFE8D2', text: '#5D4E2E' };
+  return { bg: '#DDF1EA', text: '#17675F' };
 }
 
 export const AGENT_STEP_LABELS: Record<string, string> = {

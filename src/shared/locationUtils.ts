@@ -94,8 +94,8 @@ export type LocationScope = 'all_kalimantan' | 'province' | 'regency' | 'distric
 
 export const SERVICE_DIRECTORY_TYPES = [
   { key: 'penjahit', label: 'Penjahit', color: '#B8DED8' },
-  { key: 'pengrajin_pengolah', label: 'Pengrajin Pengolah Kain', color: '#00DCC4' },
-  { key: 'jasa_perbaikan', label: 'Jasa Perbaikan', color: '#F2EBD2' },
+  { key: 'pengrajin_pengolah', label: 'Pengrajin Pengolah Kain', color: '#287A70' },
+  { key: 'jasa_perbaikan', label: 'Jasa Perbaikan', color: '#E8DFC0' },
   { key: 'jasa_upcycling', label: 'Jasa Upcycling', color: '#FDE5EE' },
   { key: 'pengangkutan_material', label: 'Jasa Pengangkutan', color: '#E5E7EB' },
   { key: 'bank_sampah', label: 'Bank Sampah', color: '#8DBAB3' },

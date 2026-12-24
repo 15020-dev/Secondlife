@@ -71,6 +71,7 @@ export interface AppUser {
 export interface AuthRequest extends Request {
   appUser?: AppUser;
   scope?: 'live';
+  isPasswordUnverified?: boolean;
 }
 
 function getAdminEmailAllowlist(): Set<string> {
@@ -108,6 +109,11 @@ export async function resolveUserContext(
     const displayName =
       decoded.name?.trim() || (email ? email.split('@')[0] : 'Pengguna SECOND LIFE');
     const tokenVerified = Boolean(decoded.email_verified);
+    const signInProvider =
+      decoded.firebase && typeof decoded.firebase === 'object'
+        ? String((decoded.firebase as { sign_in_provider?: unknown }).sign_in_provider || '')
+        : '';
+    const isPasswordUnverified = signInProvider === 'password' && !tokenVerified;
     const adminAllowlist = getAdminEmailAllowlist();
     const isAllowlistedAdmin = email !== '' && adminAllowlist.has(email);
 
@@ -217,6 +223,9 @@ export async function resolveUserContext(
       demoPersona: null,
     };
     req.scope = 'live';
+    req.isPasswordUnverified = isPasswordUnverified;
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
     next();
   } catch (error) {
     console.error('Gagal memverifikasi sesi pengguna:', error);
@@ -238,6 +247,25 @@ export function requireAdmin(
   if (!req.appUser.isAdmin) {
     res.status(403).json({
       error: 'Akses ini khusus administrator SECOND LIFE.',
+    });
+    return;
+  }
+  next();
+}
+
+export function requireVerifiedEmail(
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (!req.appUser) {
+    res.status(401).json({ error: 'Silakan masuk terlebih dahulu.' });
+    return;
+  }
+  if (req.isPasswordUnverified) {
+    res.status(403).json({
+      code: 'EMAIL_NOT_VERIFIED',
+      error: 'Verifikasi email terlebih dahulu untuk mengakses fitur Second Life.',
     });
     return;
   }

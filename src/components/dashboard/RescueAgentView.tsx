@@ -164,9 +164,9 @@ function ConfirmationCard({
 
   if (status === 'approved') {
     return (
-      <div className="rounded-xl border-2 border-[#111111] bg-[#DCEEEB] p-3.5 text-xs font-bold text-[#111111]">
+      <div className="rounded-xl border border-[#287A70]/15 bg-[#E8F6F3] p-3.5 text-xs font-bold text-[#133A35]">
         <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#008C7B]" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#17675F]" />
           <span>Sudah dikonfirmasi dan dikirim: {confirmation.title}</span>
         </div>
       </div>
@@ -175,7 +175,7 @@ function ConfirmationCard({
 
   if (status === 'cancelled') {
     return (
-      <div className="rounded-xl border-2 border-[#111111]/40 bg-[#F4F2EC] p-3.5 text-xs font-bold text-[#4D4D46]">
+      <div className="rounded-xl border border-[#287A70]/15/40 bg-[#F4F2EC] p-3.5 text-xs font-bold text-[#4D4D46]">
         <div className="flex items-center gap-2">
           <XCircle className="h-4 w-4 shrink-0" />
           <span>Tindakan dibatalkan. Tidak ada data yang disimpan.</span>
@@ -185,15 +185,15 @@ function ConfirmationCard({
   }
 
   return (
-    <div className="sketch-card-sm space-y-3 rounded-xl bg-[#F2EBD2] p-4 text-[#111111]">
+    <div className="sketch-card-sm space-y-3 rounded-xl bg-[#F6F3E9] p-4 text-[#133A35]">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-start gap-2">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#111111]" />
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#133A35]" />
           <div>
-            <p className="font-hand text-2xl leading-none">
+            <p className="font-heading text-2xl leading-none">
               {confirmation.title || 'Konfirmasi Sebelum Lanjut'}
             </p>
-            <p className="mt-1 text-xs font-bold text-[#111111]/85">
+            <p className="mt-1 text-xs font-bold text-[#133A35]/85">
               {confirmation.summary}
             </p>
           </div>
@@ -201,7 +201,7 @@ function ConfirmationCard({
       </div>
 
       {!editing ? (
-        <div className="grid gap-2 rounded-lg border-2 border-[#111111] bg-white p-3 text-xs font-bold sm:grid-cols-2">
+        <div className="grid gap-2 rounded-lg border border-[#287A70]/15 bg-white p-3 text-xs font-bold sm:grid-cols-2">
           <div>
             <span className="block text-[10px] uppercase tracking-wide text-[#4D4D46]">
               {confirmation.actionType === 'create_inquiry' ? 'Barang Dipilih' : 'Barang / Bahan'}
@@ -228,7 +228,7 @@ function ConfirmationCard({
           </div>
         </div>
       ) : (
-        <div className="space-y-2.5 rounded-lg border-2 border-[#111111] bg-white p-3 text-xs font-bold">
+        <div className="space-y-2.5 rounded-lg border border-[#287A70]/15 bg-white p-3 text-xs font-bold">
           <div className="grid gap-2.5 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-[11px] font-extrabold">
@@ -240,7 +240,7 @@ function ConfirmationCard({
                 step="0.1"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className="sketch-input w-full rounded-lg bg-[#DCEEEB]/30 px-2.5 py-1.5 text-xs font-bold outline-none"
+                className="sketch-input w-full rounded-lg bg-[#E8F6F3]/30 px-2.5 py-1.5 text-xs font-bold outline-none"
               />
             </div>
             <div>
@@ -248,7 +248,7 @@ function ConfirmationCard({
               <select
                 value={location}
                 onChange={(e) => setLocation(e.target.value as SupportedLocation)}
-                className="sketch-input w-full rounded-lg bg-[#DCEEEB]/30 px-2.5 py-1.5 text-xs font-bold outline-none"
+                className="sketch-input w-full rounded-lg bg-[#E8F6F3]/30 px-2.5 py-1.5 text-xs font-bold outline-none"
               >
                 {LOCATION_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -267,7 +267,7 @@ function ConfirmationCard({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Contoh: Bisa diambil akhir pekan atau butuh kondisi kering."
-              className="sketch-input w-full rounded-lg bg-[#DCEEEB]/30 px-2.5 py-1.5 text-xs font-bold outline-none"
+              className="sketch-input w-full rounded-lg bg-[#E8F6F3]/30 px-2.5 py-1.5 text-xs font-bold outline-none"
             />
           </div>
           {formError && (
@@ -276,7 +276,7 @@ function ConfirmationCard({
         </div>
       )}
 
-      <p className="text-[11px] font-bold text-[#111111]/80">
+      <p className="text-[11px] font-bold text-[#133A35]/80">
         Belum ada data yang dikirim sebelum kamu menekan Lanjutkan.
       </p>
 
@@ -288,7 +288,7 @@ function ConfirmationCard({
             const payload = buildPayload();
             if (payload) onConfirm(payload);
           }}
-          className="sketch-btn inline-flex items-center gap-1.5 rounded-lg bg-[#008C7B] px-3.5 py-2 text-xs font-extrabold text-white disabled:opacity-60"
+          className="sketch-btn inline-flex items-center gap-1.5 rounded-lg bg-[#17675F] px-3.5 py-2 text-xs font-extrabold text-white disabled:opacity-60"
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
           {busy ? 'Menyimpan...' : 'Lanjutkan'}
@@ -298,7 +298,7 @@ function ConfirmationCard({
           type="button"
           disabled={busy}
           onClick={() => setEditing((v) => !v)}
-          className="sketch-btn inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-extrabold text-[#111111] disabled:opacity-60"
+          className="sketch-btn inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-extrabold text-[#133A35] disabled:opacity-60"
         >
           <Edit3 className="h-3.5 w-3.5" />
           {editing ? 'Tutup Ubah' : 'Ubah'}
@@ -347,12 +347,12 @@ function AgentItemCard({
 
   return (
     <div
-      className={`flex flex-col overflow-hidden rounded-xl border-2 border-[#111111] bg-white ${
+      className={`flex flex-col overflow-hidden rounded-xl border border-[#287A70]/15 bg-white ${
         isAlternative ? 'border-dashed' : ''
       }`}
     >
       <div className="flex gap-3 p-3">
-        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border-2 border-[#111111] bg-[#DCEEEB]">
+        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[#287A70]/15 bg-[#E8F6F3]">
           {showImage ? (
             <img
               src={item.imageUrl}
@@ -370,24 +370,24 @@ function AgentItemCard({
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className="rounded border border-[#111111] px-1.5 py-0.5 text-[10px] font-extrabold leading-none"
+              className="rounded border border-[#287A70]/18 px-1.5 py-0.5 text-[10px] font-extrabold leading-none"
               style={{ backgroundColor: groupColors.bg, color: groupColors.text }}
             >
               {item.listingGroup === 'FOOD' ? 'FOOD' : item.listingGroup}
             </span>
             <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#4D4D46]">
-              <MapPin className="h-3 w-3 text-[#008C7B]" />
+              <MapPin className="h-3 w-3 text-[#17675F]" />
               {item.locationLabel || formatLocationLabel(item.location)}
             </span>
           </div>
 
-          <h4 className="line-clamp-2 text-sm font-extrabold leading-snug text-[#111111]">
+          <h4 className="line-clamp-2 text-sm font-extrabold leading-snug text-[#133A35]">
             {item.name}
           </h4>
 
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-bold text-[#4D4D46]">
             <span>{formatWeight(item.quantity, item.unit)}</span>
-            <span className="font-extrabold text-[#111111]">{item.priceText}</span>
+            <span className="font-extrabold text-[#133A35]">{item.priceText}</span>
             <span>{item.condition}</span>
           </div>
           <p className="truncate text-[11px] font-semibold text-[#4D4D46]">
@@ -396,12 +396,12 @@ function AgentItemCard({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-t-2 border-[#111111]/10 bg-[#DCEEEB]/35 px-3 py-2">
+      <div className="flex flex-wrap gap-2 border-t border-[#287A70]/12/10 bg-[#E8F6F3]/35 px-3 py-2">
         {onOpenDetail && (
           <button
             type="button"
             onClick={() => onOpenDetail(item.id)}
-            className="rounded-lg border-2 border-[#111111] bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#111111] transition-colors hover:bg-[#DCEEEB]"
+            className="rounded-lg border border-[#287A70]/15 bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#133A35] transition-colors hover:bg-[#E8F6F3]"
           >
             Lihat Detail
           </button>
@@ -409,7 +409,7 @@ function AgentItemCard({
         <button
           type="button"
           onClick={() => onRequestItem(item)}
-          className="inline-flex items-center gap-1 rounded-lg border-2 border-[#111111] bg-[#008C7B] px-2.5 py-1 text-[11px] font-extrabold text-white transition-colors hover:bg-[#3e8171]"
+          className="inline-flex items-center gap-1 rounded-lg border border-[#287A70]/15 bg-[#17675F] px-2.5 py-1 text-[11px] font-extrabold text-white transition-colors hover:bg-[#3e8171]"
         >
           <HeartHandshake className="h-3 w-3" />
           Minta Barang Ini
@@ -424,11 +424,11 @@ function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
   if (!steps.length) return null;
 
   return (
-    <div className="overflow-hidden rounded-xl border-2 border-[#111111]/80 bg-[#F7FAF9]">
+    <div className="overflow-hidden rounded-xl border border-[#287A70]/15/80 bg-[#F7FAF9]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[11px] font-extrabold text-[#111111]"
+        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[11px] font-extrabold text-[#133A35]"
       >
         <span>Lihat langkah yang dijalankan ({steps.length} langkah)</span>
         {open ? (
@@ -438,20 +438,20 @@ function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
         )}
       </button>
       {open && (
-        <div className="space-y-2 border-t-2 border-[#111111]/20 bg-white p-3">
+        <div className="space-y-2 border-t border-[#287A70]/12/20 bg-white p-3">
           {steps.map((step) => (
             <div
               key={`${step.stepNumber}-${step.label}`}
-              className="flex items-start justify-between gap-2 border-b border-dashed border-[#111111]/15 pb-2 last:border-b-0 last:pb-0"
+              className="flex items-start justify-between gap-2 border-b border-dashed border-[#287A70]/14 pb-2 last:border-b-0 last:pb-0"
             >
               <div className="flex items-start gap-2 text-xs">
                 {step.status === 'warning' ? (
                   <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9A5B00]" />
                 ) : (
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#008C7B]" />
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#17675F]" />
                 )}
                 <div>
-                  <p className="font-extrabold text-[#111111]">
+                  <p className="font-extrabold text-[#133A35]">
                     {step.stepNumber}. {step.label}
                   </p>
                   <p className="mt-0.5 text-[11px] font-semibold text-[#4D4D46]">
@@ -751,16 +751,16 @@ export function RescueAgentView({
   return (
     <div className="mx-auto max-w-4xl space-y-4 pb-12 animate-fade-up">
       {/* Header SECOND LIFE Agent */}
-      <div className="sketch-card flex flex-col justify-between gap-4 rounded-2xl bg-[#008C7B] p-5 text-white sm:flex-row sm:items-center">
+      <div className="sketch-card flex flex-col justify-between gap-4 rounded-2xl bg-[#17675F] p-5 text-white sm:flex-row sm:items-center">
         <div className="flex items-center gap-3.5">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-[2.5px] border-[#111111] bg-[#DCEEEB]">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#287A70]/16 bg-[#E8F6F3]">
             <LeafMascot className="h-11 w-11" />
           </div>
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/90">
               {providerStatus?.label || 'Asisten SECOND LIFE'} · Samarinda &amp; Balikpapan
             </p>
-            <h1 className="font-hand text-4xl leading-none sm:text-[42px]">
+            <h1 className="font-heading text-4xl leading-none sm:text-[42px]">
               Second Life AI Workspace
             </h1>
             <p className="mt-1 text-xs font-bold leading-relaxed text-white/95">
@@ -773,7 +773,7 @@ export function RescueAgentView({
           type="button"
           onClick={handleResetConversation}
           disabled={sending}
-          className="sketch-btn inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl bg-[#F2EBD2] px-3.5 py-2 text-xs font-extrabold text-[#111111] disabled:opacity-60 sm:self-center"
+          className="sketch-btn inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl bg-[#F6F3E9] px-3.5 py-2 text-xs font-extrabold text-[#133A35] disabled:opacity-60 sm:self-center"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Mulai Percakapan Baru
@@ -782,32 +782,32 @@ export function RescueAgentView({
 
       {/* Ringkasan konteks yang sedang diingat */}
       {hasMemoryContext(conversationState) && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-[#111111] bg-[#F2EBD2]/75 px-3.5 py-2 text-xs font-bold text-[#111111]">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#287A70]/15 bg-[#F6F3E9]/75 px-3.5 py-2 text-xs font-bold text-[#133A35]">
           <span className="font-extrabold">Sedang diingat:</span>
           {conversationState?.keyword && (
-            <span className="rounded-md border border-[#111111] bg-white px-2 py-0.5">
+            <span className="rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5">
               {conversationState.keyword}
             </span>
           )}
           {conversationState?.listingGroup && (
-            <span className="rounded-md border border-[#111111] bg-white px-2 py-0.5">
+            <span className="rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5">
               {conversationState.listingGroup}
             </span>
           )}
           {conversationState?.location && (
-            <span className="rounded-md border border-[#111111] bg-white px-2 py-0.5">
+            <span className="rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5">
               {conversationState.location === 'semua'
                 ? 'Samarinda & Balikpapan'
                 : formatLocationLabel(conversationState.location)}
             </span>
           )}
           {conversationState?.minQuantity && (
-            <span className="rounded-md border border-[#111111] bg-white px-2 py-0.5">
+            <span className="rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5">
               min. {formatWeight(conversationState.minQuantity, conversationState.unit || 'kg')}
             </span>
           )}
           {conversationState?.isFreeOnly && (
-            <span className="rounded-md border border-[#111111] bg-white px-2 py-0.5">
+            <span className="rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5">
               Gratis
             </span>
           )}
@@ -815,13 +815,13 @@ export function RescueAgentView({
       )}
 
       {/* Area Chat */}
-      <div className="sketch-card flex flex-col overflow-hidden rounded-2xl bg-[#DCEEEB]/55">
+      <div className="sketch-card flex flex-col overflow-hidden rounded-2xl bg-[#E8F6F3]/55">
         <div className="max-h-[62vh] min-h-[380px] space-y-4 overflow-y-auto p-4 sm:p-5">
           {messages.map((msg) => {
             if (msg.role === 'user') {
               return (
                 <div key={msg.id} className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-br-sm border-[2.5px] border-[#111111] bg-[#008C7B] px-4 py-2.5 text-sm font-bold leading-relaxed text-white shadow-[2px_2px_0_#111111]">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-[#287A70]/16 bg-[#17675F] px-4 py-2.5 text-sm font-bold leading-relaxed text-white shadow-[0_6px_18px_rgba(23,103,95,0.08)]">
                     <p className="whitespace-pre-wrap">{msg.text}</p>
                     <p className="mt-1 text-right text-[10px] font-semibold text-white/80 tabular-nums">
                       {formatDateTimeId(msg.timestamp)}
@@ -833,14 +833,14 @@ export function RescueAgentView({
 
             return (
               <div key={msg.id} className="flex items-start gap-2.5">
-                <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#111111] bg-white">
+                <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#287A70]/15 bg-white">
                   <LeafMascot className="h-7 w-7" />
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-3">
                   <div
-                    className={`rounded-2xl rounded-tl-sm border-[2.5px] border-[#111111] p-4 shadow-[2px_2px_0_#111111] ${
-                      msg.isError ? 'bg-[#FDE8EC] text-[#B81D3B]' : 'bg-white text-[#111111]'
+                    className={`rounded-2xl rounded-tl-sm border border-[#287A70]/16 p-4 shadow-[0_6px_18px_rgba(23,103,95,0.08)] ${
+                      msg.isError ? 'bg-[#FDE8EC] text-[#B81D3B]' : 'bg-white text-[#133A35]'
                     }`}
                   >
                     <p className="whitespace-pre-wrap text-sm font-bold leading-relaxed">
@@ -848,7 +848,7 @@ export function RescueAgentView({
                     </p>
 
                     {msg.notice && (
-                      <div className="mt-3 rounded-lg border-2 border-[#111111] bg-[#F2EBD2]/70 px-3 py-2 text-xs font-bold text-[#111111]">
+                      <div className="mt-3 rounded-lg border border-[#287A70]/15 bg-[#F6F3E9]/70 px-3 py-2 text-xs font-bold text-[#133A35]">
                         {msg.notice}
                       </div>
                     )}
@@ -856,8 +856,8 @@ export function RescueAgentView({
                     {/* Kartu Hasil Barang */}
                     {msg.items && msg.items.length > 0 && (
                       <div className="mt-3 space-y-2">
-                        <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#111111]">
-                          <Package className="h-3.5 w-3.5 text-[#008C7B]" />
+                        <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#133A35]">
+                          <Package className="h-3.5 w-3.5 text-[#17675F]" />
                           <span>Ditemukan ({msg.items.length})</span>
                         </div>
                         <div className="grid gap-2.5 sm:grid-cols-2">
@@ -875,8 +875,8 @@ export function RescueAgentView({
 
                     {/* Alternatif */}
                     {msg.alternatives && msg.alternatives.length > 0 && (
-                      <div className="mt-4 space-y-2 rounded-xl border-2 border-dashed border-[#111111]/60 bg-[#F2EBD2]/35 p-3">
-                        <p className="text-xs font-extrabold text-[#111111]">
+                      <div className="mt-4 space-y-2 rounded-xl border-2 border-dashed border-[#287A70]/18/60 bg-[#F6F3E9]/35 p-3">
+                        <p className="text-xs font-extrabold text-[#133A35]">
                           {msg.alternativesHeading || 'Pilihan lain yang bisa dipertimbangkan'}
                         </p>
                         <div className="grid gap-2.5 sm:grid-cols-2">
@@ -899,20 +899,20 @@ export function RescueAgentView({
                         {msg.recommendations.map((rec) => (
                           <div
                             key={rec.materialKey}
-                            className="space-y-2 rounded-xl border-2 border-[#111111] bg-[#F2EBD2]/55 p-3.5"
+                            className="space-y-2 rounded-xl border border-[#287A70]/15 bg-[#F6F3E9]/55 p-3.5"
                           >
                             <div className="flex items-center gap-2">
-                              <Lightbulb className="h-4 w-4 shrink-0 text-[#111111]" />
-                              <h4 className="font-hand text-2xl leading-none text-[#111111]">
+                              <Lightbulb className="h-4 w-4 shrink-0 text-[#133A35]" />
+                              <h4 className="font-heading text-2xl leading-none text-[#133A35]">
                                 {rec.title}
                               </h4>
                             </div>
-                            <ul className="space-y-1 pl-4 text-xs font-bold leading-relaxed text-[#111111] list-disc">
+                            <ul className="space-y-1 pl-4 text-xs font-bold leading-relaxed text-[#133A35] list-disc">
                               {rec.ideas.map((idea, idx) => (
                                 <li key={idx}>{idea}</li>
                               ))}
                             </ul>
-                            <div className="space-y-1 border-t border-[#111111]/20 pt-2 text-[11px] font-semibold text-[#111111]/85">
+                            <div className="space-y-1 border-t border-[#287A70]/14 pt-2 text-[11px] font-semibold text-[#133A35]/85">
                               <p>
                                 <span className="font-extrabold">Catatan kondisi:</span>{' '}
                                 {rec.conditionNote}
@@ -935,8 +935,8 @@ export function RescueAgentView({
                             st.kind === 'proposal'
                               ? '#FDE5EE'
                               : st.kind === 'inquiry'
-                                ? '#F2EBD2'
-                                : '#DCEEEB';
+                                ? '#F6F3E9'
+                                : '#E8F6F3';
                           const kindLabel =
                             st.kind === 'proposal'
                               ? 'Proposal'
@@ -946,12 +946,12 @@ export function RescueAgentView({
                           return (
                             <div
                               key={`${st.kind}-${st.id}`}
-                              className="rounded-xl border-2 border-[#111111] bg-[#DCEEEB]/30 p-3 text-xs"
+                              className="rounded-xl border border-[#287A70]/15 bg-[#E8F6F3]/30 p-3 text-xs"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="flex flex-wrap items-center gap-1.5 font-extrabold text-[#111111]">
+                                <span className="flex flex-wrap items-center gap-1.5 font-extrabold text-[#133A35]">
                                   <span
-                                    className="rounded border border-[#111111] px-1.5 py-0.5 text-[10px]"
+                                    className="rounded border border-[#287A70]/18 px-1.5 py-0.5 text-[10px]"
                                     style={{ backgroundColor: badgeBg }}
                                   >
                                     {kindLabel}
@@ -963,7 +963,7 @@ export function RescueAgentView({
                                   )}
                                   <span>{st.title}</span>
                                 </span>
-                                <span className="rounded-md border border-[#111111] bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#111111]">
+                                <span className="rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#133A35]">
                                   {st.statusLabel}
                                 </span>
                               </div>
@@ -973,7 +973,7 @@ export function RescueAgentView({
                                 <span>{formatDateTimeId(st.updatedAt)}</span>
                               </div>
                               {st.note && (
-                                <p className="mt-1 text-[11px] font-semibold text-[#111111]/85">
+                                <p className="mt-1 text-[11px] font-semibold text-[#133A35]/85">
                                   {st.note}
                                 </p>
                               )}
@@ -995,7 +995,7 @@ export function RescueAgentView({
                                 ? handleNavigateAction(qa.value)
                                 : handleSendMessage(qa.value)
                             }
-                            className="sketch-btn inline-flex items-center gap-1.5 rounded-lg bg-[#F2EBD2] px-3 py-1.5 text-xs font-extrabold text-[#111111]"
+                            className="sketch-btn inline-flex items-center gap-1.5 rounded-lg bg-[#F6F3E9] px-3 py-1.5 text-xs font-extrabold text-[#133A35]"
                           >
                             <span>{qa.label}</span>
                             <ArrowRight className="h-3.5 w-3.5" />
@@ -1033,7 +1033,7 @@ export function RescueAgentView({
                           type="button"
                           disabled={sending}
                           onClick={() => handleSendMessage(s)}
-                          className="rounded-lg border-2 border-[#111111] bg-[#FDE5EE]/65 px-2.5 py-1 text-[11px] font-extrabold text-[#111111] transition-colors hover:bg-[#FDE5EE] disabled:opacity-60"
+                          className="rounded-lg border border-[#287A70]/15 bg-[#FDE5EE]/65 px-2.5 py-1 text-[11px] font-extrabold text-[#133A35] transition-colors hover:bg-[#FDE5EE] disabled:opacity-60"
                         >
                           {s}
                         </button>
@@ -1043,18 +1043,18 @@ export function RescueAgentView({
 
                   {/* Rencana Otonom Multi-Langkah */}
                   {msg.plan && msg.plan.length > 0 && (
-                    <div className="rounded-xl border-2 border-[#111111]/60 bg-[#DCEEEB]/35 p-3 text-xs">
-                      <p className="mb-1.5 text-[11px] font-extrabold text-[#111111]">
+                    <div className="rounded-xl border border-[#287A70]/15/60 bg-[#E8F6F3]/35 p-3 text-xs">
+                      <p className="mb-1.5 text-[11px] font-extrabold text-[#133A35]">
                         Rencana Agen ({msg.plan.length} langkah):
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {msg.plan.map((p) => (
                           <span
                             key={`${p.step}-${p.toolName}`}
-                            className={`rounded-md border border-[#111111] px-2 py-0.5 text-[10px] font-extrabold ${
+                            className={`rounded-md border border-[#287A70]/18 px-2 py-0.5 text-[10px] font-extrabold ${
                               p.status === 'waiting_approval'
-                                ? 'bg-[#F2EBD2] text-[#111111]'
-                                : 'bg-white text-[#111111]'
+                                ? 'bg-[#F6F3E9] text-[#133A35]'
+                                : 'bg-white text-[#133A35]'
                             }`}
                           >
                             {p.step}. {p.label}
@@ -1074,8 +1074,8 @@ export function RescueAgentView({
           })}
 
           {showInitialSuggestions && (
-            <div className="rounded-2xl border-2 border-dashed border-[#111111]/45 bg-white/85 p-4">
-              <p className="font-hand mb-2.5 text-2xl text-[#111111]">
+            <div className="rounded-2xl border-2 border-dashed border-[#287A70]/18/45 bg-white/85 p-4">
+              <p className="font-heading mb-2.5 text-2xl text-[#133A35]">
                 Pertanyaan yang bisa langsung dicoba:
               </p>
               <div className="flex flex-wrap gap-2">
@@ -1084,7 +1084,7 @@ export function RescueAgentView({
                     key={q}
                     type="button"
                     onClick={() => handleSendMessage(q)}
-                    className="sketch-btn rounded-xl bg-[#F2EBD2] px-3 py-2 text-xs font-extrabold text-[#111111] transition-colors hover:bg-[#FDE5EE]"
+                    className="sketch-btn rounded-xl bg-[#F6F3E9] px-3 py-2 text-xs font-extrabold text-[#133A35] transition-colors hover:bg-[#FDE5EE]"
                   >
                     {q}
                   </button>
@@ -1095,10 +1095,10 @@ export function RescueAgentView({
 
           {sending && (
             <div className="flex items-start gap-2.5">
-              <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#111111] bg-white">
+              <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#287A70]/15 bg-white">
                 <LeafMascot className="h-7 w-7" />
               </div>
-              <div className="rounded-2xl rounded-tl-sm border-[2.5px] border-[#111111] bg-white px-4 py-2">
+              <div className="rounded-2xl rounded-tl-sm border border-[#287A70]/16 bg-white px-4 py-2">
                 <SecondLifeInlineLoader
                   variant="search"
                   compact
@@ -1117,7 +1117,7 @@ export function RescueAgentView({
             e.preventDefault();
             handleSendMessage();
           }}
-          className="border-t-[2.5px] border-[#111111] bg-white p-3 sm:p-4"
+          className="border-t-[2.5px] border-[#287A70]/18 bg-white p-3 sm:p-4"
         >
           <div className="flex items-end gap-2.5">
             <textarea
@@ -1127,12 +1127,12 @@ export function RescueAgentView({
               onKeyDown={handleComposerKeyDown}
               disabled={sending}
               placeholder='Tulis kebutuhanmu, contoh: "Aku butuh kardus di Samarinda" atau "Cara memanfaatkan botol plastik"'
-              className="sketch-input flex-1 resize-none rounded-xl bg-[#DCEEEB]/35 px-3.5 py-2.5 text-sm font-bold leading-relaxed text-[#111111] placeholder:text-[#4D4D46] outline-none disabled:opacity-60"
+              className="sketch-input flex-1 resize-none rounded-xl bg-[#E8F6F3]/35 px-3.5 py-2.5 text-sm font-bold leading-relaxed text-[#133A35] placeholder:text-[#4D4D46] outline-none disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={sending || !inputText.trim()}
-              className="sketch-btn inline-flex h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#008C7B] px-4 text-sm font-extrabold text-white disabled:opacity-60 sm:px-5"
+              className="sketch-btn inline-flex h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#17675F] px-4 text-sm font-extrabold text-white disabled:opacity-60 sm:px-5"
             >
               <Send className="h-4 w-4" />
               <span className="hidden sm:inline">Kirim</span>

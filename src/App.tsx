@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { signInWithPopup, signOut } from 'firebase/auth';
 import { AlertCircle, CheckCircle2, Heart, X } from 'lucide-react';
 import {
   apiRequest,
@@ -11,14 +11,24 @@ import {
 } from './lib/api.ts';
 import { auth, googleAuthProvider, setRememberMePersistence } from './lib/firebase.ts';
 import {
+  buildLoginRedirectUrl,
+  getAuthModeFromPath,
+  getPathForTab,
+  getPathFromAuthMode,
+  getRedirectFromSearch,
+  getRouteTargetFromPath,
+  isAuthPath,
+  type AuthRouteMode,
+} from './lib/routing.ts';
+import { RECENT_STORAGE_KEY, useAuth } from './contexts/AuthContext.tsx';
+import {
   toFriendlyErrorMessage,
   type HomeGroupFilter,
   type ListingGroup,
   type SupportedLocation,
   type UserRole,
 } from './shared/constants.ts';
-import { AuthModal } from './components/AuthModal.tsx';
-import { type EmailAuthProfilePayload } from './components/AuthPage.tsx';
+import { AuthPage, type EmailAuthProfilePayload } from './components/AuthPage.tsx';
 import { ExploreEcosystemView } from './components/ExploreEcosystemView.tsx';
 import { DashboardShell, type NavTab } from './components/DashboardShell.tsx';
 import { HomeMarketplace } from './components/HomeMarketplace.tsx';
@@ -39,10 +49,17 @@ import { ProfileView } from './components/dashboard/ProfileView.tsx';
 import { RequestsMatchingView } from './components/dashboard/RequestsMatchingView.tsx';
 import { RescueAgentView } from './components/dashboard/RescueAgentView.tsx';
 import { SecondLifeAiDrawer } from './components/SecondLifeAiDrawer.tsx';
-import { LeafMascot } from './components/SketchDoodles.tsx';
+import { CompatibilityScoreView } from './components/CompatibilityScoreView.tsx';
 import { SecondLifeLoadingScreen } from './components/SecondLifeLoader.tsx';
+import { SupplierProfileView } from './components/SupplierProfileView.tsx';
 
-const RECENT_STORAGE_KEY = 'secondlife_recent_v1';
+function parseSupplierIdFromPath(path: string): number | null {
+  const m = /^\/suppliers\/(\d+)\/?$/.exec((path || '').split('?')[0]);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
 const CATALOG_PAGE_SIZE = 18;
 
 function loadRecentIds(): number[] {
@@ -59,17 +76,44 @@ function loadRecentIds(): number[] {
 }
 
 export default function App() {
-  const [session, setSession] = useState<SessionConfig | null>(null);
-  const [user, setUser] = useState<ApiUser | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [authVerifying, setAuthVerifying] = useState(false);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const {
+    firebaseUser,
+    session,
+    user,
+    authReady,
+    authVerifying,
+    needsEmailVerification,
+    isFullyAuthenticated,
+    authError,
+    setUser,
+    setAuthError,
+    setAuthFlowBusy,
+    syncBackendUser,
+    refreshEmailVerification,
+    resendVerification,
+    signOutAndClear,
+  } = useAuth();
 
-  // Navigasi utama
-  const [activeTab, setActiveTab] = useState<NavTab>('home');
-  const [selectedGroup, setSelectedGroup] = useState<ListingGroup>('ITEMS');
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  // Sinkronisasi URL browser nyata untuk route guards & back-navigation
+  const [pathname, setPathname] = useState<string>(() => window.location.pathname || '/');
+  const [search, setSearch] = useState<string>(() => window.location.search || '');
+  const pendingRedirectRef = useRef<string | null>(
+    isAuthPath(window.location.pathname)
+      ? getRedirectFromSearch(window.location.search)
+      : null,
+  );
+
+  // Navigasi utama diinisialisasi dari URL
+  const initialRoute = getRouteTargetFromPath(window.location.pathname);
+  const [activeTab, setActiveTab] = useState<NavTab>(initialRoute.tab);
+  const [selectedGroup, setSelectedGroup] = useState<ListingGroup>(
+    initialRoute.group ?? 'ITEMS',
+  );
+  const [activeSupplierId, setActiveSupplierId] = useState<number | null>(() =>
+    parseSupplierIdFromPath(window.location.pathname),
+  );
 
   // Filter Beranda & Katalog
   const [location, setLocation] = useState<SupportedLocation | 'semua'>('semua');
@@ -80,12 +124,12 @@ export default function App() {
   const [conditionFilter, setConditionFilter] = useState('');
   const [availabilityFilter, setAvailabilityFilter] = useState<'available' | 'all'>('available');
 
-  // Data katalog publik (server-side filtered & paginated)
+  // Data katalog (hanya dimuat setelah pengguna terautentikasi & terverifikasi)
   const [catalogItems, setCatalogItems] = useState<MaterialRecord[]>([]);
   const [catalogPage, setCatalogPage] = useState(1);
   const [catalogTotalPages, setCatalogTotalPages] = useState(1);
   const [catalogTotal, setCatalogTotal] = useState(0);
-  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogLoadingMore, setCatalogLoadingMore] = useState(false);
   const [hasLoadedCatalog, setHasLoadedCatalog] = useState(false);
   const hasLoadedCatalogRef = useRef(false);
@@ -106,14 +150,12 @@ export default function App() {
   const [scanGroup, setScanGroup] = useState<ListingGroup>('ITEMS');
   const [autoOpenScanForm, setAutoOpenScanForm] = useState(false);
   const [agentGoal, setAgentGoal] = useState<string | undefined>(undefined);
-  const [agentRequestId, setAgentRequestId] = useState<number | undefined>(
-    undefined,
-  );
+  const [agentRequestId, setAgentRequestId] = useState<number | undefined>(undefined);
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const [aiPresetPrompt, setAiPresetPrompt] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
-  // Google Maps Platform quota banner state (Case A Demo Key)
+  // Google Maps Platform quota banner state
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   useEffect(() => {
@@ -139,8 +181,104 @@ export default function App() {
     [],
   );
 
+  const navigateUrl = useCallback(
+    (nextUrl: string, replace = false) => {
+      const target = new URL(nextUrl, window.location.origin);
+      if (replace) {
+        window.history.replaceState(null, '', `${target.pathname}${target.search}${target.hash}`);
+      } else if (
+        window.location.pathname !== target.pathname ||
+        window.location.search !== target.search
+      ) {
+        window.history.pushState(null, '', `${target.pathname}${target.search}${target.hash}`);
+      }
+      setPathname(target.pathname);
+      setSearch(target.search);
+    },
+    [],
+  );
+
+  // Listener tombol Back/Forward browser
+  useEffect(() => {
+    const handlePopState = () => {
+      const nextPath = window.location.pathname || '/';
+      const nextSearch = window.location.search || '';
+      setPathname(nextPath);
+      setSearch(nextSearch);
+      if (!isAuthPath(nextPath)) {
+        const mapped = getRouteTargetFromPath(nextPath);
+        setActiveTab(mapped.tab);
+        if (mapped.group) setSelectedGroup(mapped.group);
+        const parsedSup = parseSupplierIdFromPath(nextPath);
+        if (parsedSup) setActiveSupplierId(parsedSup);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // MANDATORY GLOBAL ROUTE GUARD
+  useEffect(() => {
+    if (!authReady) return;
+
+    // 1. Belum login: paksa ke /login (simpan path internal secara aman di ?redirect=)
+    if (!firebaseUser) {
+      if (!isAuthPath(pathname)) {
+        const loginUrl = buildLoginRedirectUrl(`${pathname}${search}`);
+        pendingRedirectRef.current = getRedirectFromSearch(
+          loginUrl.includes('?') ? loginUrl.slice(loginUrl.indexOf('?')) : '',
+        );
+        navigateUrl(loginUrl, true);
+      } else if (pathname === '/verify-email') {
+        navigateUrl('/login', true);
+      }
+      return;
+    }
+
+    // 2. Sudah daftar email/password tapi belum verifikasi email: arahkan ke /verify-email
+    if (needsEmailVerification) {
+      if (pathname !== '/verify-email') {
+        navigateUrl('/verify-email', true);
+      }
+      return;
+    }
+
+    // 3. Sudah login penuh & terverifikasi: tidak boleh kembali ke /login, /register, /forgot-password, /verify-email
+    if (isFullyAuthenticated && isAuthPath(pathname)) {
+      const destination =
+        pendingRedirectRef.current || getRedirectFromSearch(search) || '/';
+      pendingRedirectRef.current = null;
+      const mapped = getRouteTargetFromPath(destination);
+      setActiveTab(mapped.tab);
+      if (mapped.group) setSelectedGroup(mapped.group);
+      const parsedSup = parseSupplierIdFromPath(destination);
+      if (parsedSup) setActiveSupplierId(parsedSup);
+      navigateUrl(destination, true);
+    }
+  }, [
+    authReady,
+    firebaseUser,
+    needsEmailVerification,
+    isFullyAuthenticated,
+    pathname,
+    search,
+    navigateUrl,
+  ]);
+
+  // Sinkronisasi mode gelap saat terautentikasi
+  useEffect(() => {
+    if (!isFullyAuthenticated) {
+      document.documentElement.classList.remove('sl-dark');
+      return;
+    }
+    const isDark = user?.appPrefs?.theme === 'dark';
+    document.documentElement.classList.toggle('sl-dark', isDark);
+  }, [isFullyAuthenticated, user?.appPrefs?.theme]);
+
+  // Muat katalog hanya ketika sesi benar-benar terverifikasi
   const loadCatalog = useCallback(
     async (pageToLoad = 1, append = false) => {
+      if (!isFullyAuthenticated) return;
       if (append) {
         setCatalogLoadingMore(true);
       } else {
@@ -180,108 +318,79 @@ export default function App() {
         setCatalogLoadingMore(false);
       }
     },
-    [sortMode, priceFilter, conditionFilter, availabilityFilter, notify],
+    [isFullyAuthenticated, sortMode, priceFilter, conditionFilter, availabilityFilter, notify],
   );
 
-  const loadUserWorkspace = useCallback(async (activeSession: SessionConfig) => {
-    setAuthVerifying(true);
-    try {
-      const me = await apiRequest<{ user: ApiUser }>(activeSession, '/api/me');
-      setUser(me.user);
-      setAuthError(null);
-      if (me.user.provinceId) {
-        setLocation((prev) => (prev === 'semua' ? me.user.provinceId! : prev));
-      } else if (me.user.location === 'samarinda' || me.user.location === 'balikpapan') {
+  // Muat data workspace pribadi setelah terautentikasi penuh
+  const loadUserWorkspaceData = useCallback(
+    async (activeSession: SessionConfig, activeUser: ApiUser) => {
+      if (activeUser.provinceId) {
+        setLocation((prev) => (prev === 'semua' ? activeUser.provinceId! : prev));
+      } else if (activeUser.location === 'samarinda' || activeUser.location === 'balikpapan') {
         setLocation((prev) => (prev === 'semua' ? '64' : prev));
       }
-      const [savedRes, ovRes, notifRes, msgRes] = await Promise.all([
-        apiRequest<{ items: MaterialRecord[] }>(activeSession, '/api/saved'),
-        apiRequest<{ metrics: { pendingProposals: number } }>(
-          activeSession,
-          '/api/overview',
-        ),
-        apiRequest<{ unreadCount: number }>(
-          activeSession,
-          '/api/notifications/v2',
-        ).catch(() => ({ unreadCount: 0 })),
-        apiRequest<{ conversations: ChatConversation[] }>(
-          activeSession,
-          '/api/messages/conversations',
-        ).catch(() => ({ conversations: [] })),
-      ]);
-      setSavedItems(savedRes.items);
-      setPendingCount(ovRes.metrics?.pendingProposals ?? 0);
-      setUnreadNotifCount(notifRes.unreadCount ?? 0);
-      setUnreadMessagesCount(
-        (msgRes.conversations || []).reduce(
-          (sum, c) => sum + (c.unreadCount || 0),
-          0,
-        ),
-      );
-      return true;
-    } catch (err) {
-      const friendly = toFriendlyErrorMessage(
-        err,
-        'Belum bisa memverifikasi sesi akunmu di server. Silakan masuk kembali ya.',
-      );
-      setAuthError(friendly);
-      setUser(null);
-      setSession(null);
-      setSavedItems([]);
-      setPendingCount(0);
-      setUnreadNotifCount(0);
-      setUnreadMessagesCount(0);
-      await signOut(auth).catch(() => undefined);
-      return false;
-    } finally {
-      setAuthVerifying(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!authReady) return;
-    loadCatalog(1, false);
-  }, [authReady, loadCatalog, refreshTick, session?.mode, user?.id]);
-
-  // Sinkronisasi sesi autentikasi Firebase Auth
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (fbUser) => {
-      if (fbUser) {
-        setSession({ mode: 'live' });
-      } else {
-        setSession(null);
-        setUser(null);
-        setSavedItems([]);
-        setPendingCount(0);
-        setUnreadNotifCount(0);
-        setUnreadMessagesCount(0);
+      try {
+        const [savedRes, ovRes, notifRes, msgRes] = await Promise.all([
+          apiRequest<{ items: MaterialRecord[] }>(activeSession, '/api/saved'),
+          apiRequest<{ metrics: { pendingProposals: number } }>(activeSession, '/api/overview'),
+          apiRequest<{ unreadCount: number }>(
+            activeSession,
+            '/api/notifications/v2',
+          ).catch(() => ({ unreadCount: 0 })),
+          apiRequest<{ conversations: ChatConversation[] }>(
+            activeSession,
+            '/api/messages/conversations',
+          ).catch(() => ({ conversations: [] })),
+        ]);
+        setSavedItems(savedRes.items);
+        setPendingCount(ovRes.metrics?.pendingProposals ?? 0);
+        setUnreadNotifCount(notifRes.unreadCount ?? 0);
+        setUnreadMessagesCount(
+          (msgRes.conversations || []).reduce((sum, c) => sum + (c.unreadCount || 0), 0),
+        );
+      } catch {
+        // Biarkan handler 401 di apiRequest menangani kedaluwarsa sesi
       }
-      setAuthReady(true);
-    });
-    return () => unsub();
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!isFullyAuthenticated || !session || !user) return;
+    void loadCatalog(1, false);
+  }, [isFullyAuthenticated, session, user, loadCatalog, refreshTick]);
+
+  useEffect(() => {
+    if (!isFullyAuthenticated || !session || !user) return;
+    void loadUserWorkspaceData(session, user);
+  }, [isFullyAuthenticated, session, user, refreshTick, loadUserWorkspaceData]);
+
+  // Bersihkan seluruh state privat saat sesi berakhir / logout
+  const clearWorkspaceState = useCallback(() => {
+    setCatalogItems([]);
+    setCatalogTotal(0);
+    setCatalogPage(1);
+    setCatalogTotalPages(1);
+    setHasLoadedCatalog(false);
+    hasLoadedCatalogRef.current = false;
+    setCatalogError(null);
+    setSavedItems([]);
+    setPendingCount(0);
+    setUnreadNotifCount(0);
+    setUnreadMessagesCount(0);
+    setRecentIds([]);
+    setDetailItem(null);
+    setChatTarget(null);
+    setAiDrawerOpen(false);
+    setActiveTab('home');
+    setSelectedGroup('ITEMS');
   }, []);
 
-  useEffect(() => {
-    if (!session) return;
-    loadUserWorkspace(session);
-  }, [session, refreshTick, loadUserWorkspace]);
-
-  // Sinkronisasi mode terang/gelap ramah scrapbook
-  useEffect(() => {
-    const isDark = user?.appPrefs?.theme === 'dark';
-    document.documentElement.classList.toggle('sl-dark', isDark);
-  }, [user?.appPrefs?.theme]);
-
-  const savedIds = useMemo(
-    () => new Set(savedItems.map((i) => i.id)),
-    [savedItems],
-  );
+  const savedIds = useMemo(() => new Set(savedItems.map((i) => i.id)), [savedItems]);
 
   const recentlyViewedItems = useMemo(() => {
     const map = new Map(catalogItems.map((item) => [item.id, item]));
-    return recentIds
-      .map((id) => map.get(id))
-      .filter((x): x is MaterialRecord => Boolean(x));
+    return recentIds.map((id) => map.get(id)).filter((x): x is MaterialRecord => Boolean(x));
   }, [catalogItems, recentIds]);
 
   const handleOpenDetail = (item: MaterialRecord) => {
@@ -307,16 +416,6 @@ export default function App() {
     notify('Riwayat barang dilihat sudah dihapus.', 'success');
   };
 
-  const requireSession = (afterAuth?: () => void) => {
-    if (session && user) {
-      afterAuth?.();
-      return true;
-    }
-    setAuthError(null);
-    setAuthModalOpen(true);
-    return false;
-  };
-
   const handleGoogleLogin = async (
     selectedLocation: SupportedLocation,
     role: UserRole,
@@ -324,12 +423,12 @@ export default function App() {
   ) => {
     setGoogleBusy(true);
     setAuthError(null);
+    setAuthFlowBusy(true);
     try {
       await setRememberMePersistence(rememberMe);
       await signInWithPopup(auth, googleAuthProvider);
       const liveSession: SessionConfig = { mode: 'live' };
 
-      // Pastikan backend benar-benar menerima dan memverifikasi sesi sebelum masuk
       const meCheck = await apiRequest<{ user: ApiUser }>(liveSession, '/api/me');
       let finalUser = meCheck.user;
       try {
@@ -339,17 +438,15 @@ export default function App() {
         });
         finalUser = patched.user;
       } catch {
-        // Jika pembaruan lokasi opsional gagal, tetap gunakan profil terverifikasi dari backend
+        // Tetap gunakan profil terverifikasi dari backend
       }
       setUser(finalUser);
       setLocation(selectedLocation);
-      setSession(liveSession);
-      setAuthModalOpen(false);
+      await syncBackendUser(liveSession, { silent: true });
       setRefreshTick((t) => t + 1);
-      notify('Berhasil masuk dengan Google. Selamat datang!', 'success');
+      notify(`Selamat datang, ${finalUser.name}!`, 'success');
     } catch (err) {
       await signOut(auth).catch(() => undefined);
-      setSession(null);
       setUser(null);
       const msg = toFriendlyErrorMessage(
         err,
@@ -358,14 +455,15 @@ export default function App() {
       setAuthError(msg);
       notify(msg, 'error');
     } finally {
+      setAuthFlowBusy(false);
       setGoogleBusy(false);
     }
   };
 
   const handleEmailAuthSuccess = async (profile: EmailAuthProfilePayload) => {
     const liveSession: SessionConfig = { mode: 'live' };
+    setAuthFlowBusy(true);
     try {
-      // Verifikasi backend terlebih dahulu — jangan anggap login berhasil jika backend menolak
       const meCheck = await apiRequest<{ user: ApiUser }>(liveSession, '/api/me');
       let finalUser = meCheck.user;
 
@@ -398,18 +496,29 @@ export default function App() {
         setLocation(profile.location);
       }
       setAuthError(null);
-      setSession(liveSession);
-      setAuthModalOpen(false);
-      setRefreshTick((t) => t + 1);
-      notify(
-        profile.isRegister
-          ? 'Akun berhasil dibuat! Selamat datang di SECOND LIFE.'
-          : `Selamat datang kembali, ${finalUser.name}!`,
-        'success',
-      );
+      await syncBackendUser(liveSession, { silent: true });
+
+      const currentFb = auth.currentUser;
+      const isPasswordUnverified =
+        Boolean(currentFb) &&
+        !currentFb!.emailVerified &&
+        currentFb!.providerData.some((p) => p.providerId === 'password') &&
+        !currentFb!.providerData.some((p) => p.providerId === 'google.com');
+
+      if (isPasswordUnverified) {
+        navigateUrl('/verify-email', true);
+        notify('Akun dibuat! Cek emailmu untuk menyelesaikan verifikasi.', 'success');
+      } else {
+        setRefreshTick((t) => t + 1);
+        notify(
+          profile.isRegister
+            ? 'Akun berhasil dibuat! Selamat datang di Second Life.'
+            : `Selamat datang kembali, ${finalUser.name}!`,
+          'success',
+        );
+      }
     } catch (err) {
       await signOut(auth).catch(() => undefined);
-      setSession(null);
       setUser(null);
       const msg = toFriendlyErrorMessage(
         err,
@@ -417,37 +526,27 @@ export default function App() {
       );
       setAuthError(msg);
       throw new Error(msg);
+    } finally {
+      setAuthFlowBusy(false);
     }
   };
 
   const handleLogout = async () => {
-    await signOut(auth).catch(() => undefined);
-    setSession(null);
-    setUser(null);
-    setSavedItems([]);
-    setPendingCount(0);
-    setUnreadNotifCount(0);
-    setUnreadMessagesCount(0);
-    setChatTarget(null);
-    setActiveTab('home');
-    notify('Kamu sudah keluar dari akun.', 'success');
+    await signOutAndClear({ replaceToLogin: true });
+    clearWorkspaceState();
+    setPathname('/login');
+    setSearch('');
+    notify('Kamu sudah keluar dari Second Life.', 'success');
   };
 
   const handleToggleSave = async (item: MaterialRecord) => {
-    if (!session || !user) {
-      setAuthModalOpen(true);
-      return;
-    }
+    if (!session || !user) return;
     try {
-      const res = await apiRequest<{ saved: boolean }>(
-        session,
-        `/api/saved/${item.id}`,
-        { method: 'POST' },
-      );
+      const res = await apiRequest<{ saved: boolean }>(session, `/api/saved/${item.id}`, {
+        method: 'POST',
+      });
       if (res.saved) {
-        setSavedItems((prev) =>
-          prev.some((x) => x.id === item.id) ? prev : [item, ...prev],
-        );
+        setSavedItems((prev) => (prev.some((x) => x.id === item.id) ? prev : [item, ...prev]));
         notify('Barang berhasil disimpan ke Favorit.', 'favorite');
       } else {
         setSavedItems((prev) => prev.filter((x) => x.id !== item.id));
@@ -455,112 +554,100 @@ export default function App() {
       }
     } catch (err) {
       notify(
-        toFriendlyErrorMessage(
-          err,
-          'Terjadi kesalahan saat menyimpan barang. Coba lagi sebentar.',
-        ),
+        toFriendlyErrorMessage(err, 'Terjadi kesalahan saat menyimpan barang. Coba lagi sebentar.'),
         'error',
       );
     }
   };
 
   const handleStartChat = (target: ActiveChatTarget) => {
-    if (!session || !user) {
-      setAuthModalOpen(true);
-      return;
-    }
+    if (!session || !user) return;
     setChatTarget(target);
     setActiveTab('messages');
+    navigateUrl(getPathForTab('messages'));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleOpenScan = (group: ListingGroup = 'ITEMS') => {
     setScanGroup(group);
     setAutoOpenScanForm(true);
-    if (session && user) {
-      setActiveTab('materials');
-    } else {
-      setAuthModalOpen(true);
-    }
+    setActiveTab('materials');
+    navigateUrl(getPathForTab('materials'));
   };
 
   const handleOpenAgent = (presetPrompt?: string, requestId?: number) => {
-    // Jika dipanggil untuk matching kebutuhan spesifik & pengguna sudah login, buka workspace penuh
     if (requestId && session && user) {
       if (presetPrompt) setAgentGoal(presetPrompt);
       setAgentRequestId(requestId);
       setActiveTab('agent');
+      navigateUrl(getPathForTab('agent'));
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    // Selain itu buka antarmuka Second Life AI Agent interaktif (publik & login)
     setAiPresetPrompt(presetPrompt?.trim() ? presetPrompt.trim() : null);
     setAiDrawerOpen(true);
   };
 
   const handleChangeTab = (tab: NavTab) => {
-    const publicTabs: NavTab[] = ['home', 'category', 'faq'];
-    if (!publicTabs.includes(tab) && !(session && user)) {
-      setAuthModalOpen(true);
-      return;
-    }
     if (tab === 'admin' && !user?.isAdmin) {
-      notify('Halaman ini khusus untuk admin.', 'error');
+      notify('Halaman ini khusus untuk administrator Second Life.', 'error');
       return;
     }
     setActiveTab(tab);
+    navigateUrl(getPathForTab(tab, tab === 'category' ? selectedGroup : undefined));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleOpenGroup = (group: ListingGroup) => {
     setSelectedGroup(group);
     setActiveTab('category');
+    navigateUrl(getPathForTab('category', group));
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenSupplier = (supplierId: number) => {
+    setActiveSupplierId(supplierId);
+    setActiveTab('supplier');
+    navigateUrl(`/suppliers/${supplierId}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleAuthModeChange = (next: AuthRouteMode) => {
+    const base = getPathFromAuthMode(next);
+    const keepRedirect =
+      next !== 'verify' && search && getRedirectFromSearch(search) !== '/'
+        ? `?redirect=${encodeURIComponent(getRedirectFromSearch(search))}`
+        : '';
+    navigateUrl(`${base}${keepRedirect}`, false);
   };
 
   const bumpRefresh = () => setRefreshTick((t) => t + 1);
 
-  const renderLoginPrompt = (title: string) => (
-    <div className="sketch-card mx-auto flex max-w-lg flex-col items-center gap-4 rounded-2xl bg-white p-8 text-center">
-      <LeafMascot className="h-16 w-16" />
-      <h2 className="font-hand text-3xl text-[#111111]">{title}</h2>
-      <p className="text-sm font-semibold text-[#3D4A47]">
-        Masuk atau daftar dengan email maupun Google untuk mengakses fitur lengkap SECOND LIFE.
-      </p>
-      <button
-        type="button"
-        onClick={() => setAuthModalOpen(true)}
-        className="sketch-btn rounded-xl bg-[#4A9684] px-5 py-2.5 text-sm font-extrabold text-white"
-      >
-        Masuk / Daftar
-      </button>
-    </div>
-  );
-
   const renderToast = () =>
     toast ? (
-      <div className="fixed right-4 bottom-20 z-[60] max-w-sm sm:bottom-5 sl-toast-in">
+      <div className="fixed right-4 bottom-20 z-[80] max-w-sm sm:bottom-5 sl-toast-in">
         <div
-          className={`sketch-card flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-bold ${
+          className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-lg backdrop-blur-md ${
             toast.tone === 'error'
-              ? 'bg-[#FDE8EC] text-[#B81D3B]'
+              ? 'border-[#D12C4A]/25 bg-[#FDE8EC]/96 text-[#A11D38]'
               : toast.tone === 'favorite'
-                ? 'bg-[#F20B63] text-white'
-                : 'bg-[#00DCC4] text-[#111111]'
+                ? 'border-[#915466]/20 bg-[#915466] text-white'
+                : 'border-[#17675F]/20 bg-[#17675F] text-white'
           }`}
         >
           {toast.tone === 'error' ? (
             <AlertCircle className="h-4 w-4 shrink-0" />
           ) : toast.tone === 'favorite' ? (
-            <Heart className="h-4 w-4 shrink-0 fill-[#111111]" />
+            <Heart className="h-4 w-4 shrink-0 fill-white" />
           ) : (
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#DDF1EA]" />
           )}
           <span className="flex-1">{toast.msg}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
             aria-label="Tutup pesan"
+            className="opacity-80 hover:opacity-100"
           >
             <X className="h-4 w-4" />
           </button>
@@ -568,20 +655,62 @@ export default function App() {
       </div>
     ) : null;
 
-  // Tunggu pemeriksaan sesi Firebase awal agar pengguna lama tidak melihat kilasan halaman login
-  if (!authReady || (session && !user && authVerifying)) {
+  // 1. Layar loading profesional selama pemeriksaan sesi awal (ZERO flash konten privat / login)
+  if (!authReady || (firebaseUser && !user && authVerifying && !isAuthPath(pathname))) {
+    return <SecondLifeLoadingScreen visible variant="app" error={null} />;
+  }
+
+  // 2. Gerbang autentikasi wajib: belum login -> halaman Login / Register / Forgot Password
+  if (!firebaseUser) {
+    const modeFromUrl = getAuthModeFromPath(pathname);
+    const activeAuthMode: AuthRouteMode =
+      modeFromUrl && modeFromUrl !== 'verify' ? modeFromUrl : 'login';
     return (
-      <SecondLifeLoadingScreen
-        visible
-        variant="app"
-        error={null}
-      />
+      <>
+        <AuthPage
+          mode={activeAuthMode}
+          onModeChange={handleAuthModeChange}
+          onGoogleLogin={handleGoogleLogin}
+          onEmailAuthSuccess={handleEmailAuthSuccess}
+          googleBusy={googleBusy}
+          externalError={authError}
+          onClearExternalError={() => setAuthError(null)}
+          onNotify={notify}
+        />
+        {renderToast()}
+      </>
     );
   }
 
-  // Akses publik: Home, Explore, dan FAQ dapat dijelajahi tanpa login;
-  // aksi tulis, dashboard pribadi, AI Agent, dan admin tetap terlindungi autentikasi.
+  // 3. Gerbang verifikasi email wajib untuk akun email/password yang belum terverifikasi
+  if (needsEmailVerification) {
+    return (
+      <>
+        <AuthPage
+          mode="verify"
+          onModeChange={handleAuthModeChange}
+          onGoogleLogin={handleGoogleLogin}
+          onEmailAuthSuccess={handleEmailAuthSuccess}
+          onVerifyCheck={refreshEmailVerification}
+          onResendVerification={resendVerification}
+          onLogoutFromVerify={handleLogout}
+          verifyEmailAddress={firebaseUser.email}
+          googleBusy={googleBusy}
+          externalError={authError}
+          onClearExternalError={() => setAuthError(null)}
+          onNotify={notify}
+        />
+        {renderToast()}
+      </>
+    );
+  }
 
+  // 4. Tunggu profil backend terverifikasi sepenuhnya sebelum menampilkan konten terlindungi
+  if (!session || !user) {
+    return <SecondLifeLoadingScreen visible variant="app" error={null} />;
+  }
+
+  // 5. Aplikasi terlindungi (hanya dapat diakses oleh pengguna terautentikasi & terverifikasi)
   return (
     <>
       {mapsQuotaExceeded && (
@@ -614,7 +743,7 @@ export default function App() {
         onOpenAiAssistant={() => handleOpenAgent()}
         user={user}
         activeLocation={location}
-        onOpenAuth={() => setAuthModalOpen(true)}
+        onOpenAuth={() => navigateUrl('/login', true)}
         onLogout={handleLogout}
         savedCount={savedItems.length}
         notificationCount={unreadNotifCount}
@@ -667,13 +796,31 @@ export default function App() {
               savedIds={savedIds}
               refreshTick={refreshTick}
               onBack={() => handleChangeTab('home')}
-              onSwitchGroup={(g) => setSelectedGroup(g)}
+              onSwitchGroup={(g) => {
+                setSelectedGroup(g);
+                navigateUrl(getPathForTab('category', g), true);
+              }}
               onOpenDetail={handleOpenDetail}
               onToggleSave={handleToggleSave}
               onOpenAdd={(g) => handleOpenScan(g)}
               onOpenTab={(t) => handleChangeTab(t as NavTab)}
               onOpenAgent={(preset, reqId) => handleOpenAgent(preset, reqId)}
-              onRequireAuth={() => setAuthModalOpen(true)}
+              onRequireAuth={() => navigateUrl('/login', true)}
+              onNotify={(m, t) => notify(m, t)}
+            />
+          </div>
+        )}
+
+        {activeTab === 'compatibility' && (
+          <div className="animate-fade-up">
+            <CompatibilityScoreView
+              session={session}
+              user={user}
+              catalogItems={catalogItems}
+              onOpenDetail={handleOpenDetail}
+              onOpenAgent={(preset) => handleOpenAgent(preset)}
+              onOpenMaterials={() => handleOpenScan('ITEMS')}
+              onRequireAuth={() => navigateUrl('/login', true)}
               onNotify={(m, t) => notify(m, t)}
             />
           </div>
@@ -688,7 +835,7 @@ export default function App() {
             onOpenDetail={handleOpenDetail}
             onToggleSave={handleToggleSave}
             onOpenTab={(t) => handleChangeTab(t as NavTab)}
-            onRequireAuth={() => setAuthModalOpen(true)}
+            onRequireAuth={() => navigateUrl('/login', true)}
           />
         )}
 
@@ -702,7 +849,7 @@ export default function App() {
             onOpenDetail={handleOpenDetail}
             onToggleSave={handleToggleSave}
             onOpenTab={(t) => handleChangeTab(t as NavTab)}
-            onRequireAuth={() => setAuthModalOpen(true)}
+            onRequireAuth={() => navigateUrl('/login', true)}
           />
         )}
 
@@ -715,222 +862,193 @@ export default function App() {
             onOpenDetail={handleOpenDetail}
             onToggleSave={handleToggleSave}
             onOpenTab={(t) => handleChangeTab(t as NavTab)}
-            onRequireAuth={() => setAuthModalOpen(true)}
+            onRequireAuth={() => navigateUrl('/login', true)}
           />
         )}
 
-        {activeTab === 'messages' &&
-          (session && user ? (
-            <MessagesView
-              session={session}
-              user={user}
-              initialTarget={chatTarget}
-              onClearedInitialTarget={() => setChatTarget(null)}
-              onMessagesRead={bumpRefresh}
-              onNotify={(m, t) => notify(m, t)}
-            />
-          ) : (
-            renderLoginPrompt('Masuk untuk membaca dan mengirim pesan')
-          ))}
+        {activeTab === 'messages' && (
+          <MessagesView
+            session={session}
+            user={user}
+            initialTarget={chatTarget}
+            onClearedInitialTarget={() => setChatTarget(null)}
+            onMessagesRead={bumpRefresh}
+            onNotify={(m, t) => notify(m, t)}
+          />
+        )}
 
-        {activeTab === 'overview' &&
-          (session && user ? (
-            <OverviewView
-              session={session}
-              user={user}
-              refreshTick={refreshTick}
-              onNavigate={(t) => handleChangeTab(t as NavTab)}
-              onNotify={(m, t) => notify(m, t)}
-            />
-          ) : (
-            renderLoginPrompt('Masuk untuk melihat ringkasan akunmu')
-          ))}
+        {activeTab === 'overview' && (
+          <OverviewView
+            session={session}
+            user={user}
+            refreshTick={refreshTick}
+            onNavigate={(t) => handleChangeTab(t as NavTab)}
+            onNotify={(m, t) => notify(m, t)}
+          />
+        )}
 
-        {activeTab === 'intelligence' &&
-          (session && user ? (
-            <MaterialIntelligenceView
-              session={session}
-              user={user}
-              onDataChanged={bumpRefresh}
-              onOpenMaterials={() => handleChangeTab('materials')}
-              onOpenAgent={(prompt) => handleOpenAgent(prompt)}
-              onNotify={(m, t) => notify(m, t)}
-            />
-          ) : (
-            renderLoginPrompt('Masuk untuk menggunakan Smart Material Sorting')
-          ))}
+        {activeTab === 'intelligence' && (
+          <MaterialIntelligenceView
+            session={session}
+            user={user}
+            onDataChanged={bumpRefresh}
+            onOpenMaterials={() => handleChangeTab('materials')}
+            onOpenAgent={(prompt) => handleOpenAgent(prompt)}
+            onNotify={(m, t) => notify(m, t)}
+          />
+        )}
 
-        {activeTab === 'materials' &&
-          (session && user ? (
-            <MaterialsView
-              session={session}
-              user={user}
-              refreshTick={refreshTick}
-              initialGroup={scanGroup}
-              autoOpenForm={autoOpenScanForm}
-              onConsumedAutoOpen={() => setAutoOpenScanForm(false)}
-              onDataChanged={bumpRefresh}
-              onNotify={(m, t) => notify(m, t)}
-            />
-          ) : (
-            renderLoginPrompt('Masuk untuk menambah atau mengelola barang')
-          ))}
+        {activeTab === 'materials' && (
+          <MaterialsView
+            session={session}
+            user={user}
+            refreshTick={refreshTick}
+            initialGroup={scanGroup}
+            autoOpenForm={autoOpenScanForm}
+            onConsumedAutoOpen={() => setAutoOpenScanForm(false)}
+            onDataChanged={bumpRefresh}
+            onNotify={(m, t) => notify(m, t)}
+          />
+        )}
 
-        {activeTab === 'requests' &&
-          (session && user ? (
-            <RequestsMatchingView
-              session={session}
-              user={user}
-              refreshTick={refreshTick}
-              onDataChanged={bumpRefresh}
-              onSendToAgent={(reqId, g) => handleOpenAgent(g, reqId)}
-              onGoToTracking={() => handleChangeTab('approvals')}
-              onNotify={(m, t) => notify(m, t)}
-            />
-          ) : (
-            renderLoginPrompt('Masuk untuk melihat kebutuhan & pencocokan')
-          ))}
+        {activeTab === 'requests' && (
+          <RequestsMatchingView
+            session={session}
+            user={user}
+            refreshTick={refreshTick}
+            onDataChanged={bumpRefresh}
+            onSendToAgent={(reqId, g) => handleOpenAgent(g, reqId)}
+            onGoToTracking={() => handleChangeTab('approvals')}
+            onNotify={(m, t) => notify(m, t)}
+          />
+        )}
 
-        {activeTab === 'agent' &&
-          (session && user ? (
-            <RescueAgentView
-              session={session}
-              user={user}
-              initialGoal={agentGoal}
-              initialRequestId={agentRequestId}
-              onProposalCreated={() => bumpRefresh()}
-              onGoToApprovals={() => handleChangeTab('approvals')}
-              onGoToManualMatching={() => handleChangeTab('requests')}
-              onOpenItemById={(itemId) => {
-                const found = catalogItems.find((item) => item.id === itemId);
-                if (found) {
-                  handleOpenDetail(found);
-                } else {
-                  notify(
-                    'Detail barang sedang diperbarui. Coba muat ulang daftar barang ya.',
-                    'error',
-                  );
-                }
-              }}
-              onNavigateTab={(tab) => handleChangeTab(tab as NavTab)}
-              onNotify={(m, t) => notify(m, t)}
-            />
-          ) : (
-            renderLoginPrompt('Masuk untuk ngobrol dengan SECOND LIFE Agent')
-          ))}
+        {activeTab === 'agent' && (
+          <RescueAgentView
+            session={session}
+            user={user}
+            initialGoal={agentGoal}
+            initialRequestId={agentRequestId}
+            onProposalCreated={() => bumpRefresh()}
+            onGoToApprovals={() => handleChangeTab('approvals')}
+            onGoToManualMatching={() => handleChangeTab('requests')}
+            onOpenItemById={(itemId) => {
+              const found = catalogItems.find((item) => item.id === itemId);
+              if (found) {
+                handleOpenDetail(found);
+              } else {
+                notify(
+                  'Detail barang sedang diperbarui. Coba muat ulang daftar barang ya.',
+                  'error',
+                );
+              }
+            }}
+            onNavigateTab={(tab) => handleChangeTab(tab as NavTab)}
+            onNotify={(m, t) => notify(m, t)}
+          />
+        )}
 
-        {activeTab === 'approvals' &&
-          (session && user ? (
-            <ApprovalsTrackingView
-              session={session}
-              user={user}
-              refreshTick={refreshTick}
-              onDataChanged={bumpRefresh}
-              onNotify={(m, t) => notify(m, t)}
-            />
-          ) : (
-            renderLoginPrompt('Masuk untuk melihat permintaan & tracking')
-          ))}
+        {activeTab === 'approvals' && (
+          <ApprovalsTrackingView
+            session={session}
+            user={user}
+            refreshTick={refreshTick}
+            onDataChanged={bumpRefresh}
+            onNotify={(m, t) => notify(m, t)}
+          />
+        )}
 
-        {activeTab === 'activity' &&
-          (session && user ? (
-            <ActivitySettingsView
-              mode="activity"
-              session={session}
-              user={user}
-              refreshTick={refreshTick}
-              onUserUpdated={setUser}
-              onLogout={handleLogout}
-              onNotify={(m, t) => notify(m, t)}
-            />
-          ) : (
-            renderLoginPrompt('Masuk untuk melihat aktivitas akunmu')
-          ))}
+        {activeTab === 'activity' && (
+          <ActivitySettingsView
+            mode="activity"
+            session={session}
+            user={user}
+            refreshTick={refreshTick}
+            onUserUpdated={setUser}
+            onLogout={handleLogout}
+            onNotify={(m, t) => notify(m, t)}
+          />
+        )}
 
-        {activeTab === 'profile' &&
-          (session && user ? (
-            <ProfileView
-              session={session}
-              user={user}
-              savedItems={savedItems}
-              refreshTick={refreshTick}
-              onOpenSettings={() => handleChangeTab('settings')}
-              onOpenAddListing={() => handleOpenScan('ITEMS')}
+        {activeTab === 'profile' && (
+          <ProfileView
+            session={session}
+            user={user}
+            savedItems={savedItems}
+            refreshTick={refreshTick}
+            onOpenSettings={() => handleChangeTab('settings')}
+            onOpenAddListing={() => handleOpenScan('ITEMS')}
+            onOpenDetail={handleOpenDetail}
+            onOpenApprovals={() => handleChangeTab('approvals')}
+            onNotify={(m, t) => notify(m, t)}
+          />
+        )}
+
+        {activeTab === 'settings' && (
+          <ActivitySettingsView
+            mode="settings"
+            session={session}
+            user={user}
+            refreshTick={refreshTick}
+            onUserUpdated={setUser}
+            onLogout={handleLogout}
+            onNotify={(m, t) => notify(m, t)}
+          />
+        )}
+
+        {activeTab === 'map' && (
+          <KalimantanMapDirectoryView
+            session={session}
+            user={user}
+            onNotify={(m, t) => notify(m, t)}
+            onFilterCatalogByRegion={({ provinceId, regencyId }) => {
+              setLocation(regencyId || provinceId || 'semua');
+              setActiveTab('home');
+              navigateUrl('/');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {activeTab === 'supplier' && (
+          <div className="animate-fade-up">
+            <SupplierProfileView
+              supplierId={activeSupplierId}
+              currentUserId={user.id}
+              savedIds={savedIds}
+              onBack={() => handleChangeTab('category')}
               onOpenDetail={handleOpenDetail}
-              onOpenApprovals={() => handleChangeTab('approvals')}
-              onNotify={(m, t) => notify(m, t)}
+              onToggleSave={handleToggleSave}
+              onStartChat={handleStartChat}
             />
-          ) : (
-            renderLoginPrompt('Masuk untuk melihat profilmu')
-          ))}
+          </div>
+        )}
 
-        {activeTab === 'settings' &&
-          (session && user ? (
-            <ActivitySettingsView
-              mode="settings"
-              session={session}
-              user={user}
-              refreshTick={refreshTick}
-              onUserUpdated={setUser}
-              onLogout={handleLogout}
-              onNotify={(m, t) => notify(m, t)}
-            />
-          ) : (
-            renderLoginPrompt('Masuk untuk mengatur akunmu')
-          ))}
-
-        {activeTab === 'map' &&
-          (session && user ? (
-            <KalimantanMapDirectoryView
-              session={session}
-              user={user}
-              onNotify={(m, t) => notify(m, t)}
-              onFilterCatalogByRegion={({ provinceId, regencyId }) => {
-                setLocation(regencyId || provinceId || 'semua');
-                setActiveTab('home');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            />
-          ) : (
-            renderLoginPrompt('Masuk untuk melihat peta & direktori Kalimantan')
-          ))}
-
-        {activeTab === 'admin' &&
-          session &&
-          user?.isAdmin && (
-            <AdminDashboardView
-              session={session}
-              onNotify={(m, t) => notify(m, t)}
-            />
-          )}
+        {activeTab === 'admin' && user.isAdmin && (
+          <AdminDashboardView
+            session={session}
+            onNotify={(m, t) => notify(m, t)}
+          />
+        )}
 
         {/* Modal Detail Barang */}
         <ItemDetailModal
           item={detailItem}
           session={session}
-          currentUserId={user?.id}
+          currentUserId={user.id}
           isSaved={detailItem ? savedIds.has(detailItem.id) : false}
           onClose={() => setDetailItem(null)}
           onToggleSave={handleToggleSave}
           onRequireAuth={() => {
             setDetailItem(null);
-            requireSession();
+            navigateUrl('/login', true);
           }}
           onStartChat={handleStartChat}
+          onOpenSupplier={handleOpenSupplier}
           onRequestCreated={bumpRefresh}
         />
 
-        {/* Modal Login / Daftar / Lupa Sandi */}
-        <AuthModal
-          open={authModalOpen}
-          onClose={() => setAuthModalOpen(false)}
-          onGoogleLogin={handleGoogleLogin}
-          onEmailAuthSuccess={handleEmailAuthSuccess}
-          googleBusy={googleBusy}
-          errorMessage={authError}
-        />
-
-        {/* Second Life AI Agent Interactive Chat Drawer (Public & Authenticated) */}
+        {/* Second Life AI Agent Interactive Chat Drawer */}
         <SecondLifeAiDrawer
           open={aiDrawerOpen}
           onClose={() => setAiDrawerOpen(false)}
@@ -944,7 +1062,7 @@ export default function App() {
             if (match) {
               handleOpenDetail(match);
             } else {
-              notify('Membuka halaman Explore untuk menampilkan detail listing.', 'success');
+              notify('Membuka halaman Jelajahi untuk menampilkan detail listing.', 'success');
               handleChangeTab('category');
             }
           }}
@@ -952,17 +1070,14 @@ export default function App() {
           onNavigateTab={(tab) => handleChangeTab(tab as NavTab)}
           onOpenScan={() => handleOpenScan('ITEMS')}
           onOpenFullWorkspace={() => {
-            if (session && user) {
-              setActiveTab('agent');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            } else {
-              setAuthModalOpen(true);
-            }
+            setActiveTab('agent');
+            navigateUrl(getPathForTab('agent'));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           catalogItems={catalogItems}
         />
 
-        {/* Toast Pemberitahuan Bertema Second Life */}
+        {/* Toast Pemberitahuan */}
         {renderToast()}
       </DashboardShell>
     </>

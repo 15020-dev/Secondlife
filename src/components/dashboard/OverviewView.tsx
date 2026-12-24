@@ -85,13 +85,13 @@ export function OverviewView({
             label: 'Stok Tersedia',
             value: loading ? '—' : String(metrics?.availableMaterials ?? 0),
             sub: 'Siap dicocokkan',
-            bg: '#DCEEEB',
+            bg: '#E8F6F3',
           },
           {
             label: 'Menunggu Persetujuan',
             value: loading ? '—' : String(metrics?.pendingProposals ?? 0),
             sub: 'Perlu keputusanmu',
-            bg: '#F2EBD2',
+            bg: '#F6F3E9',
           },
           {
             label: 'Penyelamatan Selesai',
@@ -111,13 +111,13 @@ export function OverviewView({
             label: 'Barang Cocok',
             value: loading ? '—' : String(metrics?.matchedMaterials ?? 0),
             sub: 'Lolos cek kecocokan',
-            bg: '#DCEEEB',
+            bg: '#E8F6F3',
           },
           {
             label: 'Proposal Menunggu',
             value: loading ? '—' : String(metrics?.pendingProposals ?? 0),
             sub: 'Menunggu konfirmasi',
-            bg: '#F2EBD2',
+            bg: '#F6F3E9',
           },
           {
             label: 'Disetujui / Selesai',
@@ -136,7 +136,7 @@ export function OverviewView({
         <div className="flex items-center gap-3.5">
           <LeafMascot className="hidden h-14 w-14 shrink-0 sm:block" />
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-wide text-[#008C7B]">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-[#17675F]">
               {user.role === 'seeker'
                 ? 'Pencari Barang'
                 : user.role === 'both'
@@ -144,7 +144,7 @@ export function OverviewView({
                   : 'Pemilik Barang'}{' '}
               · {user.location}
             </p>
-            <h1 className="font-hand text-3xl leading-tight text-[#111111] sm:text-4xl">
+            <h1 className="font-heading text-3xl leading-tight text-[#133A35] sm:text-4xl">
               Halo, {user.name.split('—')[0].trim()}!
             </h1>
             <p className="text-xs font-bold text-[#4D4D46]">
@@ -156,7 +156,7 @@ export function OverviewView({
           type="button"
           onClick={load}
           disabled={loading}
-          className="sketch-btn inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#F2EBD2] px-4 py-2 text-xs font-extrabold text-[#111111]"
+          className="sketch-btn inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#F6F3E9] px-4 py-2 text-xs font-extrabold text-[#133A35]"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           Muat Ulang
@@ -177,11 +177,11 @@ export function OverviewView({
             className="sketch-card rounded-xl p-4"
             style={{ backgroundColor: c.bg }}
           >
-            <p className="text-xs font-extrabold text-[#111111]/80">{c.label}</p>
-            <p className="font-mono mt-2 text-3xl font-bold text-[#111111] tabular-nums">
+            <p className="text-xs font-extrabold text-[#133A35]/80">{c.label}</p>
+            <p className="font-mono mt-2 text-3xl font-bold text-[#133A35] tabular-nums">
               {c.value}
             </p>
-            <p className="mt-1 text-xs font-bold text-[#111111]/70">{c.sub}</p>
+            <p className="mt-1 text-xs font-bold text-[#133A35]/70">{c.sub}</p>
           </div>
         ))}
       </div>
@@ -190,7 +190,7 @@ export function OverviewView({
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="sketch-card space-y-4 rounded-2xl bg-white p-5 lg:col-span-7">
           <div>
-            <h2 className="font-hand text-3xl text-[#111111]">Mau lanjut ngapain hari ini?</h2>
+            <h2 className="font-heading text-3xl text-[#133A35]">Mau lanjut ngapain hari ini?</h2>
             <p className="mt-1 text-xs font-bold leading-relaxed text-[#4D4D46]">
               Lengkapi barang yang mau dibagikan atau tulis kebutuhanmu agar sistem bisa bantu mencocokkan.
             </p>
@@ -200,14 +200,14 @@ export function OverviewView({
             <button
               type="button"
               onClick={() => onNavigate('agent')}
-              className="sketch-btn group flex flex-col justify-between rounded-xl bg-[#008C7B] p-4 text-left text-white"
+              className="sketch-btn group flex flex-col justify-between rounded-xl bg-[#17675F] p-4 text-left text-white"
             >
               <div className="flex items-center justify-between">
                 <Bot className="h-6 w-6" />
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </div>
               <div className="mt-3">
-                <p className="font-hand text-2xl leading-none">SECOND LIFE Agent</p>
+                <p className="font-heading text-2xl leading-none">SECOND LIFE Agent</p>
                 <p className="mt-1 text-[11px] font-bold text-white/90">
                   Cari barang, cek stok &amp; ide pemanfaatan langsung.
                 </p>
@@ -217,7 +217,7 @@ export function OverviewView({
             <button
               type="button"
               onClick={() => onNavigate(user.role === 'owner' ? 'materials' : 'requests')}
-              className="sketch-btn group flex flex-col justify-between rounded-xl bg-[#F2EBD2] p-4 text-left text-[#111111]"
+              className="sketch-btn group flex flex-col justify-between rounded-xl bg-[#F6F3E9] p-4 text-left text-[#133A35]"
             >
               <div className="flex items-center justify-between">
                 {user.role === 'owner' ? (
@@ -228,10 +228,10 @@ export function OverviewView({
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </div>
               <div className="mt-3">
-                <p className="font-hand text-2xl leading-none">
+                <p className="font-heading text-2xl leading-none">
                   {user.role === 'owner' ? 'Tambah / Scan Barang' : 'Cek Kecocokan'}
                 </p>
-                <p className="mt-1 text-[11px] font-bold text-[#111111]/80">
+                <p className="mt-1 text-[11px] font-bold text-[#133A35]/80">
                   {user.role === 'owner'
                     ? 'Unggah foto barang biar AI bantu kenali.'
                     : 'Lihat skor kecocokan 7 kriteria & gabung stok kecil.'}
@@ -242,13 +242,13 @@ export function OverviewView({
             <button
               type="button"
               onClick={() => onNavigate('approvals')}
-              className="sketch-btn group flex items-center justify-between rounded-xl bg-[#FDE5EE] p-4 text-left text-[#111111] sm:col-span-2"
+              className="sketch-btn group flex items-center justify-between rounded-xl bg-[#FDE5EE] p-4 text-left text-[#133A35] sm:col-span-2"
             >
               <div className="flex items-center gap-3">
                 <CheckCircle2 className="h-6 w-6 shrink-0" />
                 <div>
-                  <p className="font-hand text-2xl leading-none">Persetujuan & Pelacakan 9 Tahap</p>
-                  <p className="mt-0.5 text-[11px] font-bold text-[#111111]/80">
+                  <p className="font-heading text-2xl leading-none">Persetujuan & Pelacakan 9 Tahap</p>
+                  <p className="mt-0.5 text-[11px] font-bold text-[#133A35]/80">
                     Setujui proposal, pantau pengiriman, dan kirim laporan pemanfaatan.
                   </p>
                 </div>
@@ -260,11 +260,11 @@ export function OverviewView({
 
         <div className="sketch-card flex flex-col rounded-2xl bg-white p-5 lg:col-span-5">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-hand text-3xl text-[#111111]">Aktivitas Terbaru</h2>
+            <h2 className="font-heading text-3xl text-[#133A35]">Aktivitas Terbaru</h2>
             <button
               type="button"
               onClick={() => onNavigate('activity')}
-              className="text-xs font-extrabold text-[#008C7B] underline"
+              className="text-xs font-extrabold text-[#17675F] underline"
             >
               Lihat semua
             </button>
@@ -273,12 +273,12 @@ export function OverviewView({
           {loading ? (
             <SecondLifeInlineLoader variant="dashboard" compact />
           ) : !data?.recentActivity?.length ? (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#111111]/40 p-6 text-center">
+            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#287A70]/26 p-6 text-center">
               <p className="text-sm font-bold text-[#4D4D46]">Belum ada aktivitas terbaru.</p>
               <button
                 type="button"
                 onClick={() => onNavigate('agent')}
-                className="sketch-btn mt-3 rounded-lg bg-[#008C7B] px-3 py-1.5 text-xs font-extrabold text-white"
+                className="sketch-btn mt-3 rounded-lg bg-[#17675F] px-3 py-1.5 text-xs font-extrabold text-white"
               >
                 Buka SECOND LIFE Agent
               </button>
@@ -288,17 +288,17 @@ export function OverviewView({
               {data.recentActivity.slice(0, 6).map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-xl border-2 border-[#111111] bg-[#DCEEEB]/50 p-3 text-xs"
+                  className="rounded-xl border border-[#287A70]/15 bg-[#E8F6F3]/50 p-3 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-extrabold text-[#111111]">
+                    <span className="truncate font-extrabold text-[#133A35]">
                       {getFriendlyAgentStepLabel(log.toolName)}
                     </span>
                     <span className="shrink-0 font-bold text-[#4D4D46] tabular-nums">
                       {formatDateTimeId(log.createdAt)}
                     </span>
                   </div>
-                  <p className="mt-1 font-semibold text-[#111111]/85">{log.action}</p>
+                  <p className="mt-1 font-semibold text-[#133A35]/85">{log.action}</p>
                 </div>
               ))}
             </div>

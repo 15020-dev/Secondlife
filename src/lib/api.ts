@@ -1,4 +1,12 @@
 import { auth } from './firebase.ts';
+import type {
+  CompatibilityMatchResult,
+  CompatibilityRequirement,
+  CompatibilitySortMode,
+  CompatibilityWeights,
+  MultiSupplierSuggestion,
+  ScoreTierConfig,
+} from '../shared/compatibilityEngine.ts';
 import type { DemoPersonaKey, ItemStatusKey, ListingGroup, UserRole } from '../shared/constants.ts';
 
 export interface SessionConfig {
@@ -402,8 +410,36 @@ export interface DbNotificationRecord {
   createdAt: string;
 }
 
+export async function fetchWithAuth(input: string, init: RequestInit = {}): Promise<Response> {
+  await auth.authStateReady();
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    window.dispatchEvent(
+      new CustomEvent('sl-session-expired', {
+        detail: { message: 'Silakan masuk ke akun Second Life terlebih dahulu.' },
+      }),
+    );
+    throw new Error('Silakan masuk ke akun SECOND LIFE terlebih dahulu.');
+  }
+  const token = await currentUser.getIdToken();
+  const headers = new Headers(init.headers ?? {});
+  headers.set('Authorization', `Bearer ${token}`);
+  if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const res = await fetch(input, { ...init, headers });
+  if (res.status === 401) {
+    window.dispatchEvent(
+      new CustomEvent('sl-session-expired', {
+        detail: { message: 'Sesi masukmu sudah berakhir. Silakan masuk kembali.' },
+      }),
+    );
+  }
+  return res;
+}
+
 export async function fetchPublicCategories(): Promise<CategoryRecord[]> {
-  const res = await fetch('/api/public/categories');
+  const res = await fetchWithAuth('/api/public/categories');
   const data = (await res.json().catch(() => ({}))) as { categories?: CategoryRecord[] };
   if (!res.ok) return [];
   return data.categories ?? [];
@@ -463,7 +499,7 @@ export async function fetchPublicCatalog(params?: {
   if (params?.page) qs.set('page', String(params.page));
   if (params?.limit) qs.set('limit', String(params.limit));
 
-  const res = await fetch(`/api/public/catalog?${qs.toString()}`);
+  const res = await fetchWithAuth(`/api/public/catalog?${qs.toString()}`);
   const data = (await res.json().catch(() => ({}))) as {
     items?: MaterialRecord[];
     total?: number;
@@ -536,7 +572,7 @@ export async function fetchExploreStats(params?: {
   if (params?.scope) qs.set('scope', params.scope);
   if (params?.provinceId) qs.set('provinceId', params.provinceId);
   if (params?.regencyId) qs.set('regencyId', params.regencyId);
-  const res = await fetch(`/api/public/explore-stats?${qs.toString()}`);
+  const res = await fetchWithAuth(`/api/public/explore-stats?${qs.toString()}`);
   const data = (await res.json().catch(() => ({}))) as ExploreStatsResponse & { error?: string };
   if (!res.ok) {
     throw new Error(data.error || 'Gagal memuat statistik ekosistem.');
@@ -565,7 +601,7 @@ export async function fetchPublicNeeds(params?: {
   if (params?.regencyId) qs.set('regencyId', params.regencyId);
   if (params?.districtId) qs.set('districtId', params.districtId);
   if (params?.minQty && params.minQty > 0) qs.set('minQty', String(params.minQty));
-  const res = await fetch(`/api/public/needs?${qs.toString()}`);
+  const res = await fetchWithAuth(`/api/public/needs?${qs.toString()}`);
   const data = (await res.json().catch(() => ({}))) as {
     needs?: PublicNeedRecord[];
     total?: number;
@@ -610,7 +646,14 @@ export async function apiRequest<T>(
     ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
   });
 
-  const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
+  const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string } & T;
+  if (res.status === 401 && path !== '/api/me') {
+    window.dispatchEvent(
+      new CustomEvent('sl-session-expired', {
+        detail: { message: data.error || 'Sesi masukmu sudah berakhir. Silakan masuk kembali ya.' },
+      }),
+    );
+  }
   if (!res.ok) {
     throw new Error(
       data.error ||
@@ -754,6 +797,40 @@ export interface AgentChatResponse {
   toolCallCount?: number;
   approvalActionId?: string | null;
   usedLlm?: boolean;
+  compatibilityMatches?: CompatibilityMatchResult[];
+  multiSupplierSuggestion?: MultiSupplierSuggestion | null;
+}
+
+export interface CompatibilityMatchApiResponse {
+  requirement: CompatibilityRequirement;
+  weights: CompatibilityWeights;
+  tiers: ScoreTierConfig[];
+  totalEvaluated: number;
+  matches: CompatibilityMatchResult[];
+  multiSupplierSuggestion: MultiSupplierSuggestion | null;
+  hasMissingDataResults: boolean;
+  aiOverview: string;
+  usedLlm: boolean;
+  providerLabel: string;
+  isLiveDb: boolean;
+}
+
+export async function runCompatibilityMatch(
+  payload: CompatibilityRequirement & { sortBy?: CompatibilitySortMode },
+): Promise<CompatibilityMatchApiResponse> {
+  const res = await fetchWithAuth('/api/public/compatibility/match', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json().catch(() => ({}))) as CompatibilityMatchApiResponse & {
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(
+      data.error || 'Belum dapat menghitung skor kecocokan material saat ini.',
+    );
+  }
+  return data;
 }
 
 export interface ProfileSummaryResponse {

@@ -265,7 +265,7 @@ export const SORTING_CLASSES: SortingClassDefinition[] = [
     label: 'REUSABLE',
     shortLabel: 'Siap Pakai Ulang',
     description: 'Barang masih layak digunakan kembali tanpa perbaikan besar.',
-    bg: '#4A9684',
+    bg: '#287A70',
     text: '#FFFFFF',
     allowNormalDistribution: true,
   },

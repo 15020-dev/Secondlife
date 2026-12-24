@@ -26,10 +26,15 @@ import {
   savedItems,
   itemInquiries,
 } from './src/db/schema.ts';
-import { resolveUserContext, type AuthRequest } from './src/middleware/auth.ts';
+import {
+  requireVerifiedEmail,
+  resolveUserContext,
+  type AuthRequest,
+} from './src/middleware/auth.ts';
 import { adminAuth } from './src/lib/firebase-admin.ts';
 import { productionRouter } from './src/server/productionRoutes.ts';
 import { smartMaterialRouter } from './src/server/smartMaterialRoutes.ts';
+import { intelligenceRouter } from './src/server/intelligenceRoutes.ts';
 import { createLocationRouter } from './src/server/locationRoutes.ts';
 import {
   getRegionDirectoryCache,
@@ -63,6 +68,14 @@ import {
 import { AGENT_TOOL_REGISTRY } from './src/server/agent/tools.ts';
 import type { AgentConversationState } from './src/server/ruleBasedAgent.ts';
 import { TRACKING_STAGES, normalizeLocation } from './src/shared/constants.ts';
+import {
+  DEFAULT_COMPATIBILITY_WEIGHTS,
+  SCORE_TIERS,
+  evaluateMaterialCompatibilityBatch,
+  parseCompatibilityPrompt,
+  type CompatibilitySortMode,
+  type ScoringMaterialInput,
+} from './src/shared/compatibilityEngine.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -80,6 +93,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use('/api', createRateLimiter({ windowMs: 60_000, max: 180, keyPrefix: 'global' }));
 app.use(productionRouter);
 app.use(smartMaterialRouter);
+app.use(intelligenceRouter);
 
 async function resolveOptionalAuthUser(req: Request) {
   try {
@@ -88,6 +102,13 @@ async function resolveOptionalAuthUser(req: Request) {
     const token = header.slice('Bearer '.length).trim();
     if (!token) return null;
     const decoded = await adminAuth.verifyIdToken(token);
+    const signInProvider =
+      decoded.firebase && typeof decoded.firebase === 'object'
+        ? String((decoded.firebase as { sign_in_provider?: unknown }).sign_in_provider || '')
+        : '';
+    if (signInProvider === 'password' && !decoded.email_verified) {
+      return null;
+    }
     const [row] = await db
       .select({ id: users.id, isAdmin: users.isAdmin, name: users.name, isActive: users.isActive })
       .from(users)
@@ -185,7 +206,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', agentMode: providerStatus.mode, providerStatus });
 });
 
-app.get('/api/public/impact', async (_req: Request, res: Response) => {
+app.get('/api/public/impact', resolveUserContext, requireVerifiedEmail, async (_req: Request, res: Response) => {
   try {
     const [matAgg] = await db
       .select({
@@ -265,15 +286,238 @@ app.post('/api/public/contact', async (req: Request, res: Response) => {
 });
 
 // Status AI Assistant publik (jujur: DeepSeek aktif atau discovery lokal)
-app.get('/api/public/agent/status', (_req: Request, res: Response) => {
+app.get('/api/public/agent/status', resolveUserContext, requireVerifiedEmail, (_req: Request, res: Response) => {
   res.json({
     providerStatus: getAgentProviderStatus(),
   });
 });
 
+// Helper aman untuk memuat material nyata publik bagi mesin Compatibility Score (tanpa demo/draft/PII)
+async function loadPublicScoringMaterials(locationFilter?: string): Promise<ScoringMaterialInput[]> {
+  const rows = await db
+    .select({
+      id: materials.id,
+      ownerId: materials.ownerId,
+      ownerName: users.name,
+      ownerOrg: users.organization,
+      name: materials.name,
+      category: materials.category,
+      materialType: materials.materialType,
+      color: materials.color,
+      condition: materials.condition,
+      quantity: materials.quantity,
+      unit: materials.unit,
+      location: materials.location,
+      provinceId: materials.provinceId,
+      regencyId: materials.regencyId,
+      availabilityStatus: materials.availabilityStatus,
+      isFree: materials.isFree,
+      priceAmount: materials.priceAmount,
+      imageUrl: materials.imageUrl,
+      description: materials.description,
+      cleanliness: materials.cleanliness,
+      qualityGrade: materials.qualityGrade,
+      listingGroup: materials.listingGroup,
+      createdAt: materials.createdAt,
+    })
+    .from(materials)
+    .innerJoin(users, eq(materials.ownerId, users.id))
+    .where(
+      and(
+        eq(materials.isDemo, false),
+        eq(materials.isDraft, false),
+        eq(users.isDemo, false),
+        eq(users.isActive, true),
+        sql`${materials.quantity} >= 0`,
+      ),
+    )
+    .orderBy(desc(materials.createdAt))
+    .limit(150);
+
+  const regionCache = await getRegionDirectoryCache();
+  const provNameMap = new Map(regionCache.provinces.map((p) => [p.id, p.name]));
+  const regInfoMap = new Map(regionCache.regencies.map((r) => [r.id, r]));
+
+  const locRaw = (locationFilter || '').trim().toLowerCase();
+  const filterByLoc =
+    locRaw &&
+    locRaw !== 'semua' &&
+    locRaw !== 'semua lokasi' &&
+    locRaw !== 'all_kalimantan' &&
+    locRaw !== 'kalimantan';
+
+  return rows
+    .filter((r) => {
+      if (!filterByLoc) return true;
+      if (/^6[1-5]$/.test(locRaw)) return r.provinceId === locRaw;
+      if (/^6[1-5]\.\d{2}$/.test(locRaw)) return r.regencyId === locRaw;
+      const regName = r.regencyId ? regInfoMap.get(r.regencyId)?.name.toLowerCase() || '' : '';
+      const provName = r.provinceId ? provNameMap.get(r.provinceId)?.toLowerCase() || '' : '';
+      const normReq = normalizeLocation(locRaw) || locRaw;
+      const normItem = normalizeLocation(r.location) || r.location.toLowerCase();
+      return normItem === normReq || regName.includes(locRaw) || provName.includes(locRaw);
+    })
+    .map((r) => {
+      const reg = r.regencyId ? regInfoMap.get(r.regencyId) : undefined;
+      const provName = r.provinceId ? provNameMap.get(r.provinceId) || '' : '';
+      return {
+        id: r.id,
+        ownerId: r.ownerId,
+        ownerName: r.ownerName,
+        ownerOrg: r.ownerOrg || '',
+        name: r.name,
+        category: r.category,
+        materialType: r.materialType,
+        color: r.color,
+        condition: r.condition,
+        quantity: r.quantity,
+        unit: r.unit,
+        location: r.location,
+        publicAreaLabel: reg ? `${reg.name}${provName ? `, ${provName}` : ''}` : r.location,
+        availabilityStatus: r.availabilityStatus,
+        isFree: r.isFree,
+        priceAmount: r.priceAmount,
+        imageUrl: r.imageUrl,
+        description: r.description,
+        cleanliness: r.cleanliness,
+        qualityGrade: r.qualityGrade,
+        listingGroup: r.listingGroup,
+        createdAt: r.createdAt,
+      };
+    });
+}
+
+// Endpoint publik AI Compatibility Score — 100% deterministik dari PostgreSQL nyata
+const compatibilityLimiter = createRateLimiter({ windowMs: 60_000, max: 40, keyPrefix: 'compat' });
+const compatibilityMatchSchema = z.object({
+  materialType: z.string().trim().min(1).max(80),
+  customMaterialType: z.string().trim().max(80).optional().default(''),
+  preferredColor: z.string().trim().min(1).max(60),
+  colorQuery: z.string().trim().max(60).optional().default(''),
+  condition: z.string().trim().min(1).max(60),
+  requiredQuantity: z.coerce.number().positive('Jumlah kebutuhan harus lebih dari 0.').max(10000),
+  unit: z.string().trim().max(20).optional().default('meter'),
+  additionalRequirements: z.string().trim().max(1000).optional().default(''),
+  location: z.string().trim().max(80).optional().default('semua'),
+  sortBy: z.enum(['compatibility', 'quantity', 'condition', 'color', 'recent']).optional().default('compatibility'),
+});
+
+app.post('/api/public/compatibility/match', resolveUserContext, requireVerifiedEmail, compatibilityLimiter, async (req: Request, res: Response) => {
+  try {
+    const parsed = compatibilityMatchSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Mohon lengkapi spesifikasi kebutuhan material dengan benar.',
+      });
+      return;
+    }
+
+    const input = parsed.data;
+    const candidates = await loadPublicScoringMaterials(input.location);
+    const evaluation = evaluateMaterialCompatibilityBatch(
+      {
+        materialType: input.materialType,
+        customMaterialType: input.customMaterialType || undefined,
+        preferredColor: input.preferredColor,
+        colorQuery: input.colorQuery || undefined,
+        condition: input.condition,
+        requiredQuantity: input.requiredQuantity,
+        unit: input.unit || 'meter',
+        additionalRequirements: input.additionalRequirements || undefined,
+        location: input.location || 'semua',
+      },
+      candidates,
+      {
+        sortBy: input.sortBy as CompatibilitySortMode,
+        weights: DEFAULT_COMPATIBILITY_WEIGHTS,
+      },
+    );
+
+    const providerStatus = getAgentProviderStatus();
+    const effectiveType =
+      input.materialType === 'Other' && input.customMaterialType
+        ? input.customMaterialType
+        : input.materialType;
+    const effectiveColor = input.colorQuery || input.preferredColor;
+
+    const deterministicOverview = (() => {
+      if (evaluation.totalEvaluated === 0) {
+        return `Saat ini belum ada material aktif di database publik Second Life untuk wilayah ${
+          input.location && input.location !== 'semua' ? input.location : 'Kalimantan'
+        }. Kami tidak membuat rekomendasi palsu — tambahkan listing material pertama atau simpan kebutuhan "${effectiveType}" (${input.requiredQuantity} meter) agar langsung terhubung saat supplier tersedia.`;
+      }
+      const top = evaluation.matches[0];
+      const base = `Dievaluasi ${evaluation.totalEvaluated} material nyata menggunakan bobot Material Type 30%, Color 25%, Condition 20%, dan Quantity 25%. Hasil tertinggi adalah "${top.materialName}" (${top.compatibilityScore}% · ${top.tier.label}).`;
+      const missingNote = evaluation.hasMissingDataResults
+        ? ' Beberapa material memiliki atribut "Data belum tersedia" sehingga skornya disesuaikan dan tidak dianggap cocok 100%.'
+        : '';
+      const multiNote = evaluation.multiSupplierSuggestion?.canSuggest
+        ? ` ${evaluation.multiSupplierSuggestion.explanation}`
+        : '';
+      return `${base}${missingNote}${multiNote}`;
+    })();
+
+    let aiOverview = deterministicOverview;
+    let usedLlm = false;
+    const llmCfg = getDeepSeekConfig();
+    if (llmCfg) {
+      try {
+        const snapshot =
+          evaluation.matches.length > 0
+            ? evaluation.matches
+                .slice(0, 5)
+                .map(
+                  (m, i) =>
+                    `${i + 1}. ${m.materialName} (${m.supplierName}) | Skor: ${m.compatibilityScore}% (${m.tier.label}) | Jenis: ${m.breakdown.materialType.score ?? 'Data belum tersedia'} | Warna: ${m.breakdown.color.score ?? 'Data belum tersedia'} | Kondisi: ${m.breakdown.condition.score ?? 'Data belum tersedia'} | Kuantitas: ${m.breakdown.quantity.score ?? 'Data belum tersedia'} (tersedia ${m.availableQuantity} ${m.unit}${m.shortfallMeters ? `, kurang ${m.shortfallMeters} m` : ''})`,
+                )
+                .join('\n')
+            : '(0 material aktif ditemukan di database PostgreSQL.)';
+
+        const llmRes = await callDeepSeekChat({
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Kamu adalah Second Life AI Analyst. Tugasmu HANYA menjelaskan hasil perhitungan AI Compatibility Score yang SUDAH dihitung secara deterministik dari database nyata. JANGAN PERNAH mengubah skor, mengarang material baru, atau menyebut stok fiktif. Tulis ringkas (2-3 kalimat), hangat, jujur, dan transparan dalam Bahasa Indonesia.',
+            },
+            {
+              role: 'user',
+              content: `Kebutuhan UMKM: ${effectiveType}, warna ${effectiveColor}, kondisi ${input.condition}, jumlah ${input.requiredQuantity} meter${input.additionalRequirements ? `, catatan: "${input.additionalRequirements}"` : ''}.\nData skor aktual:\n${snapshot}${evaluation.multiSupplierSuggestion?.canSuggest ? `\nSaran multi-supplier (read-only): ${evaluation.multiSupplierSuggestion.explanation}` : ''}`,
+            },
+          ],
+          temperature: 0.25,
+        });
+        if (llmRes.content?.trim()) {
+          aiOverview = llmRes.content.trim();
+          usedLlm = true;
+        }
+      } catch (err) {
+        console.warn('Compatibility AI overview fallback:', err instanceof Error ? err.message : err);
+      }
+    }
+
+    res.json({
+      requirement: evaluation.requirement,
+      weights: evaluation.weights,
+      tiers: SCORE_TIERS,
+      totalEvaluated: evaluation.totalEvaluated,
+      matches: evaluation.matches,
+      multiSupplierSuggestion: evaluation.multiSupplierSuggestion,
+      hasMissingDataResults: evaluation.hasMissingDataResults,
+      aiOverview,
+      usedLlm,
+      providerLabel: usedLlm ? providerStatus.label : 'Mesin Skor Deterministik Second Life',
+      isLiveDb: true,
+    });
+  } catch (error) {
+    console.error('Gagal menghitung AI Compatibility Score:', error);
+    res.status(500).json({ error: 'Terjadi kesalahan saat menghitung kecocokan material.' });
+  }
+});
+
 // Chat AI Assistant publik read-only (hanya membaca katalog nyata non-demo, tanpa PII/telepon, tanpa tulis DB)
 const publicAgentLimiter = createRateLimiter({ windowMs: 60_000, max: 25 });
-app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res: Response) => {
+app.post('/api/public/agent/chat', resolveUserContext, requireVerifiedEmail, publicAgentLimiter, async (req: Request, res: Response) => {
   try {
     const schema = z.object({
       message: z.string().trim().min(1, 'Tulis pertanyaanmu terlebih dahulu.').max(600),
@@ -409,11 +653,35 @@ app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res:
             ? 'Service'
             : 'Textile, Organic & Service';
 
+    // Deteksi pertanyaan spesifikasi material untuk menjalankan mesin AI Compatibility Score secara deterministik
+    const parsedCompat = parseCompatibilityPrompt(rawMsg);
+    let compatEval: ReturnType<typeof evaluateMaterialCompatibilityBatch> | null = null;
+    if (parsedCompat.isMatchQuery && parsedCompat.requirement) {
+      const scoringPool = await loadPublicScoringMaterials(locNeedle || 'semua');
+      compatEval = evaluateMaterialCompatibilityBatch(
+        parsedCompat.requirement,
+        scoringPool,
+        { sortBy: 'compatibility', weights: DEFAULT_COMPATIBILITY_WEIGHTS },
+      );
+      detectedCategory = 'TEXTILE';
+    }
+
     const providerStatus = getAgentProviderStatus();
     let reply = '';
     let usedLlm = false;
 
     const deterministicSummary = (() => {
+      if (compatEval && parsedCompat.requirement) {
+        const req = parsedCompat.requirement;
+        if (compatEval.totalEvaluated === 0) {
+          return `Saya sudah menjalankan perhitungan AI Compatibility Score untuk kebutuhan ${req.requiredQuantity} meter ${req.materialType}${req.colorQuery ? ` warna ${req.colorQuery}` : ''} (kondisi ${req.condition}) di ${detectedLocationLabel}. Saat ini belum ada material aktif di database publik Second Life sehingga belum ada skor yang dapat dihitung. Kamu bisa membuka "Find Your Material Match", mendaftarkan material, atau menyimpan kebutuhanmu setelah masuk.`;
+        }
+        const top = compatEval.matches[0];
+        const multiText = compatEval.multiSupplierSuggestion?.canSuggest
+          ? ` ${compatEval.multiSupplierSuggestion.explanation}`
+          : '';
+        return `Berdasarkan AI Compatibility Score dari ${compatEval.totalEvaluated} material nyata, rekomendasi terbaik adalah "${top.materialName}" (${top.compatibilityScore}% · ${top.tier.label}). ${top.summaryExplanation}${multiText}`;
+      }
       if (matchedItems.length > 0) {
         const names = matchedItems.slice(0, 3).map((m) => `"${m.name}"`).join(', ');
         return `Saya menemukan ${matchedItems.length} listing nyata di kategori ${categoryLabel} (${detectedLocationLabel}), termasuk ${names}. Kamu bisa membuka detailnya langsung di bawah atau menyaring lebih lanjut di halaman Explore.`;
@@ -436,22 +704,38 @@ app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res:
     const llmCfg = getDeepSeekConfig();
     if (llmCfg) {
       try {
-        const dbSnapshot = matchedItems.length > 0
-          ? matchedItems.map((m) => `- ${m.name} | ${m.listingGroup} | ${m.category} | ${m.quantity} ${m.unit} | ${m.location} | ${m.isFree ? 'Gratis' : `Rp ${m.priceAmount ?? 0}`}`).join('\n')
-          : `(Tidak ada listing publik cocok. Total listing aktif di DB: ${liveRows.length}. Kebutuhan terbuka: ${openNeedsCount}.)`;
+        const compatSnapshot =
+          compatEval && parsedCompat.requirement
+            ? compatEval.matches.length > 0
+              ? `HASIL AI COMPATIBILITY SCORE AKTUAL (Dihitung Deterministik — JANGAN ubah angkanya!):\nKebutuhan: ${parsedCompat.requirement.requiredQuantity} meter ${parsedCompat.requirement.materialType}, warna ${parsedCompat.requirement.colorQuery || parsedCompat.requirement.preferredColor}, kondisi ${parsedCompat.requirement.condition}\n${compatEval.matches
+                  .slice(0, 4)
+                  .map(
+                    (m, i) =>
+                      `${i + 1}. ${m.materialName} (${m.supplierName}) — ${m.compatibilityScore}% (${m.tier.label}) | Jenis: ${m.breakdown.materialType.score ?? 'Data belum tersedia'} | Warna: ${m.breakdown.color.score ?? 'Data belum tersedia'} | Kondisi: ${m.breakdown.condition.score ?? 'Data belum tersedia'} | Kuantitas: ${m.breakdown.quantity.score ?? 'Data belum tersedia'} (tersedia ${m.availableQuantity} ${m.unit}${m.shortfallMeters ? `, kurang ${m.shortfallMeters} m` : ''})`,
+                  )
+                  .join('\n')}${compatEval.multiSupplierSuggestion?.canSuggest ? `\nSaran multi-supplier: ${compatEval.multiSupplierSuggestion.explanation}` : ''}`
+              : `HASIL AI COMPATIBILITY SCORE AKTUAL: 0 listing aktif ditemukan di PostgreSQL untuk kebutuhan ${parsedCompat.requirement.requiredQuantity} meter ${parsedCompat.requirement.materialType} (${parsedCompat.requirement.colorQuery || parsedCompat.requirement.preferredColor}, kondisi ${parsedCompat.requirement.condition}). Jelaskan jujur tanpa membuat skor atau produk fiktif.`
+            : '';
+
+        const dbSnapshot = compatSnapshot
+          ? compatSnapshot
+          : matchedItems.length > 0
+            ? matchedItems.map((m) => `- ${m.name} | ${m.listingGroup} | ${m.category} | ${m.quantity} ${m.unit} | ${m.location} | ${m.isFree ? 'Gratis' : `Rp ${m.priceAmount ?? 0}`}`).join('\n')
+            : `(Tidak ada listing publik cocok. Total listing aktif di DB: ${liveRows.length}. Kebutuhan terbuka: ${openNeedsCount}.)`;
+
         const llmRes = await callDeepSeekChat({
           messages: [
             {
               role: 'system',
               content:
-                'Kamu adalah Second Life AI Agent, asisten ekosistem keberlanjutan (Textile, Organic, Service) di Samarinda & Kalimantan. Jawab hangat, ringkas (maksimal 3 kalimat), dalam bahasa yang dipakai pengguna (Bahasa Indonesia atau Inggris). WAJIB hanya merujuk data database yang diberikan. JANGAN pernah mengarang produk, harga, rating, atau ketersediaan palsu.',
+                'Kamu adalah Second Life AI Agent, asisten ekosistem keberlanjutan (Textile, Organic, Service) di Samarinda & Kalimantan. Jawab hangat, ringkas (maksimal 3 kalimat), dalam bahasa yang dipakai pengguna (Bahasa Indonesia atau Inggris). WAJIB hanya merujuk data database dan skor Compatibility Score deterministik yang diberikan. JANGAN pernah mengarang produk, skor, harga, rating, atau ketersediaan palsu.',
             },
             {
               role: 'user',
               content: `Pertanyaan: "${rawMsg}"\nKategori terdeteksi: ${categoryLabel}\nLokasi: ${detectedLocationLabel}\nData database nyata:\n${dbSnapshot}`,
             },
           ],
-          temperature: 0.4,
+          temperature: 0.35,
         });
         if (llmRes.content?.trim()) {
           reply = llmRes.content.trim();
@@ -464,39 +748,51 @@ app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res:
 
     if (!reply) reply = deterministicSummary;
 
-    const actions: Array<{ label: string; target: 'category' | 'map' | 'materials' | 'agent_full'; group?: 'ITEMS' | 'FOOD' | 'SERVICE' }> = [];
+    const actions: Array<{ label: string; target: 'category' | 'map' | 'materials' | 'compatibility' | 'agent_full'; group?: 'ITEMS' | 'FOOD' | 'SERVICE' }> = [];
+    if (compatEval) {
+      actions.push({ label: 'Buka Find Your Material Match', target: 'compatibility' });
+    }
     if (detectedCategory === 'TEXTILE') {
-      actions.push({ label: 'Explore Textile', target: 'category', group: 'ITEMS' });
+      actions.push({ label: 'Jelajahi Textile', target: 'category', group: 'ITEMS' });
     } else if (detectedCategory === 'ORGANIC') {
-      actions.push({ label: 'Explore Organic', target: 'category', group: 'FOOD' });
+      actions.push({ label: 'Jelajahi Organic', target: 'category', group: 'FOOD' });
     } else if (detectedCategory === 'SERVICE') {
-      actions.push({ label: 'Explore Service', target: 'category', group: 'SERVICE' });
+      actions.push({ label: 'Jelajahi Service', target: 'category', group: 'SERVICE' });
     } else {
-      actions.push({ label: 'Explore Textile', target: 'category', group: 'ITEMS' });
-      actions.push({ label: 'Explore Organic', target: 'category', group: 'FOOD' });
-      actions.push({ label: 'Explore Service', target: 'category', group: 'SERVICE' });
+      actions.push({ label: 'Jelajahi Textile', target: 'category', group: 'ITEMS' });
+      actions.push({ label: 'Jelajahi Organic', target: 'category', group: 'FOOD' });
+      actions.push({ label: 'Jelajahi Service', target: 'category', group: 'SERVICE' });
     }
     if (matchedItems.length === 0) {
-      actions.push({ label: 'Add Listing', target: 'materials' });
+      actions.push({ label: 'Tambah Listing', target: 'materials' });
     }
+
+    const rawFollowUps =
+      detectedCategory === 'TEXTILE'
+        ? ['Saya membutuhkan 5 meter kain katun berwarna biru dengan kondisi baik.', 'Temukan produk organik.', 'Rekomendasikan layanan di Samarinda.']
+        : detectedCategory === 'ORGANIC'
+          ? ['Carikan produk tekstil lokal.', 'Rekomendasikan layanan di Samarinda.']
+          : ['Carikan produk tekstil lokal.', 'Saya membutuhkan 5 meter kain katun berwarna biru dengan kondisi baik.', 'Bantu saya menemukan peluang usaha.'];
+    const normalizedUserMsg = rawMsg.trim().toLowerCase();
+    const followUpSuggestions = rawFollowUps
+      .filter((s) => s.trim().toLowerCase() !== normalizedUserMsg)
+      .slice(0, 2);
 
     res.json({
       reply,
       usedLlm,
       providerMode: usedLlm ? providerStatus.mode : 'rule-based-local',
-      providerLabel: usedLlm ? providerStatus.label : 'Database Discovery (Local)',
+      providerLabel: usedLlm ? providerStatus.label : 'Pencarian Database Lokal',
       detectedCategory,
       detectedLocation: detectedLocationLabel,
       totalLiveListings: liveRows.length,
       openNeedsCount,
       items: matchedItems,
+      compatibilityRequirement: compatEval ? parsedCompat.requirement : null,
+      compatibilityMatches: compatEval ? compatEval.matches.slice(0, 4) : [],
+      multiSupplierSuggestion: compatEval?.multiSupplierSuggestion ?? null,
       actions,
-      followUpSuggestions:
-        detectedCategory === 'TEXTILE'
-          ? ['Discover organic products near me.', 'Find trusted local services.']
-          : detectedCategory === 'ORGANIC'
-            ? ['Find sustainable textile products.', 'Find trusted local services.']
-            : ['Find sustainable textile products.', 'Discover organic products near me.'],
+      followUpSuggestions,
     });
   } catch (error) {
     console.error('Gagal memproses public AI agent chat:', error);
@@ -505,7 +801,7 @@ app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res:
 });
 
 // Katalog publik komunitas (hanya data nyata pengguna aktif, tanpa nomor telepon)
-app.get('/api/public/catalog', async (req: Request, res: Response) => {
+app.get('/api/public/catalog', resolveUserContext, requireVerifiedEmail, async (req: Request, res: Response) => {
   try {
     const group = String(req.query['group'] || '').trim().toUpperCase();
     const category = String(req.query['category'] || '').trim();

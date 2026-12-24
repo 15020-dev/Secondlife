@@ -40,6 +40,7 @@ export type NavTab =
   | 'category'
   | 'overview'
   | 'materials'
+  | 'compatibility'
   | 'intelligence'
   | 'requests'
   | 'agent'
@@ -51,6 +52,7 @@ export type NavTab =
   | 'profile'
   | 'settings'
   | 'map'
+  | 'supplier'
   | 'admin'
   | 'faq';
 
@@ -78,13 +80,13 @@ const PRIMARY_NAV: Array<{
   icon: React.FC<{ className?: string }>;
   matchTabs: NavTab[];
 }> = [
-  { id: 'home', label: 'Home', mobileLabel: 'Home', icon: Home, matchTabs: ['home'] },
+  { id: 'home', label: 'Beranda', mobileLabel: 'Beranda', icon: Home, matchTabs: ['home'] },
   {
     id: 'explore',
-    label: 'Explore',
-    mobileLabel: 'Explore',
+    label: 'Jelajahi',
+    mobileLabel: 'Jelajahi',
     icon: Compass,
-    matchTabs: ['category', 'map'],
+    matchTabs: ['category', 'map', 'supplier'],
   },
   {
     id: 'ai',
@@ -95,15 +97,15 @@ const PRIMARY_NAV: Array<{
   },
   {
     id: 'favorites',
-    label: 'Favorites',
-    mobileLabel: 'Saved',
+    label: 'Tersimpan',
+    mobileLabel: 'Tersimpan',
     icon: Heart,
     matchTabs: ['saved'],
   },
   {
     id: 'profile',
-    label: 'Profile',
-    mobileLabel: 'Profile',
+    label: 'Profil',
+    mobileLabel: 'Profil',
     icon: User,
     matchTabs: ['profile', 'settings', 'activity'],
   },
@@ -120,7 +122,7 @@ const CATEGORY_QUICK_ITEMS: Array<{
   {
     group: 'ITEMS',
     title: 'Textile',
-    subtitle: 'Wear Your Story — sisa kain, pakaian & material kreatif',
+    subtitle: 'Sisa kain, pakaian & inspirasi fashion berkelanjutan',
     icon: Shirt,
     bg: 'bg-gradient-to-br from-[#287A70] to-[#17675F]',
     text: 'text-white',
@@ -128,7 +130,7 @@ const CATEGORY_QUICK_ITEMS: Array<{
   {
     group: 'FOOD',
     title: 'Organic',
-    subtitle: 'Pure & Healthy — pangan layak & bahan organik terpisah',
+    subtitle: 'Pangan layak & bahan organik terpisah untuk kehidupan sehat',
     icon: Leaf,
     bg: 'bg-gradient-to-br from-[#D9AEBB] to-[#A46578]',
     text: 'text-white',
@@ -136,7 +138,7 @@ const CATEGORY_QUICK_ITEMS: Array<{
   {
     group: 'SERVICE',
     title: 'Service',
-    subtitle: 'Always for You — penjahit, perbaikan & upcycling lokal',
+    subtitle: 'Penjahit, perbaikan, upcycling & keahlian lokal',
     icon: Handshake,
     bg: 'bg-gradient-to-br from-[#E8DFC0] to-[#A69262]',
     text: 'text-white',
@@ -148,18 +150,19 @@ const DRAWER_EXTRA_MENU: Array<{
   label: string;
   icon: React.FC<{ className?: string }>;
 }> = [
-  { id: 'materials', label: 'Add & Manage Materials', icon: PlusCircle },
-  { id: 'intelligence', label: 'AI Material Analysis', icon: Recycle },
-  { id: 'agent', label: 'Second Life AI Workspace', icon: Bot },
-  { id: 'map', label: 'Map & Directory', icon: MapPin },
-  { id: 'requests', label: 'Requests & Match', icon: Repeat },
-  { id: 'approvals', label: 'Tracking & Approvals', icon: CheckSquare },
-  { id: 'messages', label: 'Messages', icon: MessageSquare },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'overview', label: 'Summary', icon: LayoutDashboard },
-  { id: 'activity', label: 'Activity', icon: History },
-  { id: 'settings', label: 'Settings', icon: Settings },
-  { id: 'faq', label: 'FAQ & Guide', icon: HelpCircle },
+  { id: 'materials', label: 'Tambah & Kelola Material', icon: PlusCircle },
+  { id: 'compatibility', label: 'AI Compatibility Score', icon: Sparkles },
+  { id: 'intelligence', label: 'Analisis Material AI', icon: Recycle },
+  { id: 'agent', label: 'Ruang Kerja Second Life AI', icon: Bot },
+  { id: 'map', label: 'Peta & Direktori', icon: MapPin },
+  { id: 'requests', label: 'Permintaan & Kecocokan', icon: Repeat },
+  { id: 'approvals', label: 'Pelacakan & Persetujuan', icon: CheckSquare },
+  { id: 'messages', label: 'Pesan', icon: MessageSquare },
+  { id: 'notifications', label: 'Notifikasi', icon: Bell },
+  { id: 'overview', label: 'Ringkasan', icon: LayoutDashboard },
+  { id: 'activity', label: 'Aktivitas', icon: History },
+  { id: 'settings', label: 'Pengaturan', icon: Settings },
+  { id: 'faq', label: 'FAQ & Panduan', icon: HelpCircle },
 ];
 
 export function DashboardShell({
@@ -180,6 +183,27 @@ export function DashboardShell({
 }: DashboardShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  React.useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 18);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const handleConfirmLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await onLogout();
+      setLogoutConfirmOpen(false);
+      setProfileOpen(false);
+      setDrawerOpen(false);
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   const handleNav = (tab: NavTab) => {
     if (tab === 'category') {
@@ -222,7 +246,13 @@ export function DashboardShell({
   return (
     <div className="sl-eco-canvas min-h-screen text-[#133A35]">
       {/* Translucent Glass Sticky Header — 3 Clean Zones */}
-      <header className="sl-glass-header sticky top-0 z-30">
+      <header
+        className={`sl-glass-header sticky top-0 z-30 transition-all duration-300 ${
+          scrolled
+            ? 'border-b border-[#17675F]/14 bg-white/92 shadow-[0_8px_30px_rgba(23,103,95,0.08)] backdrop-blur-xl'
+            : 'border-b border-transparent bg-white/75 backdrop-blur-md'
+        }`}
+      >
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-3.5 sm:h-16 sm:px-6 lg:gap-8">
           {/* Zone 1: Hamburger + Brand Logo */}
           <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
@@ -238,7 +268,7 @@ export function DashboardShell({
               type="button"
               onClick={() => handleNav('home')}
               className="flex shrink-0 items-center py-1 pr-1 whitespace-nowrap transition-opacity hover:opacity-90"
-              aria-label="Second Life Home"
+              aria-label="Beranda Second Life"
             >
               <BrandLogo
                 variant="horizontal"
@@ -249,38 +279,57 @@ export function DashboardShell({
             </button>
           </div>
 
-          {/* Zone 2: 5 Clean Single-Line Navigation Links (Desktop) */}
+          {/* Zone 2: Clean Single-Line Editorial Navigation Links (Desktop) */}
           <nav
-            className="hidden items-center gap-7 md:flex"
+            className="hidden items-center gap-6 md:flex lg:gap-7"
             aria-label="Navigasi utama"
           >
-            {PRIMARY_NAV.map((item) => {
-              const isActive = item.matchTabs.includes(activeTab);
-              const isAi = item.id === 'ai';
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handlePrimaryNavClick(item.id)}
-                  className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap py-1.5 text-sm font-semibold transition-colors ${
-                    isAi
-                      ? 'text-[#17675F] hover:text-[#287A70]'
-                      : isActive
-                        ? 'text-[#17675F]'
-                        : 'text-[#4B635E] hover:text-[#17675F]'
+            {[
+              { label: 'Beranda', active: activeTab === 'home', onClick: () => handleNav('home') },
+              {
+                label: 'Textile',
+                active: activeTab === 'category' && selectedGroup === 'ITEMS',
+                onClick: () => handleGroupNav('ITEMS'),
+              },
+              {
+                label: 'Organic',
+                active: activeTab === 'category' && selectedGroup === 'FOOD',
+                onClick: () => handleGroupNav('FOOD'),
+              },
+              {
+                label: 'Service',
+                active: activeTab === 'category' && selectedGroup === 'SERVICE',
+                onClick: () => handleGroupNav('SERVICE'),
+              },
+              {
+                label: 'AI Agent',
+                active: activeTab === 'agent',
+                isAi: true,
+                onClick: () => (onOpenAiAssistant ? onOpenAiAssistant() : handleNav('agent')),
+              },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={item.onClick}
+                className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap py-1.5 text-sm font-semibold transition-colors ${
+                  item.isAi
+                    ? 'text-[#17675F] hover:text-[#287A70]'
+                    : item.active
+                      ? 'text-[#17675F]'
+                      : 'text-[#4B635E] hover:text-[#17675F]'
+                }`}
+              >
+                {item.isAi && <Sparkles className="h-3.5 w-3.5 text-[#287A70]" aria-hidden="true" />}
+                {item.label}
+                <span
+                  aria-hidden="true"
+                  className={`absolute right-0 -bottom-0.5 left-0 h-[2px] rounded-full bg-[#17675F] transition-all duration-200 ${
+                    item.active ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
                   }`}
-                >
-                  {isAi && <Sparkles className="h-3.5 w-3.5 text-[#287A70]" aria-hidden="true" />}
-                  {item.label}
-                  <span
-                    aria-hidden="true"
-                    className={`absolute right-0 -bottom-0.5 left-0 h-[2.5px] rounded-full bg-[#287A70] transition-all duration-200 ${
-                      isActive ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
-                    }`}
-                  />
-                </button>
-              );
-            })}
+                />
+              </button>
+            ))}
           </nav>
 
           {/* Zone 3: Notification Bell + Profile Avatar */}
@@ -338,8 +387,8 @@ export function DashboardShell({
                   {user ? userInitial : <User className="h-4 w-4" strokeWidth={2.2} />}
                 </span>
               )}
-              <span className="hidden max-w-[92px] truncate whitespace-nowrap text-xs font-bold text-[#17675F] lg:inline">
-                {user ? user.name.split('—')[0].trim().split(' ')[0] : 'Sign In'}
+              <span className="hidden max-w-[100px] truncate whitespace-nowrap text-xs font-bold text-[#17675F] lg:inline">
+                {user ? user.name.split('—')[0].trim().split(' ')[0] : 'Masuk'}
               </span>
             </button>
 
@@ -359,7 +408,7 @@ export function DashboardShell({
                       {user.email}
                     </p>
                     <p className="mt-1 text-[11px] font-semibold text-[#287A70]">
-                      {user.emailVerified ? 'Verified account' : 'Registered member'}
+                      {user.emailVerified ? 'Akun terverifikasi' : 'Anggota terdaftar'}
                       {user.isAdmin ? ' · Admin' : ''}
                     </p>
                   </div>
@@ -373,7 +422,7 @@ export function DashboardShell({
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#133A35] hover:bg-[#DDF1EA]/60"
                     >
-                      <User className="h-4 w-4 text-[#287A70]" /> Profile
+                      <User className="h-4 w-4 text-[#287A70]" /> Profil
                     </button>
                     <button
                       type="button"
@@ -383,7 +432,7 @@ export function DashboardShell({
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#133A35] hover:bg-[#DDF1EA]/60"
                     >
-                      <PlusCircle className="h-4 w-4 text-[#287A70]" /> My Materials
+                      <PlusCircle className="h-4 w-4 text-[#287A70]" /> Material Saya
                     </button>
                     <button
                       type="button"
@@ -394,7 +443,7 @@ export function DashboardShell({
                       className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#133A35] hover:bg-[#DDF1EA]/60"
                     >
                       <span className="flex items-center gap-2.5">
-                        <Heart className="h-4 w-4 text-[#287A70]" /> Favorites
+                        <Heart className="h-4 w-4 text-[#287A70]" /> Tersimpan
                       </span>
                       {savedCount > 0 && (
                         <span className="font-mono text-[11px] font-bold text-[#17675F] tabular-nums">
@@ -411,10 +460,10 @@ export function DashboardShell({
                       className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#133A35] hover:bg-[#DDF1EA]/60"
                     >
                       <span className="flex items-center gap-2.5">
-                        <MessageSquare className="h-4 w-4 text-[#287A70]" /> Messages
+                        <MessageSquare className="h-4 w-4 text-[#287A70]" /> Pesan
                       </span>
                       {unreadMessagesCount > 0 && (
-                        <span className="font-mono text-[11px] font-bold text-[#F20B63] tabular-nums">
+                        <span className="font-mono text-[11px] font-bold text-[#D12C4A] tabular-nums">
                           {unreadMessagesCount}
                         </span>
                       )}
@@ -427,7 +476,7 @@ export function DashboardShell({
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#133A35] hover:bg-[#DDF1EA]/60"
                     >
-                      <Settings className="h-4 w-4 text-[#287A70]" /> Settings
+                      <Settings className="h-4 w-4 text-[#287A70]" /> Pengaturan
                     </button>
                     <button
                       type="button"
@@ -437,7 +486,7 @@ export function DashboardShell({
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#133A35] hover:bg-[#DDF1EA]/60"
                     >
-                      <History className="h-4 w-4 text-[#287A70]" /> Activity
+                      <History className="h-4 w-4 text-[#287A70]" /> Aktivitas
                     </button>
                     {user.isAdmin && (
                       <button
@@ -448,18 +497,18 @@ export function DashboardShell({
                         }}
                         className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-[#17675F] hover:bg-[#E8DFC0]/60"
                       >
-                        <Shield className="h-4 w-4" /> Admin Dashboard
+                        <Shield className="h-4 w-4" /> Dasbor Admin
                       </button>
                     )}
                     <button
                       type="button"
-                      onClick={async () => {
-                        await onLogout();
+                      onClick={() => {
                         setProfileOpen(false);
+                        setLogoutConfirmOpen(true);
                       }}
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#D12C4A] hover:bg-[#FDE8EC]"
                     >
-                      <LogOut className="h-4 w-4" /> Sign Out
+                      <LogOut className="h-4 w-4" /> Keluar
                     </button>
                   </div>
                 </div>
@@ -502,7 +551,7 @@ export function DashboardShell({
             >
               <div className="space-y-1">
                 <p className="px-2.5 pb-1 text-[11px] font-bold tracking-wider text-[#4B635E] uppercase">
-                  Main Menu
+                  Menu Utama
                 </p>
                 {PRIMARY_NAV.map((item) => {
                   const Icon = item.icon;
@@ -530,7 +579,7 @@ export function DashboardShell({
 
               <div className="space-y-1 border-t border-[#17675F]/10 pt-4">
                 <p className="px-2.5 pb-1 text-[11px] font-bold tracking-wider text-[#4B635E] uppercase">
-                  Categories
+                  Kategori Utama
                 </p>
                 {CATEGORY_QUICK_ITEMS.map((cat) => {
                   const Icon = cat.icon;
@@ -555,7 +604,7 @@ export function DashboardShell({
 
               <div className="space-y-1 border-t border-[#17675F]/10 pt-4">
                 <p className="px-2.5 pb-1 text-[11px] font-bold tracking-wider text-[#4B635E] uppercase">
-                  Platform Tools
+                  Alat Platform
                 </p>
                 {DRAWER_EXTRA_MENU.map((item) => {
                   const Icon = item.icon;
@@ -584,7 +633,7 @@ export function DashboardShell({
                         {item.label}
                       </span>
                       {badge > 0 && (
-                        <span className="font-mono text-[11px] font-bold text-[#F20B63] tabular-nums">
+                        <span className="font-mono text-[11px] font-bold text-[#D12C4A] tabular-nums">
                           {badge}
                         </span>
                       )}
@@ -603,7 +652,7 @@ export function DashboardShell({
                     }`}
                   >
                     <Shield className="h-4 w-4 shrink-0" />
-                    Admin Dashboard
+                    Dasbor Admin
                   </button>
                 )}
               </div>
@@ -617,6 +666,30 @@ export function DashboardShell({
               <p className="mt-0.5 text-[11px] font-medium text-[#4B635E]">
                 Live. Explore. Be Yourself.
               </p>
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setLogoutConfirmOpen(true);
+                  }}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#D12C4A]/25 bg-white px-4 py-2 text-xs font-semibold text-[#A11D38] shadow-sm transition-colors hover:bg-[#FDE8EC]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Keluar dari Akun
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    onOpenAuth();
+                  }}
+                  className="mt-3 w-full rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-105"
+                >
+                  Masuk / Daftar
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -677,6 +750,61 @@ export function DashboardShell({
           })}
         </div>
       </nav>
+
+      {/* Logout Confirmation Dialog */}
+      {logoutConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#133A35]/55 p-4 backdrop-blur-sm"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="sl-logout-title"
+          aria-describedby="sl-logout-desc"
+          onClick={() => {
+            if (!loggingOut) setLogoutConfirmOpen(false);
+          }}
+        >
+          <div
+            className="animate-fade-up w-full max-w-sm overflow-hidden rounded-[26px] border border-white/75 bg-white shadow-[0_28px_72px_rgba(19,58,53,0.3)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-gradient-to-br from-[#E8F6F3] to-[#F6F3E9] px-6 pt-6 pb-5 text-center">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FDE8EC] text-[#A11D38]">
+                <LogOut className="h-5 w-5" />
+              </div>
+              <h2
+                id="sl-logout-title"
+                className="font-heading text-lg font-bold text-[#133A35]"
+              >
+                Keluar dari Second Life?
+              </h2>
+              <p
+                id="sl-logout-desc"
+                className="mt-1.5 text-xs leading-relaxed font-medium text-[#4B635E]"
+              >
+                Sesi aktifmu akan diakhiri dan data sementara pada perangkat ini akan dibersihkan.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 bg-white p-4">
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={() => setLogoutConfirmOpen(false)}
+                className="min-h-[44px] rounded-full border border-[#17675F]/18 bg-[#F4FAF8] px-4 py-2 text-sm font-semibold text-[#17675F] transition-colors hover:bg-[#DDF1EA] disabled:opacity-60"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={() => void handleConfirmLogout()}
+                className="min-h-[44px] rounded-full bg-[#A11D38] px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#8A1830] disabled:opacity-65"
+              >
+                {loggingOut ? 'Keluar...' : 'Ya, Keluar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
-import { approvalRequests, materialRequests, materials, serviceLocations } from '../../db/schema.ts';
+import { approvalRequests, materialRequests, materials, serviceLocations, users } from '../../db/schema.ts';
 import type { AppUser } from '../../middleware/auth.ts';
 import { getRegionDirectoryCache, parseKalimantanLocationsFromText } from '../locationService.ts';
 import { writeAuditLog } from '../productionHelpers.ts';
@@ -28,6 +28,14 @@ import {
   analyze_material,
   smart_match_materials,
 } from '../smartMaterialEngine.ts';
+import {
+  DEFAULT_COMPATIBILITY_WEIGHTS,
+  evaluateMaterialCompatibilityBatch,
+  parseCompatibilityPrompt,
+  type CompatibilityMatchResult,
+  type MultiSupplierSuggestion,
+  type ScoringMaterialInput,
+} from '../../shared/compatibilityEngine.ts';
 
 export interface AgentPlanStep {
   step: number;
@@ -42,6 +50,8 @@ export interface OrchestratedAgentResponse extends AgentChatResponse {
   toolCallCount: number;
   approvalActionId: string | null;
   usedLlm: boolean;
+  compatibilityMatches?: CompatibilityMatchResult[];
+  multiSupplierSuggestion?: MultiSupplierSuggestion | null;
 }
 
 function buildPlanFromResponse(
@@ -354,9 +364,114 @@ export async function runOrchestratedAgent(params: {
     }
   }
 
-  const combinedBaseReply = smartSummaryAppend
-    ? `${baseResult.reply}${smartSummaryAppend}`
-    : baseResult.reply;
+  // Deterministic AI Compatibility Score integration for authenticated agent workspace
+  let compatAppend = '';
+  let compatMatchesOut: CompatibilityMatchResult[] = [];
+  let compatMultiOut: MultiSupplierSuggestion | null = null;
+  try {
+    const parsedCompat = parseCompatibilityPrompt(params.message);
+    if (parsedCompat.isMatchQuery && parsedCompat.requirement) {
+      const cStart = Date.now();
+      const matRows = await db
+        .select({
+          id: materials.id,
+          ownerId: materials.ownerId,
+          ownerName: users.name,
+          ownerOrg: users.organization,
+          name: materials.name,
+          category: materials.category,
+          materialType: materials.materialType,
+          color: materials.color,
+          condition: materials.condition,
+          quantity: materials.quantity,
+          unit: materials.unit,
+          location: materials.location,
+          availabilityStatus: materials.availabilityStatus,
+          isFree: materials.isFree,
+          priceAmount: materials.priceAmount,
+          imageUrl: materials.imageUrl,
+          description: materials.description,
+          listingGroup: materials.listingGroup,
+          createdAt: materials.createdAt,
+        })
+        .from(materials)
+        .innerJoin(users, eq(materials.ownerId, users.id))
+        .where(
+          and(
+            eq(materials.isDemo, false),
+            eq(materials.isDraft, false),
+            eq(users.isDemo, false),
+            eq(users.isActive, true),
+          ),
+        )
+        .orderBy(desc(materials.createdAt))
+        .limit(120);
+
+      const pool: ScoringMaterialInput[] = matRows.map((r) => ({
+        ...r,
+        ownerOrg: r.ownerOrg || '',
+      }));
+      const evalRes = evaluateMaterialCompatibilityBatch(
+        parsedCompat.requirement,
+        pool,
+        { sortBy: 'compatibility', weights: DEFAULT_COMPATIBILITY_WEIGHTS },
+      );
+      compatMatchesOut = evalRes.matches.slice(0, 4);
+      compatMultiOut = evalRes.multiSupplierSuggestion;
+
+      const stepNo = baseResult.executedSteps.length + 1;
+      await recordAgentToolCall({
+        userId: params.user.id,
+        sessionId: baseResult.sessionId,
+        stepNumber: stepNo,
+        providerMode: providerStatus.mode,
+        toolName: 'evaluate_compatibility',
+        inputSummary: {
+          materialType: parsedCompat.requirement.materialType,
+          color: parsedCompat.requirement.colorQuery || parsedCompat.requirement.preferredColor,
+          condition: parsedCompat.requirement.condition,
+          requiredQuantity: parsedCompat.requirement.requiredQuantity,
+        },
+        outputSummary: {
+          totalEvaluated: evalRes.totalEvaluated,
+          topScore: evalRes.matches[0]?.compatibilityScore ?? null,
+          hasMultiSupplier: Boolean(evalRes.multiSupplierSuggestion?.canSuggest),
+        },
+        status: 'done',
+        durationMs: Date.now() - cStart,
+      });
+      baseResult.executedSteps.push({
+        stepNumber: stepNo,
+        label: 'Menjalankan AI Compatibility Score (Material 30%, Warna 25%, Kondisi 20%, Kuantitas 25%)',
+        toolName: 'evaluate_compatibility',
+        status: 'done',
+        detail:
+          evalRes.totalEvaluated > 0
+            ? `${evalRes.totalEvaluated} material dinilai secara deterministik. Skor tertinggi: ${evalRes.matches[0].compatibilityScore}%.`
+            : '0 listing aktif ditemukan di database PostgreSQL.',
+        durationMs: Date.now() - cStart,
+      });
+
+      if (evalRes.totalEvaluated === 0) {
+        compatAppend = `\n\n**AI Compatibility Score (Data Asli Database):**\nSaat ini belum ada material aktif untuk dibandingkan dengan kebutuhan ${parsedCompat.requirement.requiredQuantity} meter ${parsedCompat.requirement.materialType} (${parsedCompat.requirement.colorQuery || parsedCompat.requirement.preferredColor}, kondisi ${parsedCompat.requirement.condition}). Saya tidak membuat skor atau material fiktif.`;
+      } else {
+        const lines = compatMatchesOut.map(
+          (m, idx) =>
+            `${idx + 1}. **${m.materialName}** (${m.supplierName}) — **${m.compatibilityScore}% · ${m.tier.label}**\n   • Jenis: ${m.breakdown.materialType.score ?? 'Data belum tersedia'} | Warna: ${m.breakdown.color.score ?? 'Data belum tersedia'} | Kondisi: ${m.breakdown.condition.score ?? 'Data belum tersedia'} | Kuantitas: ${m.breakdown.quantity.score ?? 'Data belum tersedia'} (${m.availableQuantity} ${m.unit}${m.shortfallMeters ? `, kurang ${m.shortfallMeters} meter` : ''})`,
+        );
+        const multiNote = compatMultiOut?.canSuggest
+          ? `\n• Saran Multi-Supplier (read-only): ${compatMultiOut.explanation}`
+          : '';
+        compatAppend = `\n\n**Hasil AI Compatibility Score (Deterministik Database):**\n${lines.join('\n')}${multiNote}`;
+      }
+    }
+  } catch (err) {
+    console.warn('Compatibility scoring in agent orchestrator skipped:', err);
+  }
+
+  const combinedBaseReply = [baseResult.reply, smartSummaryAppend, compatAppend]
+    .filter(Boolean)
+    .join('');
 
   // Optional natural phrasing polish via configured LLM (strictly grounded in combinedBaseReply)
   const natural = await generateNaturalAgentReply({
@@ -403,6 +518,8 @@ export async function runOrchestratedAgent(params: {
     toolCallCount: baseResult.executedSteps.length,
     approvalActionId,
     usedLlm: natural.usedLlm,
+    compatibilityMatches: compatMatchesOut,
+    multiSupplierSuggestion: compatMultiOut,
   };
 }
 

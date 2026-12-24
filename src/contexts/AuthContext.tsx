@@ -1,0 +1,276 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { auth, resendVerificationEmail } from '../lib/firebase.ts';
+import { apiRequest, type ApiUser, type SessionConfig } from '../lib/api.ts';
+import { toFriendlyErrorMessage } from '../shared/constants.ts';
+
+export const USER_CACHE_PREFIX = 'secondlife_';
+export const RECENT_STORAGE_KEY = 'secondlife_recent_v1';
+export const SESSION_EXPIRED_EVENT = 'sl-session-expired';
+
+function checkNeedsEmailVerification(fbUser: User | null): boolean {
+  if (!fbUser) return false;
+  if (fbUser.emailVerified) return false;
+  const usesPassword = fbUser.providerData.some((p) => p.providerId === 'password');
+  const usesGoogle = fbUser.providerData.some((p) => p.providerId === 'google.com');
+  // Google sign-in sudah terverifikasi oleh penyedia identitas
+  if (usesGoogle) return false;
+  return usesPassword;
+}
+
+export function clearSensitiveClientCaches() {
+  try {
+    localStorage.removeItem(RECENT_STORAGE_KEY);
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(USER_CACHE_PREFIX)) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Abaikan jika browser membatasi akses storage
+  }
+  try {
+    sessionStorage.clear();
+  } catch {
+    // Abaikan
+  }
+  document.documentElement.classList.remove('sl-dark');
+}
+
+interface AuthContextValue {
+  firebaseUser: User | null;
+  session: SessionConfig | null;
+  user: ApiUser | null;
+  authReady: boolean;
+  authVerifying: boolean;
+  needsEmailVerification: boolean;
+  isFullyAuthenticated: boolean;
+  authError: string | null;
+  setUser: React.Dispatch<React.SetStateAction<ApiUser | null>>;
+  setAuthError: (msg: string | null) => void;
+  setAuthFlowBusy: (busy: boolean) => void;
+  syncBackendUser: (activeSession?: SessionConfig, options?: { silent?: boolean }) => Promise<ApiUser | null>;
+  refreshEmailVerification: () => Promise<{ verified: boolean; message: string }>;
+  resendVerification: () => Promise<void>;
+  signOutAndClear: (options?: { reason?: string; replaceToLogin?: boolean }) => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [session, setSession] = useState<SessionConfig | null>(null);
+  const [user, setUser] = useState<ApiUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authVerifying, setAuthVerifying] = useState(false);
+  const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  // Mencegah onAuthStateChanged balapan saat registrasi/login sedang menyimpan profil ke backend
+  const authFlowBusyRef = useRef(false);
+  const signOutLockRef = useRef(false);
+
+  const setAuthFlowBusy = useCallback((busy: boolean) => {
+    authFlowBusyRef.current = busy;
+  }, []);
+
+  const signOutAndClear = useCallback(
+    async (options?: { reason?: string; replaceToLogin?: boolean }) => {
+      if (signOutLockRef.current) return;
+      signOutLockRef.current = true;
+      try {
+        await signOut(auth).catch(() => undefined);
+        clearSensitiveClientCaches();
+        setFirebaseUser(null);
+        setSession(null);
+        setUser(null);
+        setNeedsEmailVerification(false);
+        setAuthError(options?.reason ?? null);
+        if (options?.replaceToLogin !== false && window.location.pathname !== '/login') {
+          window.history.replaceState(null, '', '/login');
+        }
+      } finally {
+        signOutLockRef.current = false;
+      }
+    },
+    [],
+  );
+
+  const syncBackendUser = useCallback(
+    async (
+      activeSession: SessionConfig = { mode: 'live' },
+      options?: { silent?: boolean },
+    ): Promise<ApiUser | null> => {
+      if (!options?.silent) setAuthVerifying(true);
+      try {
+        const me = await apiRequest<{ user: ApiUser }>(activeSession, '/api/me');
+        setUser(me.user);
+        setSession(activeSession);
+        const currentFb = auth.currentUser;
+        if (currentFb) {
+          setFirebaseUser(currentFb);
+          setNeedsEmailVerification(checkNeedsEmailVerification(currentFb));
+        }
+        return me.user;
+      } catch (err) {
+        const friendly = toFriendlyErrorMessage(
+          err,
+          'Sesi akunmu belum bisa diverifikasi. Silakan masuk kembali ya.',
+        );
+        await signOutAndClear({ reason: friendly, replaceToLogin: false });
+        return null;
+      } finally {
+        if (!options?.silent) setAuthVerifying(false);
+      }
+    },
+    [signOutAndClear],
+  );
+
+  // Sinkronisasi sesi autentikasi Firebase utama
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setFirebaseUser(null);
+        setSession(null);
+        setUser(null);
+        setNeedsEmailVerification(false);
+        document.documentElement.classList.remove('sl-dark');
+        setAuthReady(true);
+        return;
+      }
+
+      setFirebaseUser(fbUser);
+      const mustVerify = checkNeedsEmailVerification(fbUser);
+      setNeedsEmailVerification(mustVerify);
+      const liveSession: SessionConfig = { mode: 'live' };
+      setSession(liveSession);
+
+      // Saat login/register sedang menyimpan profil awal, jangan ganggu flow tersebut
+      if (authFlowBusyRef.current) {
+        setAuthReady(true);
+        return;
+      }
+
+      // Sinkronkan profil & status aktif dari server
+      setAuthVerifying(true);
+      try {
+        const me = await apiRequest<{ user: ApiUser }>(liveSession, '/api/me');
+        setUser(me.user);
+      } catch (err) {
+        const friendly = toFriendlyErrorMessage(
+          err,
+          'Sesi masukmu sudah berakhir. Silakan masuk kembali ya.',
+        );
+        await signOut(auth).catch(() => undefined);
+        clearSensitiveClientCaches();
+        setFirebaseUser(null);
+        setSession(null);
+        setUser(null);
+        setNeedsEmailVerification(false);
+        setAuthError(friendly);
+      } finally {
+        setAuthVerifying(false);
+        setAuthReady(true);
+      }
+    });
+
+    return () => unsub();
+  }, []);
+
+  // Tangani event kedaluwarsa sesi dari request API (HTTP 401)
+  useEffect(() => {
+    const handleSessionExpired = (ev: Event) => {
+      const custom = ev as CustomEvent<{ message?: string }>;
+      const msg =
+        custom.detail?.message ||
+        'Sesi masukmu sudah berakhir. Silakan masuk kembali untuk melanjutkan.';
+      void signOutAndClear({ reason: msg, replaceToLogin: true });
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+  }, [signOutAndClear]);
+
+  const refreshEmailVerification = useCallback(async () => {
+    const current = auth.currentUser;
+    if (!current) {
+      return {
+        verified: false,
+        message: 'Sesi tidak ditemukan. Silakan masuk kembali ke akunmu.',
+      };
+    }
+    setAuthVerifying(true);
+    try {
+      await current.reload();
+      await current.getIdToken(true);
+      const reloaded = auth.currentUser;
+      if (reloaded) {
+        setFirebaseUser(reloaded);
+      }
+      const verified = Boolean(reloaded?.emailVerified);
+      setNeedsEmailVerification(!verified && checkNeedsEmailVerification(reloaded));
+      if (verified) {
+        await syncBackendUser({ mode: 'live' }, { silent: true });
+        setAuthError(null);
+        return {
+          verified: true,
+          message: 'Email berhasil diverifikasi! Mengarahkan ke beranda Second Life.',
+        };
+      }
+      return {
+        verified: false,
+        message: 'Email belum terverifikasi. Cek kotak masuk atau folder spam, lalu klik tautan verifikasi terlebih dahulu.',
+      };
+    } catch (err) {
+      return {
+        verified: false,
+        message: toFriendlyErrorMessage(
+          err,
+          'Belum dapat memeriksa status verifikasi email saat ini.',
+        ),
+      };
+    } finally {
+      setAuthVerifying(false);
+    }
+  }, [syncBackendUser]);
+
+  const resendVerification = useCallback(async () => {
+    await resendVerificationEmail();
+  }, []);
+
+  const isFullyAuthenticated = Boolean(firebaseUser && session && user && !needsEmailVerification);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        firebaseUser,
+        session,
+        user,
+        authReady,
+        authVerifying,
+        needsEmailVerification,
+        isFullyAuthenticated,
+        authError,
+        setUser,
+        setAuthError,
+        setAuthFlowBusy,
+        syncBackendUser,
+        refreshEmailVerification,
+        resendVerification,
+        signOutAndClear,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth harus digunakan di dalam AuthProvider.');
+  }
+  return ctx;
+}

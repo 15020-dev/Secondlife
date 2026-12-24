@@ -115,10 +115,10 @@ export function ProfileView({
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12 sl-page-enter">
       {/* Header Profil Scrapbook */}
-      <div className="sketch-card relative overflow-hidden rounded-3xl bg-[#F2EBD2] p-6">
+      <div className="sketch-card relative overflow-hidden rounded-3xl bg-[#F6F3E9] p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-[3px] border-[#111111] bg-white shadow-[4px_4px_0px_#111111]">
+            <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#287A70]/18 bg-white shadow-[0_10px_28px_rgba(23,103,95,0.08)]">
               {user.avatarUrl ? (
                 <img
                   src={user.avatarUrl}
@@ -126,16 +126,16 @@ export function ProfileView({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <span className="font-hand text-4xl text-[#008C7B]">{initials || <User className="h-10 w-10" />}</span>
+                <span className="font-heading text-4xl text-[#17675F]">{initials || <User className="h-10 w-10" />}</span>
               )}
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-hand text-4xl leading-none text-[#111111]">
+                <h1 className="font-heading text-4xl leading-none text-[#133A35]">
                   {user.name}
                 </h1>
                 {user.emailVerified && (
-                  <span className="inline-flex items-center gap-1 rounded-lg border-2 border-[#111111] bg-[#DCEEEB] px-2 py-0.5 text-[11px] font-extrabold text-[#111111]">
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-[#287A70]/15 bg-[#E8F6F3] px-2 py-0.5 text-[11px] font-extrabold text-[#133A35]">
                     <CheckCircle2 className="h-3.5 w-3.5 text-[#007365]" /> Terverifikasi
                   </span>
                 )}
@@ -145,22 +145,22 @@ export function ProfileView({
                   @{user.username}
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs font-bold text-[#111111]/85">
-                <span className="inline-flex items-center gap-1 rounded-md border border-[#111111] bg-white px-2 py-0.5">
-                  <MapPin className="h-3 w-3 text-[#008C7B]" />
+              <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs font-bold text-[#133A35]/85">
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5">
+                  <MapPin className="h-3 w-3 text-[#17675F]" />
                   {formatLocationLabel(user.location)}
                 </span>
-                <span className="rounded-md border border-[#111111] bg-[#DCEEEB] px-2 py-0.5">
+                <span className="rounded-md border border-[#287A70]/18 bg-[#E8F6F3] px-2 py-0.5">
                   {roleLabel}
                 </span>
                 {user.organization && (
-                  <span className="rounded-md border border-[#111111] bg-white px-2 py-0.5">
+                  <span className="rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5">
                     {user.organization}
                   </span>
                 )}
               </div>
               {user.bio ? (
-                <p className="max-w-xl pt-1 text-sm font-semibold text-[#111111]/85">
+                <p className="max-w-xl pt-1 text-sm font-semibold text-[#133A35]/85">
                   {user.bio}
                 </p>
               ) : (
@@ -175,14 +175,14 @@ export function ProfileView({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-[#111111]"
+              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-[#133A35]"
             >
               <Settings className="h-4 w-4" /> Pengaturan Akun
             </button>
             <button
               type="button"
               onClick={onOpenAddListing}
-              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#008C7B] px-4 py-2 text-xs font-extrabold text-white"
+              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white"
             >
               <PlusCircle className="h-4 w-4" /> Tambah Barang
             </button>
@@ -199,8 +199,8 @@ export function ProfileView({
             {[
               { label: 'Barang Ditawarkan', value: summary?.stats.publishedListings ?? 0, bg: '#FFFFFF' },
               { label: 'Draft Belum Tayang', value: summary?.stats.draftListings ?? 0, bg: '#FDE8EC' },
-              { label: 'Serah Terima Selesai', value: summary?.stats.completedRequests ?? 0, bg: '#DCEEEB' },
-              { label: 'Terbukti Dimanfaatkan', value: summary?.stats.utilizationConfirmedCount ?? 0, bg: '#F2EBD2' },
+              { label: 'Serah Terima Selesai', value: summary?.stats.completedRequests ?? 0, bg: '#E8F6F3' },
+              { label: 'Terbukti Dimanfaatkan', value: summary?.stats.utilizationConfirmedCount ?? 0, bg: '#F6F3E9' },
             ].map((s, idx) => (
               <div
                 key={s.label}
@@ -208,7 +208,7 @@ export function ProfileView({
                 className="sketch-card-sm sl-stagger-item rounded-2xl p-4"
               >
                 <p className="text-[11px] font-extrabold text-[#4D4D46]">{s.label}</p>
-                <p className="font-hand mt-1 text-4xl leading-none text-[#111111] tabular-nums">
+                <p className="font-heading mt-1 text-4xl leading-none text-[#133A35] tabular-nums">
                   {s.value}
                 </p>
               </div>
@@ -218,8 +218,8 @@ export function ProfileView({
           {/* Lencana Kontribusi Nyata (tanpa badge palsu) */}
           <div className="sketch-card rounded-2xl bg-white p-5">
             <div className="flex items-center gap-2">
-              <Award className="h-5 w-5 text-[#008C7B]" />
-              <h2 className="font-hand text-2xl leading-none text-[#111111]">
+              <Award className="h-5 w-5 text-[#17675F]" />
+              <h2 className="font-heading text-2xl leading-none text-[#133A35]">
                 Pencapaian Nyata
               </h2>
             </div>
@@ -228,11 +228,11 @@ export function ProfileView({
                 {summary.badges.map((badge) => (
                   <div
                     key={badge.id}
-                    className="sketch-card-sm flex items-start gap-3 rounded-xl bg-[#DCEEEB] p-3"
+                    className="sketch-card-sm flex items-start gap-3 rounded-xl bg-[#E8F6F3] p-3"
                   >
                     <Award className="mt-0.5 h-5 w-5 shrink-0 text-[#007365]" />
                     <div>
-                      <p className="text-xs font-extrabold text-[#111111]">{badge.title}</p>
+                      <p className="text-xs font-extrabold text-[#133A35]">{badge.title}</p>
                       <p className="mt-0.5 text-[11px] font-semibold text-[#4D4D46]">
                         {badge.description}
                       </p>
@@ -241,12 +241,12 @@ export function ProfileView({
                 ))}
               </div>
             ) : (
-              <div className="mt-3 flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-[#111111]/30 bg-[#DCEEEB]/30 p-5 text-center sm:flex-row sm:text-left">
+              <div className="mt-3 flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-[#287A70]/22 bg-[#E8F6F3]/30 p-5 text-center sm:flex-row sm:text-left">
                 <div className="w-24 shrink-0">
                   <UpcycleMorphIllustration story="cardboard" />
                 </div>
                 <div>
-                  <p className="text-sm font-extrabold text-[#111111]">
+                  <p className="text-sm font-extrabold text-[#133A35]">
                     Belum ada lencana yang terbuka
                   </p>
                   <p className="mt-0.5 text-xs font-semibold text-[#4D4D46]">
@@ -272,7 +272,7 @@ export function ProfileView({
                   type="button"
                   onClick={() => setTab(t.id)}
                   className={`sketch-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold ${
-                    tab === t.id ? 'bg-[#008C7B] text-white' : 'bg-white text-[#111111]'
+                    tab === t.id ? 'bg-[#17675F] text-white' : 'bg-white text-[#133A35]'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -287,14 +287,14 @@ export function ProfileView({
             myListings.length === 0 ? (
               <div className="sketch-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
                 <EmptyBoxMascot className="h-20 w-20" />
-                <p className="font-hand text-3xl text-[#111111]">Belum ada barang yang kamu tawarkan</p>
+                <p className="font-heading text-3xl text-[#133A35]">Belum ada barang yang kamu tawarkan</p>
                 <p className="text-xs font-semibold text-[#4D4D46]">
                   Yuk bagikan barang layak pakai, makanan berlebih, atau jasamu untuk warga sekitar.
                 </p>
                 <button
                   type="button"
                   onClick={onOpenAddListing}
-                  className="sketch-btn rounded-xl bg-[#008C7B] px-4 py-2 text-xs font-extrabold text-white"
+                  className="sketch-btn rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white"
                 >
                   Tambah Barang Pertama
                 </button>
@@ -309,7 +309,7 @@ export function ProfileView({
                     <button
                       type="button"
                       onClick={() => onOpenDetail(item)}
-                      className="relative aspect-[4/3] w-full overflow-hidden border-b-2 border-[#111111] bg-[#DCEEEB]"
+                      className="relative aspect-[4/3] w-full overflow-hidden border-b border-[#287A70]/12 bg-[#E8F6F3]"
                     >
                       {item.imageUrl ? (
                         <img
@@ -321,17 +321,17 @@ export function ProfileView({
                         <CategoryPlaceholderArt group={item.listingGroup} />
                       )}
                       {item.isDraft && (
-                        <span className="absolute top-2 left-2 rounded-md border-2 border-[#111111] bg-[#F2EBD2] px-2 py-0.5 text-[10px] font-black text-[#111111]">
+                        <span className="absolute top-2 left-2 rounded-md border border-[#287A70]/15 bg-[#F6F3E9] px-2 py-0.5 text-[10px] font-black text-[#133A35]">
                           DRAFT
                         </span>
                       )}
                     </button>
                     <div className="flex flex-1 flex-col justify-between gap-2 p-3.5">
                       <div>
-                        <p className="text-[11px] font-extrabold text-[#008C7B]">
+                        <p className="text-[11px] font-extrabold text-[#17675F]">
                           {item.listingGroup} · {item.category}
                         </p>
-                        <h3 className="font-hand text-2xl leading-tight text-[#111111]">
+                        <h3 className="font-heading text-2xl leading-tight text-[#133A35]">
                           {item.name}
                         </h3>
                         <p className="text-xs font-bold text-[#4D4D46]">
@@ -343,7 +343,7 @@ export function ProfileView({
                           type="button"
                           disabled={publishingId === item.id}
                           onClick={() => handlePublishDraft(item)}
-                          className="sketch-btn mt-1 w-full rounded-xl bg-[#008C7B] px-3 py-1.5 text-xs font-extrabold text-white disabled:opacity-60"
+                          className="sketch-btn mt-1 w-full rounded-xl bg-[#17675F] px-3 py-1.5 text-xs font-extrabold text-white disabled:opacity-60"
                         >
                           {publishingId === item.id ? 'Menayangkan...' : 'Publikasikan Sekarang'}
                         </button>
@@ -369,10 +369,10 @@ export function ProfileView({
                     className="sketch-card-sm flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4"
                   >
                     <div>
-                      <span className="rounded border border-[#111111] bg-[#F2EBD2] px-2 py-0.5 text-[10px] font-extrabold">
+                      <span className="rounded border border-[#287A70]/18 bg-[#F6F3E9] px-2 py-0.5 text-[10px] font-extrabold">
                         {req.direction === 'incoming' ? 'Masuk' : 'Keluar'} · {req.statusLabel}
                       </span>
-                      <p className="font-hand mt-1 text-2xl leading-tight text-[#111111]">
+                      <p className="font-heading mt-1 text-2xl leading-tight text-[#133A35]">
                         {req.materialName}
                       </p>
                       <p className="text-xs font-semibold text-[#4D4D46]">
@@ -382,7 +382,7 @@ export function ProfileView({
                     <button
                       type="button"
                       onClick={onOpenApprovals}
-                      className="sketch-btn rounded-xl bg-[#DCEEEB] px-3.5 py-2 text-xs font-extrabold text-[#111111]"
+                      className="sketch-btn rounded-xl bg-[#E8F6F3] px-3.5 py-2 text-xs font-extrabold text-[#133A35]"
                     >
                       Kelola Permintaan
                     </button>
@@ -407,7 +407,7 @@ export function ProfileView({
                     onClick={() => onOpenDetail(item)}
                     className="sketch-card-sm sl-card-interactive overflow-hidden rounded-2xl bg-white text-left"
                   >
-                    <div className="aspect-[4/3] w-full overflow-hidden border-b-2 border-[#111111] bg-[#DCEEEB]">
+                    <div className="aspect-[4/3] w-full overflow-hidden border-b border-[#287A70]/12 bg-[#E8F6F3]">
                       {item.imageUrl ? (
                         <img
                           src={item.imageUrl}
@@ -419,7 +419,7 @@ export function ProfileView({
                       )}
                     </div>
                     <div className="p-3.5">
-                      <p className="font-hand text-2xl leading-tight text-[#111111]">
+                      <p className="font-heading text-2xl leading-tight text-[#133A35]">
                         {item.name}
                       </p>
                       <p className="text-xs font-bold text-[#4D4D46]">
@@ -440,10 +440,10 @@ export function ProfileView({
                   Belum ada aktivitas terbaru pada akunmu.
                 </p>
               ) : (
-                <div className="divide-y-2 divide-[#111111]/10">
+                <div className="divide-y-2 divide-[#287A70]/12/10">
                   {summary.recentActivity.map((act) => (
                     <div key={act.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs">
-                      <p className="font-bold text-[#111111]">{act.summary}</p>
+                      <p className="font-bold text-[#133A35]">{act.summary}</p>
                       <span className="font-semibold text-[#4D4D46] tabular-nums">
                         {formatDateTimeId(act.createdAt)}
                       </span>

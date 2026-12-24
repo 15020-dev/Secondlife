@@ -48,11 +48,11 @@ const STAGE_KEY_TO_INDEX: Record<string, number> = {
 };
 
 const REQUEST_STATUS_BG: Record<string, string> = {
-  pending: 'bg-[#F2EBD2]',
-  accepted: 'bg-[#DCEEEB]',
-  processing: 'bg-[#B8DED8]',
+  pending: 'bg-[#F6F3E9]',
+  accepted: 'bg-[#E8F6F3]',
+  processing: 'bg-[#A5DCD0]',
   ready_for_pickup: 'bg-[#8DBAB3]',
-  completed: 'bg-[#008C7B] text-white',
+  completed: 'bg-[#17675F] text-white',
   rejected: 'bg-[#FDE8EC] text-[#B81D3B]',
   cancelled: 'bg-[#FDE8EC] text-[#B81D3B]',
 };
@@ -251,22 +251,22 @@ export function ApprovalsTrackingView({
 
     if (isIncoming) {
       if (req.status === 'pending') {
-        nextActions.push({ status: 'accepted', label: 'Diterima', bg: 'bg-[#008C7B] text-white' });
+        nextActions.push({ status: 'accepted', label: 'Diterima', bg: 'bg-[#17675F] text-white' });
         nextActions.push({ status: 'rejected', label: 'Ditolak', bg: 'bg-[#FDE8EC] text-[#B81D3B]' });
       } else if (req.status === 'accepted') {
-        nextActions.push({ status: 'processing', label: 'Diproses', bg: 'bg-[#B8DED8] text-[#111111]' });
+        nextActions.push({ status: 'processing', label: 'Diproses', bg: 'bg-[#A5DCD0] text-[#133A35]' });
         nextActions.push({ status: 'cancelled', label: 'Batalkan', bg: 'bg-[#FDE8EC] text-[#B81D3B]' });
       } else if (req.status === 'processing') {
-        nextActions.push({ status: 'ready_for_pickup', label: 'Siap Diserahkan', bg: 'bg-[#F2EBD2] text-[#111111]' });
+        nextActions.push({ status: 'ready_for_pickup', label: 'Siap Diserahkan', bg: 'bg-[#F6F3E9] text-[#133A35]' });
         nextActions.push({ status: 'cancelled', label: 'Batalkan', bg: 'bg-[#FDE8EC] text-[#B81D3B]' });
       } else if (req.status === 'ready_for_pickup') {
-        nextActions.push({ status: 'completed', label: 'Selesai', bg: 'bg-[#008C7B] text-white' });
+        nextActions.push({ status: 'completed', label: 'Selesai', bg: 'bg-[#17675F] text-white' });
       }
     } else {
       if (req.status === 'pending' || req.status === 'accepted') {
         nextActions.push({ status: 'cancelled', label: 'Batalkan Permintaan', bg: 'bg-[#FDE8EC] text-[#B81D3B]' });
       } else if (req.status === 'ready_for_pickup') {
-        nextActions.push({ status: 'completed', label: 'Konfirmasi Selesai', bg: 'bg-[#008C7B] text-white' });
+        nextActions.push({ status: 'completed', label: 'Konfirmasi Selesai', bg: 'bg-[#17675F] text-white' });
       }
     }
 
@@ -274,19 +274,19 @@ export function ApprovalsTrackingView({
       <div key={req.id} className="sketch-card rounded-2xl bg-white p-5 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <span className={`inline-block rounded-md border-2 border-[#111111] px-2.5 py-0.5 text-xs font-extrabold ${statusCls}`}>
+            <span className={`inline-block rounded-md border border-[#287A70]/15 px-2.5 py-0.5 text-xs font-extrabold ${statusCls}`}>
               {req.statusLabel}
             </span>
-            <h3 className="font-hand mt-1.5 text-3xl leading-tight text-[#111111]">
+            <h3 className="font-heading mt-1.5 text-3xl leading-tight text-[#133A35]">
               {req.materialName}
             </h3>
             <p className="text-xs font-bold text-[#4D4D46]">
-              Jumlah diminta: <strong className="text-[#111111] tabular-nums">{formatWeight(req.requestedQuantity, req.materialUnit)}</strong> · {formatDateTimeId(req.createdAt)}
+              Jumlah diminta: <strong className="text-[#133A35] tabular-nums">{formatWeight(req.requestedQuantity, req.materialUnit)}</strong> · {formatDateTimeId(req.createdAt)}
             </p>
           </div>
           <div className="text-xs font-bold text-[#4D4D46] sm:text-right">
             <p>{isIncoming ? 'Pemohon:' : 'Pemilik:'}</p>
-            <p className="font-extrabold text-[#111111]">
+            <p className="font-extrabold text-[#133A35]">
               {isIncoming ? req.requesterName : req.ownerName}
             </p>
             {req.stockDeducted && (
@@ -298,24 +298,24 @@ export function ApprovalsTrackingView({
         </div>
 
         {req.message && (
-          <div className="rounded-xl border-2 border-[#111111]/20 bg-[#DCEEEB]/40 p-3 text-xs font-semibold text-[#111111]">
+          <div className="rounded-xl border border-[#287A70]/15/20 bg-[#E8F6F3]/40 p-3 text-xs font-semibold text-[#133A35]">
             <strong>Pesan:</strong> {req.message}
           </div>
         )}
         {req.ownerNote && (
-          <div className="rounded-xl border-2 border-[#111111]/20 bg-[#F2EBD2]/45 p-3 text-xs font-semibold text-[#111111]">
+          <div className="rounded-xl border border-[#287A70]/15/20 bg-[#F6F3E9]/45 p-3 text-xs font-semibold text-[#133A35]">
             <strong>Catatan pemilik:</strong> {req.ownerNote}
           </div>
         )}
         {req.pickupNote && (
-          <div className="rounded-xl border-2 border-[#111111]/20 bg-[#DCEEEB]/60 p-3 text-xs font-semibold text-[#111111]">
+          <div className="rounded-xl border border-[#287A70]/15/20 bg-[#E8F6F3]/60 p-3 text-xs font-semibold text-[#133A35]">
             <strong>Jadwal / titik ambil:</strong> {req.pickupNote}
           </div>
         )}
         {req.status === 'completed' && (
           <div
-            className={`rounded-xl border-2 border-[#111111]/20 p-3 text-xs font-semibold ${
-              req.utilizationConfirmedAt ? 'bg-[#DCEEEB]' : 'bg-[#F2EBD2]/50'
+            className={`rounded-xl border border-[#287A70]/15/20 p-3 text-xs font-semibold ${
+              req.utilizationConfirmedAt ? 'bg-[#E8F6F3]' : 'bg-[#F6F3E9]/50'
             }`}
           >
             {req.utilizationConfirmedAt ? (
@@ -340,11 +340,11 @@ export function ApprovalsTrackingView({
               {expandedHistoryId === req.id ? 'Sembunyikan riwayat status' : `Lihat riwayat status (${req.statusHistory.length})`}
             </button>
             {expandedHistoryId === req.id && (
-              <div className="space-y-1.5 rounded-xl border-2 border-[#111111]/15 bg-[#DCEEEB]/25 p-3 text-[11px]">
+              <div className="space-y-1.5 rounded-xl border border-[#287A70]/15/15 bg-[#E8F6F3]/25 p-3 text-[11px]">
                 {req.statusHistory.map((h) => (
-                  <div key={h.id} className="flex flex-wrap justify-between gap-1 border-b border-[#111111]/10 pb-1 last:border-b-0 last:pb-0">
+                  <div key={h.id} className="flex flex-wrap justify-between gap-1 border-b border-[#287A70]/10 pb-1 last:border-b-0 last:pb-0">
                     <div>
-                      <strong className="text-[#111111]">{h.toStatusLabel}</strong>
+                      <strong className="text-[#133A35]">{h.toStatusLabel}</strong>
                       {h.note && <span className="text-[#4D4D46]"> — {h.note}</span>}
                     </div>
                     <span className="font-semibold text-[#4D4D46] tabular-nums">
@@ -358,7 +358,7 @@ export function ApprovalsTrackingView({
         )}
 
         {(nextActions.length > 0 || (!isIncoming && req.status === 'completed' && !req.utilizationConfirmedAt)) && (
-          <div className="flex flex-wrap gap-2 border-t-2 border-[#111111]/10 pt-3">
+          <div className="flex flex-wrap gap-2 border-t border-[#287A70]/12/10 pt-3">
             {nextActions.map((act) => (
               <button
                 key={act.status}
@@ -382,7 +382,7 @@ export function ApprovalsTrackingView({
                   setDirectUtilNote('');
                   setDirectUtilModal(req);
                 }}
-                className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#F2EBD2] px-4 py-2 text-xs font-extrabold text-[#111111] disabled:opacity-60"
+                className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#F6F3E9] px-4 py-2 text-xs font-extrabold text-[#133A35] disabled:opacity-60"
               >
                 <FileCheck2 className="h-4 w-4" /> Konfirmasi Pemanfaatan
               </button>
@@ -396,10 +396,10 @@ export function ApprovalsTrackingView({
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-12 animate-fade-up">
       <div className="sketch-card rounded-2xl bg-[#FDE5EE] p-5">
-        <h1 className="font-hand text-4xl leading-none text-[#111111]">
+        <h1 className="font-heading text-4xl leading-none text-[#133A35]">
           Permintaan &amp; Tracking
         </h1>
-        <p className="mt-1 text-sm font-bold text-[#111111]/85">
+        <p className="mt-1 text-sm font-bold text-[#133A35]/85">
           Kelola permintaan barang masuk, permintaan yang kamu ajukan, dan proposal gabungan. Stok dikurangi otomatis hanya saat pemilik menyetujui.
         </p>
       </div>
@@ -416,7 +416,7 @@ export function ApprovalsTrackingView({
             type="button"
             onClick={() => setActiveTab(t.key)}
             className={`sketch-btn rounded-xl px-4 py-2 text-xs font-extrabold sm:text-sm ${
-              activeTab === t.key ? 'bg-[#008C7B] text-white' : 'bg-white text-[#111111]'
+              activeTab === t.key ? 'bg-[#17675F] text-white' : 'bg-white text-[#133A35]'
             }`}
           >
             {t.label}
@@ -430,7 +430,7 @@ export function ApprovalsTrackingView({
         incomingRequests.length === 0 ? (
           <div className="sketch-card flex flex-col items-center gap-2 rounded-2xl bg-white p-10 text-center">
             <EmptyBoxMascot className="h-20 w-20" />
-            <p className="font-hand text-3xl text-[#111111]">Belum ada permintaan masuk.</p>
+            <p className="font-heading text-3xl text-[#133A35]">Belum ada permintaan masuk.</p>
             <p className="text-sm font-semibold text-[#4D4D46]">
               Saat seseorang mengajukan permintaan untuk barangmu, daftarnya akan muncul di sini.
             </p>
@@ -444,7 +444,7 @@ export function ApprovalsTrackingView({
         outgoingRequests.length === 0 ? (
           <div className="sketch-card flex flex-col items-center gap-2 rounded-2xl bg-white p-10 text-center">
             <EmptyBoxMascot className="h-20 w-20" />
-            <p className="font-hand text-3xl text-[#111111]">Belum ada permintaan keluar.</p>
+            <p className="font-heading text-3xl text-[#133A35]">Belum ada permintaan keluar.</p>
             <p className="text-sm font-semibold text-[#4D4D46]">
               Ajukan permintaan dari halaman detail barang untuk mulai mendapatkan barang yang kamu butuhkan.
             </p>
@@ -456,8 +456,8 @@ export function ApprovalsTrackingView({
         )
       ) : proposals.length === 0 ? (
         <div className="sketch-card rounded-2xl bg-white p-10 text-center">
-          <ShieldCheck className="mx-auto h-10 w-10 text-[#008C7B]" />
-          <p className="font-hand mt-2 text-3xl text-[#111111]">Belum ada proposal gabungan aktif</p>
+          <ShieldCheck className="mx-auto h-10 w-10 text-[#17675F]" />
+          <p className="font-heading mt-2 text-3xl text-[#133A35]">Belum ada proposal gabungan aktif</p>
           <p className="mt-1 text-sm font-semibold text-[#4D4D46]">
             Buat proposal dari halaman <strong>SECOND LIFE Agent</strong> atau <strong>Kebutuhan &amp; Cocok</strong>.
           </p>
@@ -477,27 +477,27 @@ export function ApprovalsTrackingView({
 
             return (
               <div key={prop.id} className="sketch-card overflow-hidden rounded-2xl bg-white">
-                <div className="flex flex-col justify-between gap-3 border-b-[2.5px] border-[#111111] bg-[#DCEEEB] p-5 lg:flex-row lg:items-start">
+                <div className="flex flex-col justify-between gap-3 border-b-[2.5px] border-[#287A70]/18 bg-[#E8F6F3] p-5 lg:flex-row lg:items-start">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
-                      <span className="rounded border-2 border-[#111111] bg-white px-2 py-0.5 font-mono">
+                      <span className="rounded border border-[#287A70]/15 bg-white px-2 py-0.5 font-mono">
                         {prop.proposalCode}
                       </span>
-                      <span className="rounded border-2 border-[#111111] bg-[#F2EBD2] px-2 py-0.5">
+                      <span className="rounded border border-[#287A70]/15 bg-[#F6F3E9] px-2 py-0.5">
                         {statusLabel}
                       </span>
                       <span className="text-[#4D4D46] tabular-nums">
                         Skor {Math.round(prop.compatibilityScore)}/100
                       </span>
                     </div>
-                    <h2 className="font-hand text-3xl leading-tight text-[#111111]">
+                    <h2 className="font-heading text-3xl leading-tight text-[#133A35]">
                       {prop.requiredMaterial}
                     </h2>
                     <p className="text-xs font-bold text-[#4D4D46]">{prop.proposalSummary}</p>
                   </div>
                   <div className="shrink-0 lg:text-right">
                     <p className="text-[11px] font-bold text-[#4D4D46]">Total / Target</p>
-                    <p className="font-mono text-2xl font-black text-[#111111] tabular-nums">
+                    <p className="font-mono text-2xl font-black text-[#133A35] tabular-nums">
                       {formatWeight(prop.totalQuantity, prop.unit)}
                       <span className="text-xs font-bold text-[#4D4D46]">
                         {' '}/ {formatWeight(prop.requiredQuantity, prop.unit)}
@@ -511,8 +511,8 @@ export function ApprovalsTrackingView({
 
                 <div className="space-y-5 p-5">
                   <div
-                    className={`flex items-center gap-2 rounded-xl border-2 border-[#111111] p-3 text-xs font-bold ${
-                      prop.approvalSummary.allApproved ? 'bg-[#DCEEEB]' : 'bg-[#F2EBD2]/50'
+                    className={`flex items-center gap-2 rounded-xl border border-[#287A70]/15 p-3 text-xs font-bold ${
+                      prop.approvalSummary.allApproved ? 'bg-[#E8F6F3]' : 'bg-[#F6F3E9]/50'
                     }`}
                   >
                     {prop.approvalSummary.allApproved ? (
@@ -536,14 +536,14 @@ export function ApprovalsTrackingView({
                     {prop.items.map((item) => (
                       <div key={item.id} className="sketch-card-sm space-y-1 rounded-xl bg-white p-3.5 text-xs">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate font-extrabold text-[#111111]">
+                          <span className="truncate font-extrabold text-[#133A35]">
                             {item.ownerOrg || item.ownerName}
                           </span>
-                          <span className="shrink-0 font-mono font-black text-[#008C7B] tabular-nums">
+                          <span className="shrink-0 font-mono font-black text-[#17675F] tabular-nums">
                             {formatWeight(item.allocatedQuantity, prop.unit)}
                           </span>
                         </div>
-                        <p className="font-bold text-[#111111]">{item.materialName}</p>
+                        <p className="font-bold text-[#133A35]">{item.materialName}</p>
                         {item.ownerPhone && (
                           <p className="font-mono text-[11px] font-bold text-[#007365]">
                             Kontak: {item.ownerPhone}
@@ -554,8 +554,8 @@ export function ApprovalsTrackingView({
                   </div>
 
                   {(prop.status === 'pending_approval' || prop.status === 'revision_requested') && (
-                    <div className="sketch-card-sm space-y-3 rounded-xl bg-[#F2EBD2] p-4">
-                      <p className="text-xs font-extrabold text-[#111111]">
+                    <div className="sketch-card-sm space-y-3 rounded-xl bg-[#F6F3E9] p-4">
+                      <p className="text-xs font-extrabold text-[#133A35]">
                         Keputusan Akun: {user.name}
                       </p>
                       {canDecide ? (
@@ -564,7 +564,7 @@ export function ApprovalsTrackingView({
                             type="button"
                             disabled={busyId === prop.id}
                             onClick={() => handleDecision(prop.id, 'approved')}
-                            className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#008C7B] px-4 py-2 text-xs font-extrabold text-white"
+                            className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white"
                           >
                             <CheckCircle2 className="h-4 w-4" /> Setujui Proposal
                           </button>
@@ -578,7 +578,7 @@ export function ApprovalsTrackingView({
                                 title: 'Minta Revisi',
                               })
                             }
-                            className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-[#111111]"
+                            className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-[#133A35]"
                           >
                             <MessageSquareWarning className="h-4 w-4" /> Minta Revisi
                           </button>
@@ -598,7 +598,7 @@ export function ApprovalsTrackingView({
                           </button>
                         </div>
                       ) : (
-                        <p className="text-xs font-bold text-[#111111]/80">
+                        <p className="text-xs font-bold text-[#133A35]/80">
                           Akun ini sudah menyetujui atau sedang menunggu konfirmasi dari pihak lainnya.
                         </p>
                       )}
@@ -606,7 +606,7 @@ export function ApprovalsTrackingView({
                   )}
 
                   <div>
-                    <p className="font-hand mb-2 text-2xl text-[#111111]">
+                    <p className="font-heading mb-2 text-2xl text-[#133A35]">
                       Perjalanan Barang (9 Tahap)
                     </p>
                     <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
@@ -616,11 +616,11 @@ export function ApprovalsTrackingView({
                         return (
                           <div
                             key={label}
-                            className={`rounded-lg border-2 border-[#111111] p-2 text-[10px] font-extrabold leading-tight ${
+                            className={`rounded-lg border border-[#287A70]/15 p-2 text-[10px] font-extrabold leading-tight ${
                               active
-                                ? 'bg-[#008C7B] text-white'
+                                ? 'bg-[#17675F] text-white'
                                 : completed
-                                  ? 'bg-[#DCEEEB] text-[#111111]'
+                                  ? 'bg-[#E8F6F3] text-[#133A35]'
                                   : 'bg-white text-[#4D4D46]'
                             }`}
                           >
@@ -642,7 +642,7 @@ export function ApprovalsTrackingView({
                               onClick={() =>
                                 handleTrackingStep(prop.id, 'preparing_distribution', 'Barang sedang dikemas dan disiapkan.')
                               }
-                              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#111111] px-4 py-2 text-xs font-extrabold text-white"
+                              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white"
                             >
                               <Truck className="h-4 w-4" /> Siapkan Distribusi
                             </button>
@@ -654,7 +654,7 @@ export function ApprovalsTrackingView({
                               onClick={() =>
                                 handleTrackingStep(prop.id, 'in_transit', 'Barang sudah diserahkan ke kurir atau penjemput.')
                               }
-                              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#008C7B] px-4 py-2 text-xs font-extrabold text-white"
+                              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white"
                             >
                               <Truck className="h-4 w-4" /> Tandai Dikirim
                             </button>
@@ -666,7 +666,7 @@ export function ApprovalsTrackingView({
                               onClick={() =>
                                 handleTrackingStep(prop.id, 'received', 'Barang sudah diterima dan dicek oleh penerima.')
                               }
-                              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#008C7B] px-4 py-2 text-xs font-extrabold text-white"
+                              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white"
                             >
                               <PackageCheck className="h-4 w-4" /> Konfirmasi Diterima
                             </button>
@@ -676,7 +676,7 @@ export function ApprovalsTrackingView({
                               type="button"
                               disabled={busyId === prop.id}
                               onClick={() => setUtilModal(prop.id)}
-                              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#F2EBD2] px-4 py-2 text-xs font-extrabold text-[#111111]"
+                              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#F6F3E9] px-4 py-2 text-xs font-extrabold text-[#133A35]"
                             >
                               <FileCheck2 className="h-4 w-4" /> Kirim Laporan Pemanfaatan
                             </button>
@@ -688,7 +688,7 @@ export function ApprovalsTrackingView({
                               onClick={() =>
                                 handleTrackingStep(prop.id, 'completed', 'Proses penyelamatan selesai.')
                               }
-                              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#111111] px-4 py-2 text-xs font-extrabold text-white"
+                              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white"
                             >
                               <CheckCircle2 className="h-4 w-4" /> Tandai Selesai
                             </button>
@@ -706,24 +706,24 @@ export function ApprovalsTrackingView({
       {/* Modal Konfirmasi Human Approval untuk Permintaan Langsung */}
       {confirmAction && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/60 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#133A35]/45 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
         >
           <div className="sketch-card w-full max-w-md space-y-4 rounded-2xl bg-white p-5">
-            <h3 className="font-hand text-3xl text-[#111111]">
+            <h3 className="font-heading text-3xl text-[#133A35]">
               Konfirmasi: {confirmAction.label}
             </h3>
             <p className="text-xs font-bold text-[#4D4D46]">
               Barang: <strong>{confirmAction.req.materialName}</strong> ({formatWeight(confirmAction.req.requestedQuantity, confirmAction.req.materialUnit)})
             </p>
             {confirmAction.status === 'accepted' && (
-              <p className="rounded-lg border-2 border-[#111111] bg-[#DCEEEB] p-2.5 text-xs font-bold text-[#111111]">
+              <p className="rounded-lg border border-[#287A70]/15 bg-[#E8F6F3] p-2.5 text-xs font-bold text-[#133A35]">
                 Saat kamu menekan Lanjutkan, stok barang akan otomatis dikurangi sesuai jumlah yang diminta.
               </p>
             )}
             {confirmAction.status === 'cancelled' && confirmAction.req.stockDeducted && (
-              <p className="rounded-lg border-2 border-[#111111] bg-[#F2EBD2] p-2.5 text-xs font-bold text-[#111111]">
+              <p className="rounded-lg border border-[#287A70]/15 bg-[#F6F3E9] p-2.5 text-xs font-bold text-[#133A35]">
                 Stok yang sebelumnya terpotong akan otomatis dikembalikan ke barangmu.
               </p>
             )}
@@ -762,7 +762,7 @@ export function ApprovalsTrackingView({
                 type="button"
                 disabled={busyId === confirmAction.req.id}
                 onClick={handleConfirmDirectAction}
-                className="sketch-btn rounded-xl bg-[#008C7B] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60"
+                className="sketch-btn rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60"
               >
                 {busyId === confirmAction.req.id ? 'Menyimpan...' : 'Lanjutkan'}
               </button>
@@ -774,12 +774,12 @@ export function ApprovalsTrackingView({
       {/* Modal Alasan Proposal */}
       {reasonModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/60 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#133A35]/45 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
         >
           <div className="sketch-card w-full max-w-md space-y-4 rounded-2xl bg-white p-5">
-            <h3 className="font-hand text-3xl text-[#111111]">{reasonModal.title}</h3>
+            <h3 className="font-heading text-3xl text-[#133A35]">{reasonModal.title}</h3>
             <textarea
               rows={3}
               required
@@ -817,7 +817,7 @@ export function ApprovalsTrackingView({
       {/* Modal Laporan Pemanfaatan */}
       {utilModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/60 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#133A35]/45 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
         >
@@ -825,7 +825,7 @@ export function ApprovalsTrackingView({
             onSubmit={handleSubmitUtilization}
             className="sketch-card w-full max-w-lg space-y-4 rounded-2xl bg-white p-5"
           >
-            <h3 className="font-hand text-3xl text-[#111111]">Laporan Pemanfaatan</h3>
+            <h3 className="font-heading text-3xl text-[#133A35]">Laporan Pemanfaatan</h3>
             <div>
               <label className="mb-1 block text-xs font-extrabold">Dipakai untuk apa?</label>
               <input
@@ -857,7 +857,7 @@ export function ApprovalsTrackingView({
               </button>
               <button
                 type="submit"
-                className="sketch-btn rounded-xl bg-[#008C7B] px-4 py-2 text-xs font-extrabold text-white"
+                className="sketch-btn rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white"
               >
                 Simpan Laporan
               </button>
@@ -868,7 +868,7 @@ export function ApprovalsTrackingView({
       {/* Modal Konfirmasi Pemanfaatan Barang Langsung */}
       {directUtilModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#111111]/60 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#133A35]/45 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
         >
@@ -876,11 +876,11 @@ export function ApprovalsTrackingView({
             onSubmit={handleConfirmDirectUtilization}
             className="sketch-card w-full max-w-md space-y-4 rounded-2xl bg-white p-5"
           >
-            <h3 className="font-hand text-3xl text-[#111111]">Konfirmasi Pemanfaatan</h3>
+            <h3 className="font-heading text-3xl text-[#133A35]">Konfirmasi Pemanfaatan</h3>
             <p className="text-xs font-bold text-[#4D4D46]">
               Barang: <strong>{directUtilModal.materialName}</strong> ({formatWeight(directUtilModal.requestedQuantity, directUtilModal.materialUnit)})
             </p>
-            <p className="rounded-xl border-2 border-[#111111]/20 bg-[#DCEEEB]/40 p-2.5 text-xs font-semibold text-[#111111]">
+            <p className="rounded-xl border border-[#287A70]/15/20 bg-[#E8F6F3]/40 p-2.5 text-xs font-semibold text-[#133A35]">
               Langkah ini terpisah dari serah-terima agar pemilik barang tahu barangnya benar-benar dipakai kembali atau diolah.
             </p>
             <textarea
@@ -903,7 +903,7 @@ export function ApprovalsTrackingView({
               <button
                 type="submit"
                 disabled={busyId === directUtilModal.id || directUtilNote.trim().length < 10}
-                className="sketch-btn rounded-xl bg-[#008C7B] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60"
+                className="sketch-btn rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-60"
               >
                 {busyId === directUtilModal.id ? 'Menyimpan...' : 'Simpan Konfirmasi'}
               </button>
