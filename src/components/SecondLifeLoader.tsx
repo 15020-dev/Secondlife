@@ -652,25 +652,42 @@ export function SecondLifeLoadingScreen({
   variant = 'app',
   error,
   onRetry,
+  onBackToLogin,
+  slowTimeoutMs = 9000,
 }: {
   visible: boolean;
   variant?: LoadingVariant;
   error?: string | null;
   onRetry?: () => void;
+  onBackToLogin?: () => void;
+  slowTimeoutMs?: number;
 }) {
   const shouldShow = visible || Boolean(error);
   const [rendered, setRendered] = useState(shouldShow);
+  const [isSlow, setIsSlow] = useState(false);
 
   useEffect(() => {
     if (shouldShow) {
       setRendered(true);
       return;
     }
+    setIsSlow(false);
     const timer = window.setTimeout(() => {
       setRendered(false);
     }, 280);
     return () => window.clearTimeout(timer);
   }, [shouldShow]);
+
+  useEffect(() => {
+    if (!visible || error) {
+      setIsSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setIsSlow(true);
+    }, slowTimeoutMs);
+    return () => window.clearTimeout(timer);
+  }, [visible, error, slowTimeoutMs]);
 
   if (!rendered) return null;
 
@@ -705,28 +722,60 @@ export function SecondLifeLoadingScreen({
             <p className="mt-2 text-sm leading-relaxed text-[#4B635E]">
               {error}
             </p>
-            {onRetry && (
-              <button
-                type="button"
-                onClick={onRetry}
-                className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#287A70] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#17675F]"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Coba Lagi
-              </button>
-            )}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              {onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#287A70] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#17675F]"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Coba Lagi
+                </button>
+              )}
+              {onBackToLogin && (
+                <button
+                  type="button"
+                  onClick={onBackToLogin}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#287A70]/25 bg-white px-5 py-2.5 text-sm font-semibold text-[#17675F] transition-colors hover:bg-[#E8F6F3]"
+                >
+                  Kembali ke Masuk
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-3.5">
             <SketchLoadingIndicator />
             <div className="space-y-1">
               <p className="text-sm font-medium text-[#17675F]">
-                {cfg.message}
+                {isSlow ? 'Memuat lebih lama dari biasanya...' : cfg.message}
               </p>
               <p className="text-xs font-medium tracking-wide text-[#287A70]/80">
                 Live. Explore. Be Yourself.
               </p>
             </div>
+            {isSlow && (
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => (onRetry ? onRetry() : window.location.reload())}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#287A70] px-5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#17675F]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Muat Ulang
+                </button>
+                {onBackToLogin && (
+                  <button
+                    type="button"
+                    onClick={onBackToLogin}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#287A70]/25 bg-white px-4 py-2 text-xs font-semibold text-[#17675F] transition-colors hover:bg-[#E8F6F3]"
+                  >
+                    Kembali ke Masuk
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

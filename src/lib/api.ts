@@ -411,11 +411,43 @@ export interface DbNotificationRecord {
 }
 
 const RAW_API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 
 export function resolveApiUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
   const normalized = path.startsWith('/') ? path : `/${path}`;
   return RAW_API_BASE_URL ? `${RAW_API_BASE_URL}${normalized}` : normalized;
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  const externalSignal = init.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError' && !externalSignal?.aborted) {
+      throw new Error('Server tidak merespons tepat waktu. Periksa koneksi internet lalu coba lagi.');
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
+  }
 }
 
 export async function fetchWithAuth(input: string, init: RequestInit = {}): Promise<Response> {
@@ -435,7 +467,7 @@ export async function fetchWithAuth(input: string, init: RequestInit = {}): Prom
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  const res = await fetch(resolveApiUrl(input), { ...init, headers });
+  const res = await fetchWithTimeout(resolveApiUrl(input), { ...init, headers });
   if (res.status === 401) {
     window.dispatchEvent(
       new CustomEvent('sl-session-expired', {
@@ -648,7 +680,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const hasBody = options.body !== undefined;
   const headers = await buildHeaders(session, hasBody);
-  const res = await fetch(resolveApiUrl(path), {
+  const res = await fetchWithTimeout(resolveApiUrl(path), {
     method: options.method ?? 'GET',
     headers,
     ...(hasBody ? { body: JSON.stringify(options.body) } : {}),

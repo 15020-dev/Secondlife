@@ -86,6 +86,7 @@ app.set('trust proxy', 1);
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://www.secondlife.web.id',
   'https://secondlife.web.id',
+  'https://secondlife-liard.vercel.app',
 ];
 
 function getAllowedOrigins(): Set<string> {

@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "destination": "https://secondlife-250055533977.asia-southeast1.run.app/api/:path*"
+    },
+    {
       "source": "/((?!api/|assets/|src/assets/|favicon\\.ico|favicon\\.png|apple-touch-icon\\.png|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }

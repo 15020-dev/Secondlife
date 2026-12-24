@@ -26,6 +26,7 @@ import {
   setRememberMePersistence,
 } from '../lib/firebase.ts';
 import { resolveApiUrl } from '../lib/api.ts';
+import { useAuth } from '../contexts/AuthContext.tsx';
 import type { AuthRouteMode } from '../lib/routing.ts';
 import {
   GENERATED_IMAGES,
@@ -136,6 +137,7 @@ export function AuthPage({
   onClearExternalError,
   onNotify,
 }: AuthPageProps) {
+  const { setAuthFlowBusy } = useAuth();
   const [busy, setBusy] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
@@ -258,6 +260,7 @@ export function AuthPage({
         emailToLogin = data.email;
       }
 
+      setAuthFlowBusy(true);
       await loginWithEmail(emailToLogin, loginPassword, rememberMe);
       await onEmailAuthSuccess({ isRegister: false });
     } catch (err) {
@@ -265,6 +268,7 @@ export function AuthPage({
       setFormError(msg);
       onNotify?.(msg, 'error');
     } finally {
+      setAuthFlowBusy(false);
       setBusy(false);
     }
   };
@@ -330,6 +334,7 @@ export function AuthPage({
         return;
       }
 
+      setAuthFlowBusy(true);
       await setRememberMePersistence(true);
       await registerWithEmail({
         email: cleanEmail,
@@ -359,6 +364,7 @@ export function AuthPage({
       setFormError(msg);
       onNotify?.(msg, 'error');
     } finally {
+      setAuthFlowBusy(false);
       setBusy(false);
     }
   };

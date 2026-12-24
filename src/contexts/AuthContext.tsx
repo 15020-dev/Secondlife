@@ -131,23 +131,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Tangani hasil callback bila sebelumnya ada alur redirect Google (tanpa memicu redirect otomatis)
   useEffect(() => {
+    let active = true;
     void consumeGoogleRedirectResult().catch((err) => {
+      if (!active) return;
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/no-auth-event' || code === 'auth/cancelled-popup-request') return;
       const friendly = toFriendlyErrorMessage(
         err,
         'Belum berhasil menyelesaikan login Google. Silakan coba lagi.',
       );
       setAuthError(friendly);
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Sinkronisasi sesi autentikasi Firebase utama
+  // Sinkronisasi sesi autentikasi Firebase utama (dengan batas waktu aman agar loading tidak menggantung)
   useEffect(() => {
+    let active = true;
+    const readySafetyTimer = window.setTimeout(() => {
+      if (active) {
+        setAuthReady(true);
+        setAuthVerifying(false);
+      }
+    }, 8000);
+
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      window.clearTimeout(readySafetyTimer);
+      if (!active) return;
+
       if (!fbUser) {
         setFirebaseUser(null);
         setSession(null);
         setUser(null);
         setNeedsEmailVerification(false);
+        setAuthVerifying(false);
         document.documentElement.classList.remove('sl-dark');
         setAuthReady(true);
         return;
@@ -158,10 +180,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setNeedsEmailVerification(mustVerify);
       const liveSession: SessionConfig = { mode: 'live' };
       setSession(liveSession);
+      // Segera tandai authReady agar AuthPage tidak tertimpa splash loading saat proses login/verifikasi berjalan
+      setAuthReady(true);
 
       // Saat login/register sedang menyimpan profil awal, jangan ganggu flow tersebut
       if (authFlowBusyRef.current) {
-        setAuthReady(true);
         return;
       }
 
@@ -169,8 +192,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthVerifying(true);
       try {
         const me = await apiRequest<{ user: ApiUser }>(liveSession, '/api/me');
+        if (!active) return;
         setUser(me.user);
+        setAuthError(null);
       } catch (err) {
+        if (!active) return;
         const friendly = toFriendlyErrorMessage(
           err,
           'Sesi masukmu sudah berakhir. Silakan masuk kembali ya.',
@@ -183,12 +209,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setNeedsEmailVerification(false);
         setAuthError(friendly);
       } finally {
-        setAuthVerifying(false);
-        setAuthReady(true);
+        if (active) {
+          setAuthVerifying(false);
+        }
       }
     });
 
-    return () => unsub();
+    return () => {
+      active = false;
+      window.clearTimeout(readySafetyTimer);
+      unsub();
+    };
   }, []);
 
   // Tangani event kedaluwarsa sesi dari request API (HTTP 401)

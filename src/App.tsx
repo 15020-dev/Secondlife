@@ -355,15 +355,17 @@ export default function App() {
     [],
   );
 
-  useEffect(() => {
-    if (!isFullyAuthenticated || !session || !user) return;
-    void loadCatalog(1, false);
-  }, [isFullyAuthenticated, session, user, loadCatalog, refreshTick]);
+  const currentUserId = user?.id ?? null;
 
   useEffect(() => {
-    if (!isFullyAuthenticated || !session || !user) return;
+    if (!isFullyAuthenticated || !session || !currentUserId) return;
+    void loadCatalog(1, false);
+  }, [isFullyAuthenticated, session, currentUserId, loadCatalog, refreshTick]);
+
+  useEffect(() => {
+    if (!isFullyAuthenticated || !session || !user || !currentUserId) return;
     void loadUserWorkspaceData(session, user);
-  }, [isFullyAuthenticated, session, user, refreshTick, loadUserWorkspaceData]);
+  }, [isFullyAuthenticated, session, currentUserId, refreshTick, loadUserWorkspaceData]);
 
   // Bersihkan seluruh state privat saat sesi berakhir / logout
   const clearWorkspaceState = useCallback(() => {
@@ -656,13 +658,28 @@ export default function App() {
       </div>
     ) : null;
 
-  // 1. Layar loading profesional selama pemeriksaan sesi awal (ZERO flash konten privat / login)
+  // 1. Layar loading singkat selama pemeriksaan sesi awal (dengan pemulihan otomatis jika lambat)
   if (!authReady || (firebaseUser && !user && authVerifying && !isAuthPath(pathname))) {
-    return <SecondLifeLoadingScreen visible variant="app" error={null} />;
+    return (
+      <SecondLifeLoadingScreen
+        visible
+        variant="app"
+        error={null}
+        onRetry={() => {
+          if (firebaseUser) {
+            void syncBackendUser({ mode: 'live' });
+          } else {
+            window.location.reload();
+          }
+        }}
+        onBackToLogin={() => void handleLogout()}
+      />
+    );
   }
 
   // 2. Gerbang autentikasi wajib: belum login -> halaman Login / Register / Forgot Password
-  if (!firebaseUser) {
+  //    Juga tetap tampilkan AuthPage bila sedang proses sinkronisasi akun di rute auth agar tidak berkedip ke layar loading.
+  if (!firebaseUser || (!user && isAuthPath(pathname) && !needsEmailVerification)) {
     const modeFromUrl = getAuthModeFromPath(pathname);
     const activeAuthMode: AuthRouteMode =
       modeFromUrl && modeFromUrl !== 'verify' ? modeFromUrl : 'login';
@@ -673,7 +690,7 @@ export default function App() {
           onModeChange={handleAuthModeChange}
           onGoogleLogin={handleGoogleLogin}
           onEmailAuthSuccess={handleEmailAuthSuccess}
-          googleBusy={googleBusy}
+          googleBusy={googleBusy || Boolean(firebaseUser && !user)}
           externalError={authError}
           onClearExternalError={() => setAuthError(null)}
           onNotify={notify}
@@ -706,12 +723,21 @@ export default function App() {
     );
   }
 
-  // 4. Tunggu profil backend terverifikasi sepenuhnya sebelum menampilkan konten terlindungi
+  // 4. Tunggu profil backend terverifikasi sepenuhnya (dengan tombol Coba Lagi / Kembali ke Masuk jika lambat)
   if (!session || !user) {
-    return <SecondLifeLoadingScreen visible variant="app" error={null} />;
+    return (
+      <SecondLifeLoadingScreen
+        visible={!authError}
+        variant="app"
+        error={authError}
+        onRetry={() => void syncBackendUser({ mode: 'live' })}
+        onBackToLogin={() => void handleLogout()}
+      />
+    );
   }
 
   // 5. Aplikasi terlindungi (hanya dapat diakses oleh pengguna terautentikasi & terverifikasi)
+  //    Katalog menggunakan skeleton inline di beranda sehingga tidak memblokir seluruh layar dengan overlay penuh.
   return (
     <>
       {mapsQuotaExceeded && (
@@ -730,12 +756,18 @@ export default function App() {
           </span>
         </div>
       )}
-      <SecondLifeLoadingScreen
-        visible={!hasLoadedCatalog && catalogLoading}
-        variant="app"
-        error={!hasLoadedCatalog ? catalogError : null}
-        onRetry={() => loadCatalog(1, false)}
-      />
+      {!hasLoadedCatalog && catalogError && (
+        <div className="bg-[#FDE8EC] border-b border-[#D12C4A]/20 text-[#A11D38] px-4 py-2.5 text-xs font-semibold flex flex-wrap items-center justify-center gap-3">
+          <span>{catalogError}</span>
+          <button
+            type="button"
+            onClick={() => void loadCatalog(1, false)}
+            className="rounded-full bg-[#A11D38] px-3 py-1 text-[11px] font-semibold text-white hover:brightness-110"
+          >
+            Muat Ulang Katalog
+          </button>
+        </div>
+      )}
       <DashboardShell
         activeTab={activeTab}
         selectedGroup={selectedGroup}
