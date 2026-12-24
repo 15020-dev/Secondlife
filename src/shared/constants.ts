@@ -421,22 +421,80 @@ export function getFriendlyAgentStepLabel(rawName: string): string {
   return AGENT_STEP_LABELS[key] || 'Memeriksa data terbaru di aplikasi';
 }
 
+export function getFirebaseAuthErrorCode(err: unknown): string {
+  if (err && typeof err === 'object' && 'code' in err) {
+    const code = (err as { code?: unknown }).code;
+    if (typeof code === 'string' && code.trim()) return code.trim().toLowerCase();
+  }
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const match = raw.match(/\(?(auth\/[a-z0-9-]+)\)?/i);
+  return match ? match[1].toLowerCase() : '';
+}
+
+export function translateFirebaseAuthCode(code: string): string | null {
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return 'Domain website ini belum diotorisasi untuk login. Tambahkan domain ini pada Authorized Domains di Firebase Console.';
+    case 'auth/popup-closed-by-user':
+      return 'Login Google dibatalkan sebelum selesai. Silakan coba lagi ya.';
+    case 'auth/cancelled-popup-request':
+      return 'Permintaan jendela login Google dibatalkan karena ada proses lain yang berjalan. Coba klik sekali lagi.';
+    case 'auth/popup-blocked':
+      return 'Jendela login Google diblokir oleh browser. Izinkan pop-up untuk situs ini atau coba buka melalui Chrome/Safari.';
+    case 'auth/operation-not-allowed':
+    case 'auth/configuration-not-found':
+      return 'Metode login ini belum diaktifkan pada Firebase Console (Sign-in method).';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+      return 'Email/username atau kata sandi salah. Periksa kembali lalu coba lagi ya.';
+    case 'auth/user-not-found':
+      return 'Akun dengan email ini belum terdaftar. Silakan daftar terlebih dahulu.';
+    case 'auth/email-already-in-use':
+      return 'Email ini sudah terdaftar. Silakan masuk atau gunakan fitur Lupa Kata Sandi.';
+    case 'auth/invalid-email':
+      return 'Format alamat email belum valid.';
+    case 'auth/weak-password':
+      return 'Kata sandi minimal 6 karakter agar akunmu lebih aman.';
+    case 'auth/user-disabled':
+      return 'Akun ini sedang dinonaktifkan oleh administrator. Hubungi tim Second Life untuk bantuan.';
+    case 'auth/too-many-requests':
+      return 'Terlalu banyak percobaan login dalam waktu singkat. Tunggu beberapa menit lalu coba lagi ya.';
+    case 'auth/network-request-failed':
+      return 'Koneksi internet bermasalah. Periksa jaringan lalu coba lagi.';
+    case 'auth/account-exists-with-different-credential':
+      return 'Email ini sudah terdaftar dengan metode login lain. Gunakan metode masuk sebelumnya.';
+    case 'auth/invalid-api-key':
+    case 'auth/app-not-authorized':
+    case 'auth/invalid-firebase-config':
+      return 'Konfigurasi Firebase belum lengkap atau belum sesuai untuk domain ini.';
+    case 'auth/web-storage-unsupported':
+      return 'Browser memblokir penyimpanan sesi (cookie/storage). Nonaktifkan mode privat ketat lalu coba lagi.';
+    case 'auth/internal-error':
+      return 'Layanan autentikasi sedang mengalami kendala sementara. Coba lagi sebentar ya.';
+    default:
+      return null;
+  }
+}
+
 export function toFriendlyErrorMessage(
   err: unknown,
   fallback = 'Terjadi kendala sebentar. Coba ulangi lagi ya.',
 ): string {
+  const code = getFirebaseAuthErrorCode(err);
+  if (code) {
+    const mapped = translateFirebaseAuthCode(code);
+    if (mapped) return mapped;
+  }
+
   const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
   if (!raw) return fallback;
-  if (
-    /status\s*\d{3}|kode\s*\d{3}|\/api\/|postgresql|sql|syntax error|econn|fetch failed|networkerror|json|undefined|null|stack|firebase\/|auth\//i.test(
-      raw,
-    )
-  ) {
-    if (/auth\/popup-closed-by-user/i.test(raw)) {
-      return 'Jendela masuk Google ditutup sebelum selesai.';
+
+  if (/status\s*\d{3}|kode\s*\d{3}|\/api\/|postgresql|sql|syntax error|econn|fetch failed|networkerror|json|undefined|null|stack|firebase\/|auth\//i.test(raw)) {
+    if (/fetch failed|networkerror/i.test(raw)) {
+      return 'Tidak dapat terhubung ke server Second Life. Periksa koneksi internet atau konfigurasi alamat API.';
     }
-    if (/auth\/network-request-failed/i.test(raw)) {
-      return 'Koneksi internet sedang terputus. Coba lagi sebentar.';
+    if (/status\s*404|kode\s*404/i.test(raw)) {
+      return 'Layanan server (/api) tidak ditemukan pada domain ini. Pastikan backend sudah terhubung dengan benar.';
     }
     return fallback;
   }

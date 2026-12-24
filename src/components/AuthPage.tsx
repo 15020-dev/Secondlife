@@ -25,10 +25,12 @@ import {
   requestPasswordReset,
   setRememberMePersistence,
 } from '../lib/firebase.ts';
+import { resolveApiUrl } from '../lib/api.ts';
 import type { AuthRouteMode } from '../lib/routing.ts';
 import {
   GENERATED_IMAGES,
   LOCATION_OPTIONS,
+  toFriendlyErrorMessage,
   type SupportedLocation,
   type UserRole,
 } from '../shared/constants.ts';
@@ -71,49 +73,10 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_REGEX = /^[a-z0-9._-]{3,30}$/;
 
 function translateAuthError(err: unknown): string {
-  const code =
-    err && typeof err === 'object' && 'code' in err
-      ? String((err as { code?: unknown }).code || '')
-      : '';
-  const msg = err instanceof Error ? err.message : '';
-
-  if (code.includes('email-already-in-use')) {
-    return 'Email ini sudah terdaftar. Silakan masuk atau gunakan fitur Lupa Password.';
-  }
-  if (
-    code.includes('invalid-credential') ||
-    code.includes('wrong-password') ||
-    code.includes('user-not-found')
-  ) {
-    return 'Email/username atau kata sandi belum cocok. Periksa kembali lalu coba lagi ya.';
-  }
-  if (code.includes('weak-password')) {
-    return 'Kata sandi minimal 6 karakter agar akunmu lebih aman.';
-  }
-  if (code.includes('invalid-email')) {
-    return 'Format alamat email belum valid.';
-  }
-  if (code.includes('user-disabled')) {
-    return 'Akun ini sedang dinonaktifkan oleh administrator. Hubungi tim Second Life untuk bantuan.';
-  }
-  if (code.includes('too-many-requests')) {
-    return 'Terlalu banyak percobaan dalam waktu singkat. Tunggu sebentar lalu coba lagi ya.';
-  }
-  if (code.includes('operation-not-allowed')) {
-    return 'Metode masuk email belum aktif pada konfigurasi autentikasi. Gunakan tombol Lanjutkan dengan Google.';
-  }
-  if (code.includes('network-request-failed')) {
-    return 'Koneksi internet sedang bermasalah. Periksa jaringan lalu coba lagi.';
-  }
-  if (
-    msg &&
-    !msg.toLowerCase().includes('firebase') &&
-    !msg.toLowerCase().includes('http') &&
-    !msg.toLowerCase().includes('error (auth/')
-  ) {
-    return msg;
-  }
-  return 'Belum berhasil memproses permintaan akunmu. Coba lagi sebentar ya.';
+  return toFriendlyErrorMessage(
+    err,
+    'Belum berhasil memproses permintaan akunmu. Coba lagi sebentar ya.',
+  );
 }
 
 function getPasswordStrength(pass: string): {
@@ -269,7 +232,7 @@ export function AuthPage({
       let emailToLogin = identifier.toLowerCase();
 
       if (!identifier.includes('@')) {
-        const res = await fetch('/api/auth/login-username', {
+        const res = await fetch(resolveApiUrl('/api/auth/login-username'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -277,13 +240,17 @@ export function AuthPage({
             password: loginPassword,
           }),
         });
-        const data = (await res.json().catch(() => null)) as
+        const isJson = (res.headers.get('content-type') || '').includes('application/json');
+        const data = (isJson ? await res.json().catch(() => null) : null) as
           | { email?: string; error?: string }
           | null;
 
         if (!res.ok || !data?.email) {
           const msg =
-            data?.error || 'Username atau kata sandi belum cocok. Periksa kembali ya.';
+            data?.error ||
+            (res.status === 404 && !isJson
+              ? 'Server API belum terhubung pada domain ini. Gunakan email lengkap untuk masuk atau hubungi admin.'
+              : 'Username atau kata sandi belum cocok. Periksa kembali ya.');
           setFormError(msg);
           onNotify?.(msg, 'error');
           return;
@@ -342,17 +309,22 @@ export function AuthPage({
 
     setBusy(true);
     try {
-      const checkRes = await fetch('/api/auth/check-username', {
+      const checkRes = await fetch(resolveApiUrl('/api/auth/check-username'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: cleanUsername }),
       });
-      const checkData = (await checkRes.json().catch(() => null)) as
+      const isJson = (checkRes.headers.get('content-type') || '').includes('application/json');
+      const checkData = (isJson ? await checkRes.json().catch(() => null) : null) as
         | { available?: boolean; error?: string }
         | null;
 
       if (!checkRes.ok || !checkData?.available) {
-        const msg = checkData?.error || 'Username tersebut sudah dipakai. Coba pilih yang lain ya.';
+        const msg =
+          checkData?.error ||
+          (checkRes.status === 404 && !isJson
+            ? 'Server API belum terhubung pada domain ini sehingga pemeriksaan username belum tersedia.'
+            : 'Username tersebut sudah dipakai. Coba pilih yang lain ya.');
         setFieldErrors({ regUsername: msg });
         setFormError(msg);
         return;

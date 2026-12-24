@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { auth, resendVerificationEmail } from '../lib/firebase.ts';
+import { auth, consumeGoogleRedirectResult, resendVerificationEmail } from '../lib/firebase.ts';
 import { apiRequest, type ApiUser, type SessionConfig } from '../lib/api.ts';
 import { toFriendlyErrorMessage } from '../shared/constants.ts';
 
@@ -128,6 +128,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     [signOutAndClear],
   );
+
+  // Tangani hasil callback bila sebelumnya ada alur redirect Google (tanpa memicu redirect otomatis)
+  useEffect(() => {
+    void consumeGoogleRedirectResult().catch((err) => {
+      const friendly = toFriendlyErrorMessage(
+        err,
+        'Belum berhasil menyelesaikan login Google. Silakan coba lagi.',
+      );
+      setAuthError(friendly);
+    });
+  }, []);
 
   // Sinkronisasi sesi autentikasi Firebase utama
   useEffect(() => {

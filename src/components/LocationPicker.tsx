@@ -6,6 +6,7 @@ import {
   type AdminRegionOption,
   type LocationHierarchyValue,
 } from '../shared/locationUtils.ts';
+import { resolveApiUrl } from '../lib/api.ts';
 
 interface LocationPickerProps {
   value: Partial<LocationHierarchyValue>;
@@ -79,7 +80,7 @@ export function LocationPicker({
   // Load live provinces from PostgreSQL (keeps static fallback instantly available)
   useEffect(() => {
     let active = true;
-    fetch('/api/locations/provinces')
+    fetch(resolveApiUrl('/api/locations/provinces'))
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (active && Array.isArray(data?.provinces) && data.provinces.length > 0) {
@@ -100,7 +101,7 @@ export function LocationPicker({
     }
     let active = true;
     setLoadingReg(true);
-    fetch(`/api/locations/regencies?provinceId=${encodeURIComponent(value.provinceId)}`)
+    fetch(resolveApiUrl(`/api/locations/regencies?provinceId=${encodeURIComponent(value.provinceId)}`))
       .then((r) => (r.ok ? r.json() : { regencies: [] }))
       .then((data) => {
         if (active) setRegencies(Array.isArray(data?.regencies) ? data.regencies : []);
@@ -124,7 +125,7 @@ export function LocationPicker({
     }
     let active = true;
     setLoadingDist(true);
-    fetch(`/api/locations/districts?regencyId=${encodeURIComponent(value.regencyId)}`)
+    fetch(resolveApiUrl(`/api/locations/districts?regencyId=${encodeURIComponent(value.regencyId)}`))
       .then((r) => (r.ok ? r.json() : { districts: [] }))
       .then((data) => {
         if (active) setDistricts(Array.isArray(data?.districts) ? data.districts : []);
@@ -148,7 +149,7 @@ export function LocationPicker({
     }
     let active = true;
     setLoadingVill(true);
-    fetch(`/api/locations/villages?districtId=${encodeURIComponent(value.districtId)}`)
+    fetch(resolveApiUrl(`/api/locations/villages?districtId=${encodeURIComponent(value.districtId)}`))
       .then((r) => (r.ok ? r.json() : { villages: [] }))
       .then((data) => {
         if (active) setVillages(Array.isArray(data?.villages) ? data.villages : []);
@@ -174,7 +175,7 @@ export function LocationPicker({
     }
     const timer = window.setTimeout(() => {
       setSearching(true);
-      fetch(`/api/locations/search?q=${encodeURIComponent(q)}&limit=12`)
+      fetch(resolveApiUrl(`/api/locations/search?q=${encodeURIComponent(q)}&limit=12`))
         .then((r) => (r.ok ? r.json() : { results: [] }))
         .then((data) => {
           setSearchResults(Array.isArray(data?.results) ? data.results : []);

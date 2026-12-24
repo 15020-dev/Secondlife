@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { signInWithPopup, signOut } from 'firebase/auth';
+import { signOut } from 'firebase/auth';
 import { AlertCircle, CheckCircle2, Heart, X } from 'lucide-react';
 import {
   apiRequest,
@@ -9,7 +9,7 @@ import {
   type MaterialRecord,
   type SessionConfig,
 } from './lib/api.ts';
-import { auth, googleAuthProvider, setRememberMePersistence } from './lib/firebase.ts';
+import { auth, signInWithGoogle } from './lib/firebase.ts';
 import {
   buildLoginRedirectUrl,
   getAuthModeFromPath,
@@ -425,8 +425,9 @@ export default function App() {
     setAuthError(null);
     setAuthFlowBusy(true);
     try {
-      await setRememberMePersistence(rememberMe);
-      await signInWithPopup(auth, googleAuthProvider);
+      // Panggil popup langsung di dalam user gesture (tanpa await setPersistence sebelumnya)
+      // agar browser mobile tidak memblokir jendela Google OAuth.
+      await signInWithGoogle(rememberMe);
       const liveSession: SessionConfig = { mode: 'live' };
 
       const meCheck = await apiRequest<{ user: ApiUser }>(liveSession, '/api/me');

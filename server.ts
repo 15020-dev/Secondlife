@@ -83,10 +83,41 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.set('trust proxy', 1);
 // Header keamanan dasar yang kompatibel dengan embed iframe (tanpa X-Frame-Options)
-app.use((_req, res, next) => {
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://www.secondlife.web.id',
+  'https://secondlife.web.id',
+];
+
+function getAllowedOrigins(): Set<string> {
+  const fromEnv = (process.env['CORS_ALLOWED_ORIGINS'] || '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  return new Set([...DEFAULT_ALLOWED_ORIGINS, ...fromEnv]);
+}
+
+app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+
+  // CORS allowlist ketat (tanpa wildcard '*') untuk mendukung frontend Vercel -> backend API
+  const origin = req.headers.origin;
+  if (origin && req.path.startsWith('/api')) {
+    const cleanOrigin = origin.replace(/\/+$/, '');
+    const allowed = getAllowedOrigins();
+    if (allowed.has(cleanOrigin)) {
+      res.setHeader('Access-Control-Allow-Origin', cleanOrigin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.setHeader('Access-Control-Max-Age', '600');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(allowed.has(cleanOrigin) ? 204 : 403).end();
+      return;
+    }
+  }
   next();
 });
 app.use(express.json({ limit: '10mb' }));
@@ -1068,8 +1099,17 @@ app.post('/api/auth/login-username', authStrictLimiter, async (req: Request, res
     }
 
     // Verifikasi kata sandi langsung ke Firebase Auth agar email tidak bocor sebelum sandi terbukti benar
+    const firebaseWebApiKey =
+      (process.env['FIREBASE_WEB_API_KEY'] || process.env['VITE_FIREBASE_API_KEY'] || firebaseConfig.apiKey || '').trim();
+    if (!firebaseWebApiKey) {
+      res.status(503).json({
+        error: 'Konfigurasi Firebase belum lengkap di server. Hubungi administrator.',
+      });
+      return;
+    }
+
     const verifyRes = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(firebaseConfig.apiKey)}`,
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(firebaseWebApiKey)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1084,6 +1124,12 @@ app.post('/api/auth/login-username', authStrictLimiter, async (req: Request, res
     if (!verifyRes.ok) {
       const errBody = await verifyRes.json().catch(() => null) as { error?: { message?: string } } | null;
       const msg = String(errBody?.error?.message || '');
+      if (msg.includes('PASSWORD_LOGIN_DISABLED') || msg.includes('OPERATION_NOT_ALLOWED')) {
+        res.status(503).json({
+          error: 'Login Email/Password belum diaktifkan pada Firebase Console (Sign-in method).',
+        });
+        return;
+      }
       if (msg.includes('TOO_MANY_ATTEMPTS_TRY_LATER')) {
         res.status(429).json({
           error: 'Terlalu banyak percobaan masuk. Tunggu beberapa menit lalu coba lagi ya.',

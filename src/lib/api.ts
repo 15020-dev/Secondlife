@@ -410,6 +410,14 @@ export interface DbNotificationRecord {
   createdAt: string;
 }
 
+const RAW_API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return RAW_API_BASE_URL ? `${RAW_API_BASE_URL}${normalized}` : normalized;
+}
+
 export async function fetchWithAuth(input: string, init: RequestInit = {}): Promise<Response> {
   await auth.authStateReady();
   const currentUser = auth.currentUser;
@@ -427,7 +435,7 @@ export async function fetchWithAuth(input: string, init: RequestInit = {}): Prom
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  const res = await fetch(input, { ...init, headers });
+  const res = await fetch(resolveApiUrl(input), { ...init, headers });
   if (res.status === 401) {
     window.dispatchEvent(
       new CustomEvent('sl-session-expired', {
@@ -640,13 +648,19 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const hasBody = options.body !== undefined;
   const headers = await buildHeaders(session, hasBody);
-  const res = await fetch(path, {
+  const res = await fetch(resolveApiUrl(path), {
     method: options.method ?? 'GET',
     headers,
     ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
   });
 
-  const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string } & T;
+  const contentType = res.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+  const data = (isJson ? await res.json().catch(() => ({})) : {}) as {
+    error?: string;
+    code?: string;
+  } & T;
+
   if (res.status === 401 && path !== '/api/me') {
     window.dispatchEvent(
       new CustomEvent('sl-session-expired', {
@@ -662,7 +676,9 @@ export async function apiRequest<T>(
           : res.status === 403
             ? 'Kamu belum punya izin untuk melakukan tindakan ini.'
             : res.status === 404
-              ? 'Data yang dicari tidak ditemukan.'
+              ? !isJson
+                ? 'Server API Second Life belum terhubung pada domain ini. Periksa konfigurasi VITE_API_BASE_URL dan deployment backend.'
+                : 'Data yang dicari tidak ditemukan.'
               : 'Terjadi kesalahan saat memproses permintaan. Coba lagi sebentar.'),
     );
   }
@@ -1003,7 +1019,7 @@ export async function streamAgentRun(
   onEvent: (event: { type: string; data: Record<string, unknown> }) => void,
 ): Promise<void> {
   const headers = await buildHeaders(session, true);
-  const res = await fetch('/api/agent/run', {
+  const res = await fetch(resolveApiUrl('/api/agent/run'), {
     method: 'POST',
     headers,
     body: JSON.stringify(payload),
