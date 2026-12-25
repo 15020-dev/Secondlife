@@ -8,7 +8,7 @@ import {
   materials,
   smartMaterialAnalyses,
 } from '../db/schema.ts';
-import { resolveUserContext, type AuthRequest } from '../middleware/auth.ts';
+import { requireVerifiedEmail, resolveUserContext, type AuthRequest } from '../middleware/auth.ts';
 import { normalizeLocation, type SupportedLocation } from '../shared/constants.ts';
 import {
   CONTAMINATION_LEVEL_LABELS,
@@ -62,6 +62,7 @@ smartMaterialRouter.get('/api/smart-material/taxonomy', (_req, res: Response) =>
 smartMaterialRouter.post(
   '/api/smart-material/analyze',
   resolveUserContext,
+  requireVerifiedEmail,
   async (req: AuthRequest, res: Response) => {
     try {
       const user = req.appUser!;
@@ -190,6 +191,7 @@ smartMaterialRouter.post(
 smartMaterialRouter.get(
   '/api/smart-material/analyses',
   resolveUserContext,
+  requireVerifiedEmail,
   async (req: AuthRequest, res: Response) => {
     try {
       const user = req.appUser!;
@@ -226,6 +228,7 @@ smartMaterialRouter.get(
 smartMaterialRouter.patch(
   '/api/smart-material/analyses/:id',
   resolveUserContext,
+  requireVerifiedEmail,
   async (req: AuthRequest, res: Response) => {
     try {
       const user = req.appUser!;
@@ -330,6 +333,7 @@ smartMaterialRouter.patch(
 smartMaterialRouter.delete(
   '/api/smart-material/analyses/:id',
   resolveUserContext,
+  requireVerifiedEmail,
   async (req: AuthRequest, res: Response) => {
     try {
       const user = req.appUser!;
@@ -359,10 +363,15 @@ smartMaterialRouter.delete(
 smartMaterialRouter.post(
   '/api/smart-material/analyses/:id/match',
   resolveUserContext,
+  requireVerifiedEmail,
   async (req: AuthRequest, res: Response) => {
     try {
       const user = req.appUser!;
       const id = Number(req.params['id']);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'ID analisis tidak valid.' });
+        return;
+      }
       const [item] = await db
         .select()
         .from(smartMaterialAnalyses)
@@ -431,6 +440,7 @@ smartMaterialRouter.post(
 smartMaterialRouter.post(
   '/api/smart-material/request-approval',
   resolveUserContext,
+  requireVerifiedEmail,
   async (req: AuthRequest, res: Response) => {
     try {
       const user = req.appUser!;
@@ -492,6 +502,7 @@ smartMaterialRouter.post(
 smartMaterialRouter.post(
   '/api/smart-material/check-compatibility',
   resolveUserContext,
+  requireVerifiedEmail,
   async (req: AuthRequest, res: Response) => {
     try {
       const candidateSchema = z.object({
@@ -539,10 +550,15 @@ smartMaterialRouter.post(
 smartMaterialRouter.post(
   '/api/smart-material/analyses/:id/to-draft',
   resolveUserContext,
+  requireVerifiedEmail,
   async (req: AuthRequest, res: Response) => {
     try {
       const user = req.appUser!;
       const id = Number(req.params['id']);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: 'ID analisis tidak valid.' });
+        return;
+      }
       const [item] = await db
         .select()
         .from(smartMaterialAnalyses)
@@ -621,6 +637,7 @@ smartMaterialRouter.post(
 smartMaterialRouter.get(
   '/api/smart-material/dashboard',
   resolveUserContext,
+  requireVerifiedEmail,
   async (req: AuthRequest, res: Response) => {
     try {
       const user = req.appUser!;

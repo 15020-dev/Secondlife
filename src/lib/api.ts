@@ -464,15 +464,44 @@ async function fetchWithTimeout(
   }
 }
 
+function dispatchSessionExpiredIfNeeded(message: string) {
+  if (typeof window === 'undefined') return;
+  const p = window.location.pathname || '/';
+  if (p === '/login' || p === '/register' || p === '/forgot-password' || p === '/verify-email') {
+    return;
+  }
+  window.dispatchEvent(
+    new CustomEvent('sl-session-expired', {
+      detail: { message },
+    }),
+  );
+}
+
+async function parseJsonResponse<T>(res: Response, fallbackError: string): Promise<T> {
+  const contentType = res.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+  const data = (isJson ? await res.json().catch(() => ({})) : {}) as T & { error?: string };
+  if (!res.ok) {
+    throw new Error(
+      data.error ||
+        (!isJson
+          ? 'Server API Second Life belum terhubung pada domain ini. Periksa konfigurasi deployment.'
+          : fallbackError),
+    );
+  }
+  if (!isJson && res.status !== 204) {
+    throw new Error(
+      'Server API mengembalikan format yang tidak sesuai. Pastikan alamat API benar dan coba lagi.',
+    );
+  }
+  return data;
+}
+
 export async function fetchWithAuth(input: string, init: RequestInit = {}): Promise<Response> {
   await auth.authStateReady();
   const currentUser = auth.currentUser;
   if (!currentUser) {
-    window.dispatchEvent(
-      new CustomEvent('sl-session-expired', {
-        detail: { message: 'Silakan masuk ke akun Second Life terlebih dahulu.' },
-      }),
-    );
+    dispatchSessionExpiredIfNeeded('Silakan masuk ke akun Second Life terlebih dahulu.');
     throw new Error('Silakan masuk ke akun SECOND LIFE terlebih dahulu.');
   }
   const token = await currentUser.getIdToken();
@@ -483,19 +512,18 @@ export async function fetchWithAuth(input: string, init: RequestInit = {}): Prom
   }
   const res = await fetchWithTimeout(resolveApiUrl(input), { ...init, headers });
   if (res.status === 401) {
-    window.dispatchEvent(
-      new CustomEvent('sl-session-expired', {
-        detail: { message: 'Sesi masukmu sudah berakhir. Silakan masuk kembali.' },
-      }),
-    );
+    dispatchSessionExpiredIfNeeded('Sesi masukmu sudah berakhir. Silakan masuk kembali.');
   }
   return res;
 }
 
 export async function fetchPublicCategories(): Promise<CategoryRecord[]> {
   const res = await fetchWithAuth('/api/public/categories');
-  const data = (await res.json().catch(() => ({}))) as { categories?: CategoryRecord[] };
   if (!res.ok) return [];
+  const data = await parseJsonResponse<{ categories?: CategoryRecord[] }>(
+    res,
+    'Belum bisa memuat kategori.',
+  ).catch(() => ({ categories: [] as CategoryRecord[] }));
   return data.categories ?? [];
 }
 
@@ -554,16 +582,12 @@ export async function fetchPublicCatalog(params?: {
   if (params?.limit) qs.set('limit', String(params.limit));
 
   const res = await fetchWithAuth(`/api/public/catalog?${qs.toString()}`);
-  const data = (await res.json().catch(() => ({}))) as {
+  const data = await parseJsonResponse<{
     items?: MaterialRecord[];
     total?: number;
     page?: number;
     totalPages?: number;
-    error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || 'Belum bisa memuat daftar barang.');
-  }
+  }>(res, 'Belum bisa memuat daftar barang.');
   return {
     items: data.items ?? [],
     total: data.total ?? (data.items?.length ?? 0),
@@ -627,11 +651,7 @@ export async function fetchExploreStats(params?: {
   if (params?.provinceId) qs.set('provinceId', params.provinceId);
   if (params?.regencyId) qs.set('regencyId', params.regencyId);
   const res = await fetchWithAuth(`/api/public/explore-stats?${qs.toString()}`);
-  const data = (await res.json().catch(() => ({}))) as ExploreStatsResponse & { error?: string };
-  if (!res.ok) {
-    throw new Error(data.error || 'Gagal memuat statistik ekosistem.');
-  }
-  return data;
+  return parseJsonResponse<ExploreStatsResponse>(res, 'Gagal memuat statistik ekosistem.');
 }
 
 export async function fetchPublicNeeds(params?: {
@@ -656,15 +676,11 @@ export async function fetchPublicNeeds(params?: {
   if (params?.districtId) qs.set('districtId', params.districtId);
   if (params?.minQty && params.minQty > 0) qs.set('minQty', String(params.minQty));
   const res = await fetchWithAuth(`/api/public/needs?${qs.toString()}`);
-  const data = (await res.json().catch(() => ({}))) as {
+  const data = await parseJsonResponse<{
     needs?: PublicNeedRecord[];
     total?: number;
     privacyPolicy?: string;
-    error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(data.error || 'Gagal memuat kebutuhan UMKM.');
-  }
+  }>(res, 'Gagal memuat kebutuhan UMKM.');
   return {
     needs: data.needs ?? [],
     total: data.total ?? 0,
@@ -708,10 +724,8 @@ export async function apiRequest<T>(
   } & T;
 
   if (res.status === 401 && path !== '/api/me') {
-    window.dispatchEvent(
-      new CustomEvent('sl-session-expired', {
-        detail: { message: data.error || 'Sesi masukmu sudah berakhir. Silakan masuk kembali ya.' },
-      }),
+    dispatchSessionExpiredIfNeeded(
+      data.error || 'Sesi masukmu sudah berakhir. Silakan masuk kembali ya.',
     );
   }
   if (!res.ok) {
@@ -889,15 +903,10 @@ export async function runCompatibilityMatch(
     method: 'POST',
     body: JSON.stringify(payload),
   });
-  const data = (await res.json().catch(() => ({}))) as CompatibilityMatchApiResponse & {
-    error?: string;
-  };
-  if (!res.ok) {
-    throw new Error(
-      data.error || 'Belum dapat menghitung skor kecocokan material saat ini.',
-    );
-  }
-  return data;
+  return parseJsonResponse<CompatibilityMatchApiResponse>(
+    res,
+    'Belum dapat menghitung skor kecocokan material saat ini.',
+  );
 }
 
 export interface ProfileSummaryResponse {
@@ -1070,44 +1079,67 @@ export async function streamAgentRun(
   onEvent: (event: { type: string; data: Record<string, unknown> }) => void,
 ): Promise<void> {
   const headers = await buildHeaders(session, true);
-  const res = await fetch(resolveApiUrl('/api/agent/run'), {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload),
-  });
-
-  if (!res.ok) {
-    const errData = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(errData.error || 'Maaf, pencariannya sedang bermasalah. Coba beberapa saat lagi, ya.');
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 45_000);
+  let res: Response;
+  try {
+    res = await fetch(resolveApiUrl('/api/agent/run'), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    window.clearTimeout(timeout);
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Server AI membutuhkan waktu terlalu lama untuk merespons. Coba lagi ya.');
+    }
+    throw err;
   }
 
-  const reader = res.body?.getReader();
-  if (!reader) {
-    throw new Error('Aliran respons sedang tidak tersedia. Coba ulangi sebentar, ya.');
-  }
+  try {
+    if (res.status === 401) {
+      dispatchSessionExpiredIfNeeded('Sesi masukmu sudah berakhir. Silakan masuk kembali ya.');
+    }
+    if (!res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+      const errData = (isJson ? await res.json().catch(() => ({})) : {}) as { error?: string };
+      throw new Error(
+        errData.error || 'Maaf, pencariannya sedang bermasalah. Coba beberapa saat lagi, ya.',
+      );
+    }
 
-  const decoder = new TextDecoder('utf-8');
-  let buffer = '';
+    const reader = res.body?.getReader();
+    if (!reader) {
+      throw new Error('Aliran respons sedang tidak tersedia. Coba ulangi sebentar, ya.');
+    }
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
 
-    const parts = buffer.split('\n\n');
-    buffer = parts.pop() ?? '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
 
-    for (const part of parts) {
-      const line = part.trim();
-      if (!line.startsWith('data:')) continue;
-      const jsonStr = line.slice(5).trim();
-      if (!jsonStr) continue;
-      try {
-        const parsed = JSON.parse(jsonStr) as { type: string; data: Record<string, unknown> };
-        onEvent(parsed);
-      } catch {
-        // Lewati frame SSE yang tidak lengkap
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop() ?? '';
+
+      for (const part of parts) {
+        const line = part.trim();
+        if (!line.startsWith('data:')) continue;
+        const jsonStr = line.slice(5).trim();
+        if (!jsonStr) continue;
+        try {
+          const parsed = JSON.parse(jsonStr) as { type: string; data: Record<string, unknown> };
+          onEvent(parsed);
+        } catch {
+          // Lewati frame SSE yang tidak lengkap
+        }
       }
     }
+  } finally {
+    window.clearTimeout(timeout);
   }
 }

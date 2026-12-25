@@ -101,6 +101,17 @@ export function ItemDetailModal({
     setAlternatives([]);
   }, [item?.id]);
 
+  useEffect(() => {
+    if (!item) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [item, onClose]);
+
   if (!item) return null;
 
   const handleToggleAlternatives = async () => {

@@ -194,6 +194,26 @@ export function DashboardShell({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  React.useEffect(() => {
+    if (!drawerOpen && !profileOpen && !logoutConfirmOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (logoutConfirmOpen) {
+        if (!loggingOut) setLogoutConfirmOpen(false);
+        return;
+      }
+      if (profileOpen) {
+        setProfileOpen(false);
+        return;
+      }
+      if (drawerOpen) {
+        setDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen, profileOpen, logoutConfirmOpen, loggingOut]);
+
   const handleConfirmLogout = async () => {
     setLoggingOut(true);
     try {
@@ -527,6 +547,9 @@ export function DashboardShell({
           onClick={() => setDrawerOpen(false)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu navigasi Second Life"
             className="flex h-full w-80 max-w-[85vw] flex-col bg-white/96 shadow-2xl backdrop-blur-xl"
             onClick={(e) => e.stopPropagation()}
           >

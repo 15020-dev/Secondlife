@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createServer as createViteServer } from 'vite';
 import firebaseConfig from './firebase-applet-config.json' with { type: 'json' };
@@ -97,10 +97,22 @@ function getAllowedOrigins(): Set<string> {
   return new Set([...DEFAULT_ALLOWED_ORIGINS, ...fromEnv]);
 }
 
+function parsePositiveIntId(raw: unknown): number | null {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+const contactLimiter = createRateLimiter({
+  windowMs: 10 * 60_000,
+  max: 8,
+  keyPrefix: 'contact',
+  message: 'Terlalu banyak pesan kontak dalam waktu singkat. Coba tunggu beberapa menit ya.',
+});
+
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
 
   // CORS allowlist ketat (tanpa wildcard '*') untuk mendukung frontend Vercel -> backend API
   const origin = req.headers.origin;
@@ -290,7 +302,7 @@ app.get('/api/public/impact', resolveUserContext, requireVerifiedEmail, async (_
   }
 });
 
-app.post('/api/public/contact', async (req: Request, res: Response) => {
+app.post('/api/public/contact', contactLimiter, async (req: Request, res: Response) => {
   try {
     const parsed = contactSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -970,11 +982,13 @@ app.get('/api/public/catalog', resolveUserContext, requireVerifiedEmail, async (
         } else if (/^6[1-5]\.\d{2}$/.test(rawLocation)) {
           if (r.regencyId !== rawLocation) return false;
         } else {
-          const itemLoc = normalizeLocation(r.location) || '';
-          const reqLoc = normalizeLocation(rawLocation) || '';
-          const regMatch = r.regencyName.toLowerCase().includes(reqLoc);
-          const provMatch = r.provinceName.toLowerCase().includes(reqLoc);
-          if (itemLoc !== reqLoc && !regMatch && !provMatch) return false;
+          const reqLoc = normalizeLocation(rawLocation) || rawLocation.trim().toLowerCase();
+          if (reqLoc) {
+            const itemLoc = (normalizeLocation(r.location) || r.location || '').toLowerCase();
+            const regMatch = r.regencyName.toLowerCase().includes(reqLoc);
+            const provMatch = r.provinceName.toLowerCase().includes(reqLoc);
+            if (itemLoc !== reqLoc && !regMatch && !provMatch) return false;
+          }
         }
       }
       if (hasOrigin && maxDistanceKm > 0 && (r.distanceKm === null || r.distanceKm > maxDistanceKm)) {
@@ -1305,7 +1319,7 @@ app.patch('/api/me/profile', resolveUserContext, async (req: AuthRequest, res: R
   }
 });
 
-app.get('/api/overview', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.get('/api/overview', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const isDemo = u.isDemo;
@@ -1356,7 +1370,7 @@ app.get('/api/overview', resolveUserContext, async (req: AuthRequest, res: Respo
 // MATERIAL INVENTORY CRUD
 // ========================
 
-app.get('/api/materials', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.get('/api/materials', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const scope = String(req.query['scope'] || 'all'); // 'mine' | 'all'
@@ -1463,7 +1477,7 @@ app.get('/api/materials', resolveUserContext, async (req: AuthRequest, res: Resp
   }
 });
 
-app.post('/api/materials', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/materials', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const parsed = materialSchema.safeParse(req.body);
@@ -1554,10 +1568,14 @@ app.post('/api/materials', resolveUserContext, async (req: AuthRequest, res: Res
   }
 });
 
-app.patch('/api/materials/:id', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.patch('/api/materials/:id', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const matId = Number(req.params['id']);
+    const matId = parsePositiveIntId(req.params['id']);
+    if (!matId) {
+      res.status(400).json({ error: 'ID material tidak valid.' });
+      return;
+    }
     const [existing] = await db
       .select()
       .from(materials)
@@ -1652,10 +1670,14 @@ app.patch('/api/materials/:id', resolveUserContext, async (req: AuthRequest, res
   }
 });
 
-app.delete('/api/materials/:id', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.delete('/api/materials/:id', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const matId = Number(req.params['id']);
+    const matId = parsePositiveIntId(req.params['id']);
+    if (!matId) {
+      res.status(400).json({ error: 'ID material tidak valid.' });
+      return;
+    }
     const [existing] = await db
       .select()
       .from(materials)
@@ -1687,7 +1709,7 @@ app.delete('/api/materials/:id', resolveUserContext, async (req: AuthRequest, re
 // BARANG DISIMPAN, HUBUNGI PEMILIK, PERMINTAAN, & NOTIFIKASI
 // ========================
 
-app.get('/api/saved', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.get('/api/saved', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const rows = await db
@@ -1734,11 +1756,11 @@ app.get('/api/saved', resolveUserContext, async (req: AuthRequest, res: Response
   }
 });
 
-app.post('/api/saved/:materialId', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/saved/:materialId', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const materialId = Number(req.params['materialId']);
-    if (!Number.isInteger(materialId) || materialId <= 0) {
+    const materialId = parsePositiveIntId(req.params['materialId']);
+    if (!materialId) {
       res.status(400).json({ error: 'ID barang tidak valid.' });
       return;
     }
@@ -1773,7 +1795,7 @@ app.post('/api/saved/:materialId', resolveUserContext, async (req: AuthRequest, 
   }
 });
 
-app.get('/api/inquiries', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.get('/api/inquiries', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const all = await db
@@ -1793,7 +1815,9 @@ app.get('/api/inquiries', resolveUserContext, async (req: AuthRequest, res: Resp
       })
       .from(itemInquiries)
       .innerJoin(materials, eq(itemInquiries.materialId, materials.id))
-      .orderBy(desc(itemInquiries.createdAt));
+      .where(or(eq(itemInquiries.senderId, u.id), eq(materials.ownerId, u.id)))
+      .orderBy(desc(itemInquiries.createdAt))
+      .limit(120);
 
     const userIds = Array.from(new Set(all.flatMap((x) => [x.ownerId, x.senderId])));
     const userRows = userIds.length
@@ -1804,15 +1828,13 @@ app.get('/api/inquiries', resolveUserContext, async (req: AuthRequest, res: Resp
       : [];
     const uMap = new Map(userRows.map((x) => [x.id, x]));
 
-    const relevant = all
-      .filter((x) => x.senderId === u.id || x.ownerId === u.id)
-      .map((x) => ({
-        ...x,
-        ownerName: uMap.get(x.ownerId)?.name ?? 'Pemilik',
-        ownerOrg: uMap.get(x.ownerId)?.org ?? '',
-        senderName: uMap.get(x.senderId)?.name ?? 'Warga',
-        senderOrg: uMap.get(x.senderId)?.org ?? '',
-      }));
+    const relevant = all.map((x) => ({
+      ...x,
+      ownerName: uMap.get(x.ownerId)?.name ?? 'Pemilik',
+      ownerOrg: uMap.get(x.ownerId)?.org ?? '',
+      senderName: uMap.get(x.senderId)?.name ?? 'Warga',
+      senderOrg: uMap.get(x.senderId)?.org ?? '',
+    }));
 
     res.json({ inquiries: relevant });
   } catch (error) {
@@ -1821,10 +1843,14 @@ app.get('/api/inquiries', resolveUserContext, async (req: AuthRequest, res: Resp
   }
 });
 
-app.post('/api/materials/:id/inquire', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/materials/:id/inquire', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const materialId = Number(req.params['id']);
+    const materialId = parsePositiveIntId(req.params['id']);
+    if (!materialId) {
+      res.status(400).json({ error: 'ID material tidak valid.' });
+      return;
+    }
     const schema = z.object({
       inquiryType: z.enum(['contact', 'request']).default('request'),
       message: z.string().trim().min(5).max(1000),
@@ -1871,7 +1897,7 @@ app.post('/api/materials/:id/inquire', resolveUserContext, async (req: AuthReque
   }
 });
 
-app.get('/api/notifications', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.get('/api/notifications', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const items: Array<{
@@ -1883,12 +1909,33 @@ app.get('/api/notifications', resolveUserContext, async (req: AuthRequest, res: 
       targetTab: string;
     }> = [];
 
-    const props = await db
-      .select()
-      .from(rescueProposals)
-      .where(eq(rescueProposals.isDemo, u.isDemo))
-      .orderBy(desc(rescueProposals.updatedAt))
-      .limit(6);
+    const [seekerPropRows, ownerItemRows] = await Promise.all([
+      db
+        .select({ id: rescueProposals.id })
+        .from(rescueProposals)
+        .innerJoin(materialRequests, eq(rescueProposals.requestId, materialRequests.id))
+        .where(and(eq(rescueProposals.isDemo, u.isDemo), eq(materialRequests.seekerId, u.id))),
+      db
+        .select({ proposalId: rescueProposalItems.proposalId })
+        .from(rescueProposalItems)
+        .where(eq(rescueProposalItems.ownerId, u.id)),
+    ]);
+
+    const participatingPropIds = Array.from(
+      new Set([
+        ...seekerPropRows.map((p) => p.id),
+        ...ownerItemRows.map((p) => p.proposalId),
+      ]),
+    );
+
+    const props = participatingPropIds.length
+      ? await db
+          .select()
+          .from(rescueProposals)
+          .where(and(eq(rescueProposals.isDemo, u.isDemo), inArray(rescueProposals.id, participatingPropIds)))
+          .orderBy(desc(rescueProposals.updatedAt))
+          .limit(6)
+      : [];
 
     for (const p of props) {
       if (p.status === 'pending_approval') {
@@ -1924,23 +1971,22 @@ app.get('/api/notifications', resolveUserContext, async (req: AuthRequest, res: 
       })
       .from(itemInquiries)
       .innerJoin(materials, eq(itemInquiries.materialId, materials.id))
+      .where(or(eq(itemInquiries.senderId, u.id), eq(materials.ownerId, u.id)))
       .orderBy(desc(itemInquiries.createdAt))
       .limit(10);
 
     for (const inq of inquiries) {
-      if (inq.ownerId === u.id || inq.senderId === u.id) {
-        items.push({
-          id: `inq-${inq.id}`,
-          type: 'inquiry',
-          title:
-            inq.ownerId === u.id
-              ? `Ada pesan baru untuk "${inq.materialName}"`
-              : `Pesanmu untuk "${inq.materialName}" terkirim`,
-          description: inq.message.slice(0, 90),
-          timestamp: inq.createdAt.toISOString(),
-          targetTab: 'saved',
-        });
-      }
+      items.push({
+        id: `inq-${inq.id}`,
+        type: 'inquiry',
+        title:
+          inq.ownerId === u.id
+            ? `Ada pesan baru untuk "${inq.materialName}"`
+            : `Pesanmu untuk "${inq.materialName}" terkirim`,
+        description: inq.message.slice(0, 90),
+        timestamp: inq.createdAt.toISOString(),
+        targetTab: 'saved',
+      });
     }
 
     items.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
@@ -1955,7 +2001,7 @@ app.get('/api/notifications', resolveUserContext, async (req: AuthRequest, res: 
 // AI MATERIAL ANALYSIS (Multimodal High Thinking)
 // ========================
 
-app.post('/api/ai/analyze-material', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/ai/analyze-material', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const schema = z.object({
@@ -1980,11 +2026,13 @@ app.post('/api/ai/analyze-material', resolveUserContext, async (req: AuthRequest
     let imageMimeType: string | undefined;
 
     if (parsed.data.imageDataUrl.startsWith('data:image/')) {
-      const match = parsed.data.imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-      if (match) {
-        imageMimeType = match[1];
-        imageBase64 = match[2];
+      const match = parsed.data.imageDataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i);
+      if (!match) {
+        res.status(400).json({ error: 'Format foto tidak didukung. Gunakan JPG, PNG, atau WebP.' });
+        return;
       }
+      imageMimeType = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+      imageBase64 = match[2];
     } else if (parsed.data.imageDataUrl.startsWith('/src/assets/images/')) {
       const rel = parsed.data.imageDataUrl.replace(/^\/+/, '');
       const abs = path.resolve(__dirname, rel);
@@ -2045,10 +2093,14 @@ app.post('/api/ai/analyze-material', resolveUserContext, async (req: AuthRequest
   }
 });
 
-app.post('/api/analyses/:id/decision', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/analyses/:id/decision', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const analysisId = Number(req.params['id']);
+    const analysisId = parsePositiveIntId(req.params['id']);
+    if (!analysisId) {
+      res.status(400).json({ error: 'ID analisis tidak valid.' });
+      return;
+    }
     const schema = z.object({
       accepted: z.boolean(),
       userCorrection: z.string().trim().max(1000).optional().default(''),
@@ -2109,7 +2161,7 @@ app.post('/api/analyses/:id/decision', resolveUserContext, async (req: AuthReque
 // KEBUTUHAN MATERIAL & PENCOCOKAN DETERMINISTIK
 // ========================
 
-app.get('/api/requests', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.get('/api/requests', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const rows = await db
@@ -2145,7 +2197,7 @@ app.get('/api/requests', resolveUserContext, async (req: AuthRequest, res: Respo
   }
 });
 
-app.post('/api/requests', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/requests', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const parsed = requestSchema.safeParse(req.body);
@@ -2198,11 +2250,11 @@ app.post('/api/requests', resolveUserContext, async (req: AuthRequest, res: Resp
   }
 });
 
-app.patch('/api/requests/:id', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.patch('/api/requests/:id', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const id = Number(req.params['id']);
-    if (!Number.isInteger(id) || id <= 0) {
+    const id = parsePositiveIntId(req.params['id']);
+    if (!id) {
       res.status(400).json({ error: 'ID kebutuhan material tidak valid.' });
       return;
     }
@@ -2296,10 +2348,14 @@ app.patch('/api/requests/:id', resolveUserContext, async (req: AuthRequest, res:
   }
 });
 
-app.delete('/api/requests/:id', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.delete('/api/requests/:id', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const id = Number(req.params['id']);
+    const id = parsePositiveIntId(req.params['id']);
+    if (!id) {
+      res.status(400).json({ error: 'ID kebutuhan material tidak valid.' });
+      return;
+    }
     const [existing] = await db
       .select()
       .from(materialRequests)
@@ -2321,10 +2377,14 @@ app.delete('/api/requests/:id', resolveUserContext, async (req: AuthRequest, res
   }
 });
 
-app.post('/api/requests/:id/match', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/requests/:id/match', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const requestId = Number(req.params['id']);
+    const requestId = parsePositiveIntId(req.params['id']);
+    if (!requestId) {
+      res.status(400).json({ error: 'ID kebutuhan material tidak valid.' });
+      return;
+    }
     const [reqRow] = await db
       .select()
       .from(materialRequests)
@@ -2414,7 +2474,10 @@ app.post('/api/requests/:id/match', resolveUserContext, async (req: AuthRequest,
 // PROPOSAL, HUMAN APPROVAL & EKSEKUSI
 // ========================
 
-async function hydrateProposals(isDemo: boolean, viewer: { id: number; role: string }) {
+async function hydrateProposals(
+  isDemo: boolean,
+  viewer: { id: number; role: string; isAdmin?: boolean },
+) {
   const props = await db
     .select({
       id: rescueProposals.id,
@@ -2476,6 +2539,17 @@ async function hydrateProposals(isDemo: boolean, viewer: { id: number; role: str
     .innerJoin(users, eq(rescueProposalItems.ownerId, users.id))
     .where(inArray(rescueProposalItems.proposalId, propIds));
 
+  const visibleProps = viewer.isAdmin
+    ? props
+    : props.filter(
+        (p) =>
+          p.seekerId === viewer.id ||
+          allItems.some((i) => i.proposalId === p.id && i.ownerId === viewer.id),
+      );
+
+  if (visibleProps.length === 0) return [];
+  const visiblePropIds = visibleProps.map((p) => p.id);
+
   const allApprovals = await db
     .select({
       id: approvals.id,
@@ -2490,7 +2564,7 @@ async function hydrateProposals(isDemo: boolean, viewer: { id: number; role: str
     })
     .from(approvals)
     .innerJoin(users, eq(approvals.userId, users.id))
-    .where(inArray(approvals.proposalId, propIds))
+    .where(inArray(approvals.proposalId, visiblePropIds))
     .orderBy(desc(approvals.approvedAt));
 
   const allTracking = await db
@@ -2504,16 +2578,16 @@ async function hydrateProposals(isDemo: boolean, viewer: { id: number; role: str
     })
     .from(rescueTracking)
     .leftJoin(users, eq(rescueTracking.updatedBy, users.id))
-    .where(inArray(rescueTracking.proposalId, propIds))
+    .where(inArray(rescueTracking.proposalId, visiblePropIds))
     .orderBy(desc(rescueTracking.updatedAt));
 
   const allReports = await db
     .select()
     .from(utilizationReports)
-    .where(inArray(utilizationReports.proposalId, propIds))
+    .where(inArray(utilizationReports.proposalId, visiblePropIds))
     .orderBy(desc(utilizationReports.createdAt));
 
-  return props.map((p) => {
+  return visibleProps.map((p) => {
     const items = allItems.filter((i) => i.proposalId === p.id);
     const propApprovals = allApprovals.filter((a) => a.proposalId === p.id);
     const tracking = allTracking.filter((t) => t.proposalId === p.id);
@@ -2545,10 +2619,10 @@ async function hydrateProposals(isDemo: boolean, viewer: { id: number; role: str
   });
 }
 
-app.get('/api/proposals', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.get('/api/proposals', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const list = await hydrateProposals(u.isDemo, { id: u.id, role: u.role });
+    const list = await hydrateProposals(u.isDemo, { id: u.id, role: u.role, isAdmin: u.isAdmin });
     res.json({ proposals: list });
   } catch (error) {
     console.error('Gagal memuat proposal:', error);
@@ -2556,12 +2630,12 @@ app.get('/api/proposals', resolveUserContext, async (req: AuthRequest, res: Resp
   }
 });
 
-app.post('/api/proposals', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/proposals', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const schema = z.object({
-      requestId: z.coerce.number().positive(),
-      materialIds: z.array(z.coerce.number().positive()).min(1),
+      requestId: z.coerce.number().int().positive(),
+      materialIds: z.array(z.coerce.number().int().positive()).min(1).max(30),
       distributionPlan: z.string().trim().max(1000).optional(),
     });
     const parsed = schema.safeParse(req.body);
@@ -2569,6 +2643,8 @@ app.post('/api/proposals', resolveUserContext, async (req: AuthRequest, res: Res
       res.status(400).json({ error: 'Pilih kebutuhan dan minimal satu material kompatibel.' });
       return;
     }
+
+    const uniqueMaterialIds = Array.from(new Set(parsed.data.materialIds));
 
     const [reqRow] = await db
       .select()
@@ -2601,7 +2677,31 @@ app.post('/api/proposals', resolveUserContext, async (req: AuthRequest, res: Res
       })
       .from(materials)
       .innerJoin(users, eq(materials.ownerId, users.id))
-      .where(and(inArray(materials.id, parsed.data.materialIds), eq(materials.isDemo, u.isDemo)));
+      .where(and(inArray(materials.id, uniqueMaterialIds), eq(materials.isDemo, u.isDemo), eq(materials.isDraft, false)));
+
+    if (selectedMats.length !== uniqueMaterialIds.length) {
+      res.status(404).json({ error: 'Sebagian material yang dipilih tidak ditemukan atau masih berupa draf.' });
+      return;
+    }
+
+    const isParticipantCreator =
+      reqRow.seekerId === u.id ||
+      selectedMats.some((m) => m.ownerId === u.id) ||
+      u.isAdmin;
+    if (!isParticipantCreator) {
+      res.status(403).json({
+        error: 'Hanya pembuat kebutuhan atau pemilik salah satu material yang dapat membuat proposal ini.',
+      });
+      return;
+    }
+
+    const unavailableMat = selectedMats.find((m) => m.availabilityStatus !== 'available');
+    if (unavailableMat) {
+      res.status(409).json({
+        error: `Material "${unavailableMat.name}" sedang tidak berstatus tersedia.`,
+      });
+      return;
+    }
 
     const evals = selectedMats.map((m) =>
       evaluateCompatibility(
@@ -2633,46 +2733,50 @@ app.post('/api/proposals', resolveUserContext, async (req: AuthRequest, res: Res
     const avgScore = Math.round(evals.reduce((s, e) => s + e.compatibilityScore, 0) / evals.length);
     const code = `SL-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
-    const [created] = await db
-      .insert(rescueProposals)
-      .values({
-        proposalCode: code,
-        requestId: reqRow.id,
-        proposalSummary: `Proposal agregasi manual (${selectedMats.length} sumber, total ${totalQty} ${reqRow.unit}) untuk ${reqRow.requiredMaterial}.`,
-        totalQuantity: totalQty,
-        unit: reqRow.unit,
-        distributionPlan:
-          parsed.data.distributionPlan ||
-          'Setelah seluruh pemilik dan penerima menyetujui, penjadwalan penjemputan/pengiriman dikonfirmasi bersama.',
-        potentialIssues: Array.from(new Set(evals.flatMap((e) => e.potentialIssues))),
-        compatibilityScore: avgScore,
-        status: 'pending_approval',
-        createdBy: 'manual',
-        isDemo: u.isDemo,
-      })
-      .returning();
+    const created = await db.transaction(async (tx) => {
+      const [propRow] = await tx
+        .insert(rescueProposals)
+        .values({
+          proposalCode: code,
+          requestId: reqRow.id,
+          proposalSummary: `Proposal agregasi manual (${selectedMats.length} sumber, total ${totalQty} ${reqRow.unit}) untuk ${reqRow.requiredMaterial}.`,
+          totalQuantity: totalQty,
+          unit: reqRow.unit,
+          distributionPlan:
+            parsed.data.distributionPlan ||
+            'Setelah seluruh pemilik dan penerima menyetujui, penjadwalan penjemputan/pengiriman dikonfirmasi bersama.',
+          potentialIssues: Array.from(new Set(evals.flatMap((e) => e.potentialIssues))),
+          compatibilityScore: avgScore,
+          status: 'pending_approval',
+          createdBy: 'manual',
+          isDemo: u.isDemo,
+        })
+        .returning();
 
-    for (const mat of selectedMats) {
-      await db.insert(rescueProposalItems).values({
-        proposalId: created.id,
-        materialId: mat.id,
-        ownerId: mat.ownerId,
-        allocatedQuantity: mat.quantity,
-        ownerApprovalStatus: 'pending',
+      for (const mat of selectedMats) {
+        await tx.insert(rescueProposalItems).values({
+          proposalId: propRow.id,
+          materialId: mat.id,
+          ownerId: mat.ownerId,
+          allocatedQuantity: mat.quantity,
+          ownerApprovalStatus: 'pending',
+        });
+      }
+
+      await tx.insert(rescueTracking).values({
+        proposalId: propRow.id,
+        status: 'Menunggu Persetujuan',
+        notes: `Proposal ${code} dibuat dari hasil pencocokan deterministik. Menunggu persetujuan seluruh pihak.`,
+        updatedBy: u.id,
       });
-    }
 
-    await db.insert(rescueTracking).values({
-      proposalId: created.id,
-      status: 'Menunggu Persetujuan',
-      notes: `Proposal ${code} dibuat dari hasil pencocokan deterministik. Menunggu persetujuan seluruh pihak.`,
-      updatedBy: u.id,
+      await tx
+        .update(materialRequests)
+        .set({ status: 'proposal_pending', updatedAt: new Date() })
+        .where(eq(materialRequests.id, reqRow.id));
+
+      return propRow;
     });
-
-    await db
-      .update(materialRequests)
-      .set({ status: 'proposal_pending', updatedAt: new Date() })
-      .where(eq(materialRequests.id, reqRow.id));
 
     res.status(201).json({ proposal: created });
   } catch (error) {
@@ -2681,10 +2785,14 @@ app.post('/api/proposals', resolveUserContext, async (req: AuthRequest, res: Res
   }
 });
 
-app.post('/api/proposals/:id/approve', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/proposals/:id/approve', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const propId = Number(req.params['id']);
+    const propId = parsePositiveIntId(req.params['id']);
+    if (!propId) {
+      res.status(400).json({ error: 'ID proposal tidak valid.' });
+      return;
+    }
     const schema = z.object({
       decision: z.enum(['approved', 'rejected', 'revision_requested']),
       reason: z.string().trim().max(800).optional().default(''),
@@ -2729,7 +2837,14 @@ app.post('/api/proposals/:id/approve', resolveUserContext, async (req: AuthReque
       return;
     }
 
-    const actorRole = isSeekerInProposal && u.role === 'seeker' ? 'seeker' : 'owner';
+    const actorRole: 'seeker' | 'owner' =
+      isSeekerInProposal && !isOwnerInProposal
+        ? 'seeker'
+        : isOwnerInProposal && !isSeekerInProposal
+          ? 'owner'
+          : u.role === 'owner'
+            ? 'owner'
+            : 'seeker';
 
     // Rekam keputusan audit trail
     await db.insert(approvals).values({
@@ -2826,10 +2941,14 @@ app.post('/api/proposals/:id/approve', resolveUserContext, async (req: AuthReque
 // PELACAKAN 9 TAHAP & LAPORAN PEMANFAATAN
 // ========================
 
-app.post('/api/proposals/:id/tracking', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/proposals/:id/tracking', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const propId = Number(req.params['id']);
+    const propId = parsePositiveIntId(req.params['id']);
+    if (!propId) {
+      res.status(400).json({ error: 'ID proposal tidak valid.' });
+      return;
+    }
     const schema = z.object({
       nextStatus: z.enum([
         'preparing_distribution',
@@ -2859,6 +2978,17 @@ app.post('/api/proposals/:id/tracking', resolveUserContext, async (req: AuthRequ
       .from(materialRequests)
       .where(eq(materialRequests.id, prop.requestId))
       .limit(1);
+    const items = await db
+      .select()
+      .from(rescueProposalItems)
+      .where(eq(rescueProposalItems.proposalId, prop.id));
+
+    const isOwnerInProposal = items.some((i) => i.ownerId === u.id);
+    const isSeekerInProposal = reqRow?.seekerId === u.id;
+    if (!isOwnerInProposal && !isSeekerInProposal && !u.isAdmin) {
+      res.status(403).json({ error: 'Anda tidak terlibat dalam proposal ini.' });
+      return;
+    }
 
     const next = parsed.data.nextStatus;
     const labelMap: Record<string, string> = {
@@ -2898,7 +3028,6 @@ app.post('/api/proposals/:id/tracking', resolveUserContext, async (req: AuthRequ
       .where(eq(rescueProposals.id, prop.id));
 
     if (next === 'in_transit') {
-      const items = await db.select().from(rescueProposalItems).where(eq(rescueProposalItems.proposalId, prop.id));
       for (const it of items) {
         await db
           .update(materials)
@@ -2920,7 +3049,7 @@ app.post('/api/proposals/:id/tracking', resolveUserContext, async (req: AuthRequ
       updatedBy: u.id,
     });
 
-    const hydrated = await hydrateProposals(u.isDemo, { id: u.id, role: u.role });
+    const hydrated = await hydrateProposals(u.isDemo, { id: u.id, role: u.role, isAdmin: u.isAdmin });
     res.json({ proposal: hydrated.find((p) => p.id === prop.id), stages: TRACKING_STAGES });
   } catch (error) {
     console.error('Gagal memperbarui status tracking:', error);
@@ -2928,10 +3057,14 @@ app.post('/api/proposals/:id/tracking', resolveUserContext, async (req: AuthRequ
   }
 });
 
-app.post('/api/proposals/:id/utilization', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/proposals/:id/utilization', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const propId = Number(req.params['id']);
+    const propId = parsePositiveIntId(req.params['id']);
+    if (!propId) {
+      res.status(400).json({ error: 'ID proposal tidak valid.' });
+      return;
+    }
     const schema = z.object({
       utilizationType: z.string().trim().min(3).max(120),
       description: z.string().trim().min(10).max(1500),
@@ -2940,6 +3073,12 @@ app.post('/api/proposals/:id/utilization', resolveUserContext, async (req: AuthR
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Mohon isi jenis pemanfaatan dan deskripsi hasil minimal 10 karakter.' });
+      return;
+    }
+
+    const safeEvidenceUrl = sanitizeImageUrlInput(parsed.data.evidenceUrl);
+    if (safeEvidenceUrl === null) {
+      res.status(400).json({ error: 'Format tautan atau foto bukti tidak didukung. Gunakan URL http/https atau gambar JPG/PNG/WebP.' });
       return;
     }
 
@@ -2971,7 +3110,7 @@ app.post('/api/proposals/:id/utilization', resolveUserContext, async (req: AuthR
       recipientId: u.id,
       utilizationType: parsed.data.utilizationType,
       description: parsed.data.description,
-      evidenceUrl: parsed.data.evidenceUrl,
+      evidenceUrl: safeEvidenceUrl,
       confirmationStatus: 'confirmed',
     });
 
@@ -2995,7 +3134,7 @@ app.post('/api/proposals/:id/utilization', resolveUserContext, async (req: AuthR
       updatedBy: u.id,
     });
 
-    const hydrated = await hydrateProposals(u.isDemo, { id: u.id, role: u.role });
+    const hydrated = await hydrateProposals(u.isDemo, { id: u.id, role: u.role, isAdmin: u.isAdmin });
     res.json({ proposal: hydrated.find((p) => p.id === prop.id) });
   } catch (error) {
     console.error('Gagal menyimpan laporan pemanfaatan:', error);
@@ -3007,16 +3146,19 @@ app.post('/api/proposals/:id/utilization', resolveUserContext, async (req: AuthR
 // RIWAYAT AKTIVITAS & AGEN AI (SSE STREAM)
 // ========================
 
-app.get('/api/activity-logs', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.get('/api/activity-logs', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
-    const scopedUsers = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.isDemo, u.isDemo));
-    const userIds = scopedUsers.map((x) => x.id);
+    const targetUserIds = u.isAdmin
+      ? (
+          await db
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.isDemo, u.isDemo))
+        ).map((x) => x.id)
+      : [u.id];
 
-    const logs = userIds.length
+    const logs = targetUserIds.length
       ? await db
           .select({
             id: agentActivityLogs.id,
@@ -3032,7 +3174,7 @@ app.get('/api/activity-logs', resolveUserContext, async (req: AuthRequest, res: 
           })
           .from(agentActivityLogs)
           .innerJoin(users, eq(agentActivityLogs.userId, users.id))
-          .where(inArray(agentActivityLogs.userId, userIds))
+          .where(inArray(agentActivityLogs.userId, targetUserIds))
           .orderBy(desc(agentActivityLogs.createdAt))
           .limit(60)
       : [];
@@ -3048,14 +3190,14 @@ app.get('/api/activity-logs', resolveUserContext, async (req: AuthRequest, res: 
 // SECOND LIFE MODULAR AI RESCUE AGENT
 // ========================
 
-app.get('/api/agent/status', resolveUserContext, (_req: AuthRequest, res: Response) => {
+app.get('/api/agent/status', resolveUserContext, requireVerifiedEmail, (_req: AuthRequest, res: Response) => {
   res.json({
     providerStatus: getAgentProviderStatus(),
     tools: AGENT_TOOL_REGISTRY,
   });
 });
 
-app.get('/api/agent/approvals', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.get('/api/agent/approvals', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const approvalsList = await listUserAgentApprovals(req.appUser!.id);
     res.json({ approvals: approvalsList });
@@ -3065,7 +3207,7 @@ app.get('/api/agent/approvals', resolveUserContext, async (req: AuthRequest, res
   }
 });
 
-app.post('/api/agent/approvals/:actionId/decide', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/agent/approvals/:actionId/decide', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const actionId = String(req.params['actionId'] || '').trim();
@@ -3092,7 +3234,7 @@ app.post('/api/agent/approvals/:actionId/decide', resolveUserContext, async (req
   }
 });
 
-app.post('/api/agent/chat', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/agent/chat', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const schema = z.object({
@@ -3121,7 +3263,7 @@ app.post('/api/agent/chat', resolveUserContext, async (req: AuthRequest, res: Re
   }
 });
 
-app.post('/api/agent/confirm-action', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/agent/confirm-action', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const schema = z.object({
@@ -3170,7 +3312,7 @@ app.post('/api/agent/confirm-action', resolveUserContext, async (req: AuthReques
   }
 });
 
-app.post('/api/agent/reset-session', resolveUserContext, (req: AuthRequest, res: Response) => {
+app.post('/api/agent/reset-session', resolveUserContext, requireVerifiedEmail, (req: AuthRequest, res: Response) => {
   const u = req.appUser!;
   const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
   if (sessionId) {
@@ -3179,7 +3321,7 @@ app.post('/api/agent/reset-session', resolveUserContext, (req: AuthRequest, res:
   res.json({ ok: true });
 });
 
-app.post('/api/agent/run', resolveUserContext, async (req: AuthRequest, res: Response) => {
+app.post('/api/agent/run', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   const u = req.appUser!;
   const schema = z.object({
     goal: z.string().trim().min(1).max(1000),

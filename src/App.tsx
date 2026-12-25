@@ -169,12 +169,25 @@ export default function App() {
     msg: string;
     tone: 'success' | 'error' | 'favorite';
   } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const notify = useCallback(
     (msg: string, tone: 'success' | 'error' | 'favorite' = 'success') => {
       const safeMsg = tone === 'error' ? toFriendlyErrorMessage(msg) : msg;
       setToast({ msg: safeMsg, tone });
-      window.setTimeout(() => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = window.setTimeout(() => {
+        toastTimerRef.current = null;
         setToast((prev) => (prev?.msg === safeMsg ? null : prev));
       }, 3600);
     },

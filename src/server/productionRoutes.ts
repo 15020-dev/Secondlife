@@ -73,37 +73,60 @@ productionRouter.get('/api/public/categories', resolveUserContext, requireVerifi
 // GALERI FOTO LISTING
 // ========================
 
-productionRouter.get('/api/materials/:id/images', async (req: Request, res: Response) => {
-  try {
-    const materialId = Number(req.params['id']);
-    if (!Number.isInteger(materialId) || materialId <= 0) {
-      res.status(400).json({ error: 'ID barang tidak valid.' });
-      return;
-    }
-    const imgs = await db
-      .select({
-        id: listingImages.id,
-        materialId: listingImages.materialId,
-        imageUrl: listingImages.imageUrl,
-        isPrimary: listingImages.isPrimary,
-        sortOrder: listingImages.sortOrder,
-      })
-      .from(listingImages)
-      .where(eq(listingImages.materialId, materialId))
-      .orderBy(desc(listingImages.isPrimary), listingImages.sortOrder);
+productionRouter.get(
+  '/api/materials/:id/images',
+  resolveUserContext,
+  requireVerifiedEmail,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const u = req.appUser!;
+      const materialId = Number(req.params['id']);
+      if (!Number.isInteger(materialId) || materialId <= 0) {
+        res.status(400).json({ error: 'ID barang tidak valid.' });
+        return;
+      }
 
-    res.json({ images: imgs });
-  } catch (error) {
-    console.error('Gagal memuat foto barang:', error);
-    res.status(500).json({ error: 'Belum bisa memuat galeri foto barang.' });
-  }
-});
+      const [parentMat] = await db
+        .select({
+          id: materials.id,
+          ownerId: materials.ownerId,
+          isDraft: materials.isDraft,
+          isDemo: materials.isDemo,
+        })
+        .from(materials)
+        .where(eq(materials.id, materialId))
+        .limit(1);
+
+      if (!parentMat || parentMat.isDemo || (parentMat.isDraft && parentMat.ownerId !== u.id && !u.isAdmin)) {
+        res.status(404).json({ error: 'Galeri barang tidak ditemukan.' });
+        return;
+      }
+
+      const imgs = await db
+        .select({
+          id: listingImages.id,
+          materialId: listingImages.materialId,
+          imageUrl: listingImages.imageUrl,
+          isPrimary: listingImages.isPrimary,
+          sortOrder: listingImages.sortOrder,
+        })
+        .from(listingImages)
+        .where(eq(listingImages.materialId, materialId))
+        .orderBy(desc(listingImages.isPrimary), listingImages.sortOrder);
+
+      res.json({ images: imgs });
+    } catch (error) {
+      console.error('Gagal memuat foto barang:', error);
+      res.status(500).json({ error: 'Belum bisa memuat galeri foto barang.' });
+    }
+  },
+);
 
 // ========================
 // SISTEM PERMINTAAN BARANG LANGSUNG (Transaksional & Validasi Stok)
 // ========================
 
-productionRouter.get('/api/item-requests', resolveUserContext, async (req: AuthRequest, res: Response) => {
+productionRouter.get('/api/item-requests', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const rows = await db
@@ -219,6 +242,7 @@ productionRouter.get('/api/item-requests', resolveUserContext, async (req: AuthR
 productionRouter.post(
   '/api/item-requests',
   resolveUserContext,
+  requireVerifiedEmail,
   writeLimiter,
   async (req: AuthRequest, res: Response) => {
     try {
@@ -312,6 +336,7 @@ productionRouter.post(
 productionRouter.patch(
   '/api/item-requests/:id/status',
   resolveUserContext,
+  requireVerifiedEmail,
   writeLimiter,
   async (req: AuthRequest, res: Response) => {
     try {
@@ -374,24 +399,29 @@ productionRouter.patch(
           if (!isOwner) return { ok: false as const, code: 403, error: 'Hanya pemilik barang yang bisa menerima permintaan.' };
           if (reqRow.status !== 'pending') return { ok: false as const, code: 400, error: 'Permintaan ini sudah tidak berstatus Menunggu.' };
 
-          // Validasi & kurangi stok secara atomik di dalam transaksi DB
-          const remaining = Number((mat.quantity - reqRow.requestedQuantity).toFixed(3));
-          if (remaining < 0) {
+          // Kurangi stok secara atomik dengan syarat stok DB masih mencukupi
+          const [deducted] = await tx
+            .update(materials)
+            .set({
+              quantity: sql`ROUND((${materials.quantity} - ${reqRow.requestedQuantity})::numeric, 3)::double precision`,
+              availabilityStatus: sql`CASE WHEN ROUND((${materials.quantity} - ${reqRow.requestedQuantity})::numeric, 3) <= 0 THEN 'allocated' ELSE 'available' END`,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(materials.id, mat.id),
+                sql`${materials.quantity} >= ${reqRow.requestedQuantity}`,
+              ),
+            )
+            .returning({ id: materials.id, quantity: materials.quantity });
+
+          if (!deducted) {
             return {
               ok: false as const,
               code: 409,
               error: `Stok tersisa hanya ${mat.quantity} ${mat.unit}, tidak mencukupi untuk permintaan ${reqRow.requestedQuantity} ${reqRow.unit}.`,
             };
           }
-
-          await tx
-            .update(materials)
-            .set({
-              quantity: remaining,
-              availabilityStatus: remaining <= 0 ? 'allocated' : 'available',
-              updatedAt: new Date(),
-            })
-            .where(eq(materials.id, mat.id));
           stockDeducted = true;
         } else if (nextStatus === 'rejected') {
           if (!isOwner) return { ok: false as const, code: 403, error: 'Hanya pemilik barang yang bisa menolak permintaan.' };
@@ -508,6 +538,7 @@ productionRouter.patch(
 productionRouter.post(
   '/api/item-requests/:id/utilization',
   resolveUserContext,
+  requireVerifiedEmail,
   writeLimiter,
   async (req: AuthRequest, res: Response) => {
     try {
@@ -613,7 +644,7 @@ productionRouter.post(
 // PENGATURAN AKUN, RINGKASAN PROFIL, PRIVASI, & HAPUS AKUN
 // ========================
 
-productionRouter.get('/api/me/preferences', resolveUserContext, (req: AuthRequest, res: Response) => {
+productionRouter.get('/api/me/preferences', resolveUserContext, requireVerifiedEmail, (req: AuthRequest, res: Response) => {
   const u = req.appUser!;
   res.json({
     notificationPrefs: u.notificationPrefs ?? DEFAULT_NOTIFICATION_PREFS,
@@ -624,6 +655,7 @@ productionRouter.get('/api/me/preferences', resolveUserContext, (req: AuthReques
 productionRouter.patch(
   '/api/me/preferences',
   resolveUserContext,
+  requireVerifiedEmail,
   writeLimiter,
   async (req: AuthRequest, res: Response) => {
     try {
@@ -694,7 +726,7 @@ productionRouter.patch(
   },
 );
 
-productionRouter.get('/api/me/profile-summary', resolveUserContext, async (req: AuthRequest, res: Response) => {
+productionRouter.get('/api/me/profile-summary', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const myMats = await db
@@ -946,7 +978,7 @@ productionRouter.post('/api/me/revoke-sessions', resolveUserContext, async (req:
   }
 });
 
-productionRouter.get('/api/users/:id/public', async (req: Request, res: Response) => {
+productionRouter.get('/api/users/:id/public', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const userId = Number(req.params['id']);
     if (!Number.isInteger(userId) || userId <= 0) {
@@ -1016,7 +1048,7 @@ productionRouter.get('/api/users/:id/public', async (req: Request, res: Response
 // CHAT INTERNAL ANTAR PENGGUNA
 // ========================
 
-productionRouter.get('/api/messages/conversations', resolveUserContext, async (req: AuthRequest, res: Response) => {
+productionRouter.get('/api/messages/conversations', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const rows = await db
@@ -1093,19 +1125,24 @@ productionRouter.get('/api/messages/conversations', resolveUserContext, async (r
   }
 });
 
-productionRouter.get('/api/messages/thread/:otherUserId', resolveUserContext, async (req: AuthRequest, res: Response) => {
+productionRouter.get('/api/messages/thread/:otherUserId', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const otherUserId = Number(req.params['otherUserId']);
     const materialIdRaw = req.query['materialId'];
-    const materialId = materialIdRaw ? Number(materialIdRaw) : null;
+    const hasMaterialId = materialIdRaw !== undefined && String(materialIdRaw).trim() !== '';
+    const materialId = hasMaterialId ? Number(materialIdRaw) : null;
 
     if (!Number.isInteger(otherUserId) || otherUserId <= 0) {
       res.status(400).json({ error: 'Pengguna tujuan tidak valid.' });
       return;
     }
+    if (hasMaterialId && (materialId === null || !Number.isInteger(materialId) || materialId <= 0)) {
+      res.status(400).json({ error: 'ID barang tidak valid.' });
+      return;
+    }
 
-    const key = buildConversationKey(u.id, otherUserId, materialId && Number.isInteger(materialId) ? materialId : null);
+    const key = buildConversationKey(u.id, otherUserId, materialId);
 
     // Tandai pesan masuk sebagai sudah dibaca
     await db
@@ -1156,6 +1193,7 @@ productionRouter.get('/api/messages/thread/:otherUserId', resolveUserContext, as
 productionRouter.post(
   '/api/messages',
   resolveUserContext,
+  requireVerifiedEmail,
   writeLimiter,
   async (req: AuthRequest, res: Response) => {
     try {
@@ -1232,7 +1270,7 @@ productionRouter.post(
 // NOTIFIKASI NYATA DARI DATABASE
 // ========================
 
-productionRouter.get('/api/notifications/v2', resolveUserContext, async (req: AuthRequest, res: Response) => {
+productionRouter.get('/api/notifications/v2', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const rows = await db
@@ -1250,7 +1288,7 @@ productionRouter.get('/api/notifications/v2', resolveUserContext, async (req: Au
   }
 });
 
-productionRouter.patch('/api/notifications/:id/read', resolveUserContext, async (req: AuthRequest, res: Response) => {
+productionRouter.patch('/api/notifications/:id/read', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const id = Number(req.params['id']);
@@ -1269,7 +1307,7 @@ productionRouter.patch('/api/notifications/:id/read', resolveUserContext, async 
   }
 });
 
-productionRouter.post('/api/notifications/read-all', resolveUserContext, async (req: AuthRequest, res: Response) => {
+productionRouter.post('/api/notifications/read-all', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     await db
@@ -1290,6 +1328,7 @@ productionRouter.post('/api/notifications/read-all', resolveUserContext, async (
 productionRouter.post(
   '/api/reports',
   resolveUserContext,
+  requireVerifiedEmail,
   writeLimiter,
   async (req: AuthRequest, res: Response) => {
     try {
@@ -1540,6 +1579,10 @@ productionRouter.delete('/api/admin/listings/:id', resolveUserContext, requireAd
   try {
     const admin = req.appUser!;
     const id = Number(req.params['id']);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'ID listing tidak valid.' });
+      return;
+    }
     const [existing] = await db
       .select({ id: materials.id, name: materials.name, ownerId: materials.ownerId })
       .from(materials)
@@ -1618,6 +1661,10 @@ productionRouter.post('/api/admin/categories', resolveUserContext, requireAdmin,
 productionRouter.patch('/api/admin/categories/:id', resolveUserContext, requireAdmin, async (req: AuthRequest, res: Response) => {
   try {
     const id = Number(req.params['id']);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'ID kategori tidak valid.' });
+      return;
+    }
     const schema = z.object({
       isActive: z.boolean().optional(),
       name: z.string().trim().min(2).max(80).optional(),
@@ -1675,6 +1722,10 @@ productionRouter.patch('/api/admin/reports/:id', resolveUserContext, requireAdmi
   try {
     const admin = req.appUser!;
     const id = Number(req.params['id']);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'ID laporan tidak valid.' });
+      return;
+    }
     const schema = z.object({
       status: z.enum(['reviewed', 'resolved', 'dismissed']),
       adminNote: z.string().trim().max(500).optional().default(''),

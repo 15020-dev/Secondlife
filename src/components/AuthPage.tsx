@@ -183,6 +183,17 @@ export function AuthPage({
     return () => window.clearTimeout(timer);
   }, [resendCooldown]);
 
+  useEffect(() => {
+    if (!termsModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setTermsModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [termsModalOpen]);
+
   const activeError = formError || externalError || null;
   const passwordStrength = getPasswordStrength(regPassword);
 
