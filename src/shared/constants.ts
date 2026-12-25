@@ -1,4 +1,8 @@
 export const GENERATED_IMAGES = {
+  heroBiomorphic: '/src/assets/images/hero_biomorphic_emerald_1798165698297.jpg',
+  ecosystemBiosphere: '/src/assets/images/showcase_digital_ecosystem_1798165699310.jpg',
+  textileBiotech: '/src/assets/images/showcase_textile_biotech_1798165697218.jpg',
+  organicMoss: '/src/assets/images/showcase_organic_moss_1798165698310.jpg',
   heroEcoCity: '/src/assets/images/hero_second_life_city_1798044778178.jpg',
   catTextileDrape: '/src/assets/images/cat_textile_drape_1798044778105.jpg',
   cardTextile: '/src/assets/images/card_textile_fabrics_1798044777512.jpg',

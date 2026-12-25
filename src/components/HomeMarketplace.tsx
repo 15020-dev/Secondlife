@@ -10,17 +10,15 @@ import {
   MapPin,
   Mic,
   MicOff,
-  Network,
   PackageCheck,
   Search,
   Shirt,
   Sparkles,
   Store,
   Trash2,
-  TrendingUp,
   Users,
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   fetchWithAuth,
   type MaterialRecord,
@@ -42,11 +40,18 @@ import { SketchItemCard } from './SketchItemCard.tsx';
 import { SecondLifeInlineLoader } from './SecondLifeLoader.tsx';
 import { MaterialImpactEstimator } from './MaterialImpactEstimator.tsx';
 import {
+  CardStackShowcase,
+  ClipReveal,
   CountUpNumber,
   FloatingElement,
+  LineDrawPath,
+  MagneticButton,
   ParallaxLayer,
   ScrollReveal,
   SL_EASE,
+  StaggerGroup,
+  StaggerItem,
+  type StackCardItem,
 } from './MotionPrimitives.tsx';
 
 interface LiveImpactStats {
@@ -151,52 +156,49 @@ function buildRecommendationReason(
   return parts.length > 0 ? parts.join(' · ') : 'Tersedia untuk dimanfaatkan kembali';
 }
 
-const MAIN_CATEGORIES: Array<{
+const SHOWCASE_CATEGORIES: Array<{
   group: ListingGroup;
+  index: string;
   title: string;
+  kicker: string;
   subtitle: string;
   ctaLabel: string;
   icon: React.FC<{ className?: string; strokeWidth?: number }>;
   img: string;
   imgClass: string;
-  overlay: string;
-  arrowColor: string;
 }> = [
   {
     group: 'ITEMS',
-    title: 'Textile',
-    subtitle: 'Temukan inspirasi tekstil, kain, dan produk fashion.',
+    index: '01',
+    title: 'Textile & Material',
+    kicker: 'Bio-fiber & kain sirkular',
+    subtitle: 'Temukan sisa kain katun, linen, denim, dan material produksi siap pakai ulang.',
     ctaLabel: 'Jelajahi Textile',
     icon: Shirt,
-    img: GENERATED_IMAGES.catTextileDrape,
+    img: GENERATED_IMAGES.textileBiotech,
     imgClass: 'object-cover object-center',
-    overlay:
-      'linear-gradient(180deg, rgba(40,122,112,0.5) 0%, rgba(23,103,95,0.88) 100%)',
-    arrowColor: 'text-[#17675F]',
   },
   {
     group: 'FOOD',
-    title: 'Organic',
-    subtitle: 'Jelajahi produk alami untuk kehidupan yang lebih sehat.',
+    index: '02',
+    title: 'Organic Living',
+    kicker: 'Pangan & biomassa terpisah',
+    subtitle: 'Akses produk organik alami dan bahan terpilah untuk kehidupan berkelanjutan.',
     ctaLabel: 'Jelajahi Organic',
     icon: Leaf,
-    img: GENERATED_IMAGES.cardOrganic,
-    imgClass: 'object-cover object-right',
-    overlay:
-      'linear-gradient(180deg, rgba(188,124,142,0.56) 0%, rgba(124,69,85,0.88) 100%)',
-    arrowColor: 'text-[#7C4555]',
+    img: GENERATED_IMAGES.organicMoss,
+    imgClass: 'object-cover object-center',
   },
   {
     group: 'SERVICE',
-    title: 'Service',
-    subtitle: 'Temukan layanan dan keahlian profesional di sekitarmu.',
+    index: '03',
+    title: 'Local Service',
+    kicker: 'Keahlian & kolaborasi',
+    subtitle: 'Terhubung dengan jasa jahit, perbaikan, upcycling, dan pengolahan lokal.',
     ctaLabel: 'Jelajahi Service',
     icon: Handshake,
     img: GENERATED_IMAGES.cardService,
-    imgClass: 'object-cover object-[82%_center]',
-    overlay:
-      'linear-gradient(180deg, rgba(168,144,92,0.6) 0%, rgba(102,84,48,0.9) 100%)',
-    arrowColor: 'text-[#5D4E2E]',
+    imgClass: 'object-cover object-[78%_center]',
   },
 ];
 
@@ -207,8 +209,6 @@ const RECOMMENDATION_SLOTS: Array<{
   description: string;
   prompt: string;
   icon: React.FC<{ className?: string }>;
-  tint: string;
-  accentText: string;
 }> = [
   {
     key: 'ITEMS',
@@ -218,8 +218,6 @@ const RECOMMENDATION_SLOTS: Array<{
       'Belum ada listing tekstil aktif yang dipublikasikan. Tambahkan sisa kain atau material tenun agar terhubung dengan perajin lokal.',
     prompt: 'Carikan produk tekstil lokal.',
     icon: Shirt,
-    tint: 'from-[#E8F6F3] to-[#DDF1EA]',
-    accentText: 'text-[#17675F]',
   },
   {
     key: 'FOOD',
@@ -229,81 +227,130 @@ const RECOMMENDATION_SLOTS: Array<{
       'Belum ada listing organik aktif di wilayah ini. Bagikan surplus pangan layak atau bahan organik yang sudah dipilah.',
     prompt: 'Temukan produk organik.',
     icon: Leaf,
-    tint: 'from-[#FAF1F4] to-[#F3E1E7]',
-    accentText: 'text-[#7C4555]',
   },
   {
     key: 'SERVICE',
     label: 'Service',
     title: 'Rekomendasi Layanan Lokal',
     description:
-      'Belum ada layanan lokal yang terdaftar saat ini. Daftarkan jasa jahit, upcycling, perbaikan, atau pengangkutan di Samarinda.',
+      'Belum ada layanan lokal yang terdaftar saat ini. Daftarkan jasa jahit, upcycling, perbaikan, atau pengangkutan di Kalimantan.',
     prompt: 'Rekomendasikan layanan di Samarinda.',
     icon: Handshake,
-    tint: 'from-[#FAF6EA] to-[#EFE8D2]',
-    accentText: 'text-[#5D4E2E]',
   },
 ];
 
-const ABOUT_PILLARS = [
+const PILLAR_STACK_ITEMS: StackCardItem[] = [
   {
+    id: 'connect',
     number: '01',
+    subtitle: 'Ekosistem Terbuka',
     title: 'CONNECT',
     description:
-      'Menghubungkan penyedia material, produk, dan layanan dengan individu maupun UMKM yang membutuhkannya.',
-    icon: Network,
-    accent: 'from-[#E8F6F3] to-[#DDF1EA]',
-    iconColor: 'text-[#17675F]',
-    numColor: 'text-[#287A70]',
+      'Menghubungkan penyedia material, produk, dan layanan dengan individu maupun UMKM yang membutuhkannya di seluruh Pulau Kalimantan.',
+    highlight: 'Satu jaringan terpadu untuk penyedia & pelaku usaha',
   },
   {
+    id: 'match',
     number: '02',
+    subtitle: 'Kecerdasan Transparan',
     title: 'MATCH',
     description:
-      'Menggunakan teknologi AI untuk membantu menemukan pilihan yang sesuai berdasarkan kebutuhan, ketersediaan, dan tingkat kecocokan.',
-    icon: Sparkles,
-    accent: 'from-[#FAF6EA] to-[#EFE8D2]',
-    iconColor: 'text-[#5D4E2E]',
-    numColor: 'text-[#8A733E]',
+      'Menggunakan AI dan rumus Compatibility Score terukur untuk menemukan pilihan paling relevan berdasarkan jenis, warna, kondisi, dan stok nyata.',
+    highlight: 'Evaluasi objektif 0–100 dari database langsung',
   },
   {
+    id: 'empower',
     number: '03',
+    subtitle: 'Dampak Berkelanjutan',
     title: 'EMPOWER',
     description:
-      'Membantu UMKM menemukan sumber daya dan peluang yang mendukung aktivitas serta pengembangan usaha.',
-    icon: TrendingUp,
-    accent: 'from-[#FAF1F4] to-[#F3E1E7]',
-    iconColor: 'text-[#7C4555]',
-    numColor: 'text-[#9A586C]',
+      'Membantu UMKM memperoleh sumber daya berkualitas secara lebih efisien sekaligus mendorong perpanjangan usia pakai material.',
+    highlight: 'Mengurangi potensi material terbuang secara terukur',
   },
-] as const;
+];
 
 const BENEFIT_ITEMS = [
   {
     title: 'Bagi UMKM',
     description:
-      'Membantu menemukan material dan sumber daya yang sesuai dengan kebutuhan usaha.',
+      'Menemukan material dan sumber daya yang sesuai dengan kebutuhan produksi secara lebih cepat.',
     icon: Store,
   },
   {
     title: 'Bagi Penyedia',
     description:
-      'Membuka peluang agar material, produk, dan layanan yang tersedia dapat menjangkau lebih banyak pengguna.',
+      'Membuka peluang agar material, produk, dan layanan menjangkau lebih banyak mitra relevan.',
     icon: PackageCheck,
   },
   {
     title: 'Bagi Lingkungan',
     description:
-      'Mendorong pemanfaatan material secara lebih optimal dan mengurangi potensi sumber daya terbuang.',
+      'Mendorong pemanfaatan sumber daya secara optimal dan mengurangi material terbuang.',
     icon: Leaf,
   },
   {
     title: 'Bagi Masyarakat',
     description:
-      'Mempermudah akses terhadap produk, material, dan layanan dalam satu ekosistem digital.',
+      'Mempermudah akses terhadap produk, layanan, dan peluang kolaborasi dalam satu platform.',
     icon: Users,
   },
 ] as const;
+
+const TECH_FEATURES = [
+  {
+    id: 'compatibility',
+    number: '01',
+    name: 'Compatibility Score',
+    title: 'Temukan Kecocokan Material dengan Akurat',
+    description:
+      'Bobot deterministik Jenis 30%, Warna 25%, Kondisi 20%, dan Stok 25%. Data yang belum tersedia tidak pernah diberi skor sempurna otomatis.',
+    meta: 'Skor 0–100 · Rincian transparan',
+    cta: 'Hitung Skor',
+    tab: 'compatibility',
+  },
+  {
+    id: 'map',
+    number: '02',
+    name: 'Smart Distance',
+    title: 'Estimasi Jarak Lintas Kalimantan',
+    description:
+      'Dihitung memakai rumus Haversine dengan label sumber koordinat jujur — bukan klaim jarak jalan tempuh.',
+    meta: '5 provinsi · Koordinat referensi',
+    cta: 'Buka Peta & Direktori',
+    tab: 'map',
+  },
+  {
+    id: 'intelligence',
+    number: '03',
+    name: 'Smart Alternatives',
+    title: 'Alternatif Cerdas Saat Stok Terbatas',
+    description:
+      'Menemukan substitusi relevan berdasarkan keluarga fungsi material, warna berdekatan, kondisi, dan lokasi dengan alasan yang jelas.',
+    meta: 'Rekomendasi berbasis kesamaan fungsi',
+    cta: 'Buka Analisis Material',
+    tab: 'intelligence',
+  },
+  {
+    id: 'estimator',
+    number: '04',
+    name: 'Impact Estimator',
+    title: 'Estimasi Transparan vs Dampak Aktual',
+    description:
+      'Memisahkan kisaran konservatif potensi pengurangan limbah dari angka pemanfaatan yang sudah terkonfirmasi di database.',
+    meta: 'Tanpa klaim angka buatan',
+    cta: 'Hitung Estimasi',
+    href: '#impact-estimator-section',
+  },
+] as const;
+
+const AMBIENT_PARTICLES = [
+  { left: '14%', top: '24%', size: 4, delay: '0s', duration: '7s' },
+  { left: '28%', top: '72%', size: 3, delay: '1.2s', duration: '8.5s' },
+  { left: '46%', top: '18%', size: 5, delay: '0.6s', duration: '9s' },
+  { left: '62%', top: '64%', size: 3, delay: '2.1s', duration: '7.5s' },
+  { left: '78%', top: '30%', size: 4, delay: '1.6s', duration: '8s' },
+  { left: '88%', top: '76%', size: 3, delay: '0.3s', duration: '6.8s' },
+];
 
 export function HomeMarketplace({
   items,
@@ -336,6 +383,7 @@ export function HomeMarketplace({
   recentlyViewedItems = [],
   onClearRecentlyViewed,
 }: HomeMarketplaceProps) {
+  const prefersReduced = useReducedMotion();
   const [searchFocused, setSearchFocused] = useState(false);
   const [impact, setImpact] = useState<LiveImpactStats | null>(null);
   const [impactLoading, setImpactLoading] = useState(true);
@@ -498,121 +546,151 @@ export function HomeMarketplace({
     Boolean(conditionFilter);
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-12 pb-12 sm:space-y-16">
-      {/* 1. SIGNATURE HERO SECTION — Luxury Futuristic Nature + Subtle Parallax & Stagger */}
+    <div className="mx-auto w-full max-w-6xl space-y-14 pb-14 sm:space-y-20">
+      {/* 1. IMMERSIVE DARK EMERALD HERO — Biomorphic 3D Nature Visual + Floating Search */}
       <div className="relative">
-        <section className="relative overflow-hidden rounded-[26px] bg-gradient-to-b from-[#E8F6F3] to-[#17675F] shadow-[0_24px_60px_rgba(23,103,95,0.16)] sm:rounded-[34px]">
-          <ParallaxLayer offset={24} className="absolute inset-0">
+        <section className="sl-dark-forest-panel relative overflow-hidden rounded-[26px] shadow-[0_28px_72px_rgba(2,44,34,0.28)] sm:rounded-[36px]">
+          {/* Sculptural 3D emerald glass leaf & living moss render with scroll parallax */}
+          <ParallaxLayer offset={26} className="absolute inset-0">
             <img
-              src={GENERATED_IMAGES.heroEcoCity}
-              alt="Lanskap kota berkelanjutan Kalimantan dengan pegunungan hijau, sungai jernih, dan arsitektur masa depan"
+              src={GENERATED_IMAGES.heroBiomorphic}
+              alt="Patung 3D daun kaca zamrud transparan dan lumut hidup futuristik Second Life"
               referrerPolicy="no-referrer"
-              className="h-[116%] w-full -translate-y-[8%] object-cover object-[center_42%]"
+              className="h-[116%] w-full -translate-y-[8%] object-cover object-[76%_center] opacity-95 sm:object-right"
             />
           </ParallaxLayer>
 
-          {/* Soft luminous scrims for crisp WCAG AA contrast */}
+          {/* Measured directional scrim ensuring sharp WCAG AA legibility on left copy */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/88 via-[#E8F6F3]/62 to-[#133A35]/76"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#022C22]/96 via-[#022C22]/78 to-[#064E3B]/18 sm:via-[#022C22]/66 sm:to-transparent"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_24%,rgba(255,255,255,0.86)_0%,rgba(255,255,255,0.3)_52%,transparent_78%)]"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#022C22]/70 via-transparent to-[#022C22]/32"
           />
 
-          {/* Subtle organic floating accent leaf */}
+          {/* Subtle ambient floating mint particles (desktop / motion-safe) */}
+          {!prefersReduced && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden sm:block">
+              {AMBIENT_PARTICLES.map((p, i) => (
+                <span
+                  key={i}
+                  className="sl-particle absolute rounded-full bg-[#A7F3D0]/65 blur-[1px]"
+                  style={{
+                    left: p.left,
+                    top: p.top,
+                    width: `${p.size}px`,
+                    height: `${p.size}px`,
+                    animationDelay: p.delay,
+                    animationDuration: p.duration,
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Subtle breathing depth glow behind 3D subject */}
           <FloatingElement
-            amplitude={7}
-            duration={6.5}
-            className="pointer-events-none absolute top-10 right-10 hidden opacity-35 lg:block"
+            amplitude={8}
+            duration={7.5}
+            className="pointer-events-none absolute right-[12%] bottom-[16%] hidden h-52 w-52 rounded-full bg-[#6EE7B7]/14 blur-3xl lg:block"
           >
-            <Leaf className="h-12 w-12 text-[#17675F]" strokeWidth={1.2} />
+            <div className="h-full w-full" />
           </FloatingElement>
 
-          {/* Centered Editorial Hero with staggered motion entrance */}
-          <div className="relative z-10 flex flex-col items-center px-5 pt-11 pb-16 text-center sm:px-10 sm:pt-16 sm:pb-20 lg:pt-20 lg:pb-24">
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, ease: SL_EASE }}
-              className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold tracking-[0.2em] text-[#17675F] uppercase sm:text-xs"
-            >
-              <span className="h-px w-6 bg-[#17675F]/35 sm:w-10" aria-hidden="true" />
-              <span>Second Life</span>
-              <span aria-hidden="true">·</span>
-              <span className="tracking-normal normal-case italic text-[#287A70]">
-                Live. Explore. Be Yourself.
-              </span>
-              <span className="h-px w-6 bg-[#17675F]/35 sm:w-10" aria-hidden="true" />
-            </motion.div>
-
-            <motion.h1
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.65, delay: 0.08, ease: SL_EASE }}
-              className="font-heading mt-4 max-w-4xl text-[30px] font-bold leading-[1.1] tracking-[-0.025em] text-[#133A35] sm:text-[46px] lg:text-[58px] [text-wrap:balance]"
-            >
-              Temukan Potensi Baru.{' '}
-              <span
-                className="font-semibold italic text-[#17675F]"
-                style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontSize: '1.08em' }}
+          <div className="relative z-10 grid min-h-[430px] items-center px-6 pt-12 pb-20 sm:min-h-[500px] sm:px-11 sm:pt-16 sm:pb-24 lg:min-h-[540px] lg:grid-cols-12 lg:px-14">
+            <div className="max-w-2xl space-y-6 lg:col-span-7">
+              <motion.p
+                initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: prefersReduced ? 0 : 0.45, ease: SL_EASE }}
+                className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#A7F3D0]"
               >
-                Hubungkan Setiap Peluang.
-              </span>
-            </motion.h1>
+                <span>Second Life</span>
+                <span aria-hidden="true">·</span>
+                <span className="italic text-[#D1FAE5]/90">
+                  Live. Explore. Be Yourself.
+                </span>
+              </motion.p>
 
-            <motion.p
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.16, ease: SL_EASE }}
-              className="mt-4 max-w-2xl text-sm font-medium leading-relaxed text-[#1F4A44] sm:text-base lg:text-[17px]"
-            >
-              Platform cerdas yang menghubungkan kebutuhan UMKM dengan material, produk, dan layanan melalui teknologi AI dan ekosistem berkelanjutan.
-            </motion.p>
-
-            {/* Primary & Secondary Hero CTAs */}
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.25, ease: SL_EASE }}
-              className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:gap-4"
-            >
-              <button
-                type="button"
-                onClick={() => onOpenAgent()}
-                className="sl-ai-cta-btn group inline-flex min-h-[50px] shrink-0 items-center justify-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-white whitespace-nowrap transition-transform duration-200 hover:-translate-y-0.5"
+              <motion.h1
+                initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: prefersReduced ? 0 : 0.65, delay: 0.08, ease: SL_EASE }}
+                className="font-heading text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-white sm:text-[48px] lg:text-[58px] [text-wrap:balance]"
               >
-                <Sparkles
-                  className="h-4 w-4 text-[#DDF1EA] transition-transform duration-200 group-hover:rotate-12"
-                  aria-hidden="true"
-                />
-                <span>Mulai dengan AI Agent</span>
-                <ArrowRight
-                  className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
-                  aria-hidden="true"
-                />
-              </button>
+                Masa Depan Hidup Digital,{' '}
+                <span
+                  className="font-semibold italic text-[#6EE7B7]"
+                  style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontSize: '1.08em' }}
+                >
+                  Terinspirasi dari Alam.
+                </span>
+              </motion.h1>
 
-              <a
-                href="#teknologi-second-life"
-                className="inline-flex min-h-[50px] shrink-0 items-center justify-center gap-2 rounded-full border border-[#17675F]/22 bg-white/88 px-7 py-3 text-sm font-semibold text-[#17675F] shadow-sm backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-white whitespace-nowrap"
+              <motion.p
+                initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: prefersReduced ? 0 : 0.58, delay: 0.16, ease: SL_EASE }}
+                className="max-w-xl text-sm leading-relaxed font-normal text-[#D1FAE5]/90 sm:text-base lg:text-[17px]"
               >
-                <span>Jelajahi Fitur</span>
-              </a>
-            </motion.div>
+                Ekosistem cerdas berbasis AI yang menghubungkan kebutuhan UMKM dengan material tekstil, produk organik, dan layanan lokal di seluruh Pulau Kalimantan.
+              </motion.p>
+
+              <motion.div
+                initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: prefersReduced ? 0 : 0.52, delay: 0.24, ease: SL_EASE }}
+                className="flex flex-col items-stretch gap-3 pt-1 sm:flex-row sm:items-center sm:gap-4"
+              >
+                <MagneticButton
+                  onClick={() => onOpenAgent()}
+                  className="sl-ai-cta-btn group inline-flex min-h-[50px] shrink-0 items-center justify-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-white whitespace-nowrap"
+                >
+                  <Sparkles
+                    className="h-4 w-4 text-[#D1FAE5] transition-transform duration-200 group-hover:rotate-12"
+                    aria-hidden="true"
+                  />
+                  <span>Mulai dengan AI Agent</span>
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </MagneticButton>
+
+                <a
+                  href="#teknologi-second-life"
+                  className="inline-flex min-h-[50px] shrink-0 items-center justify-center gap-2 rounded-full border border-[#A7F3D0]/30 bg-white/10 px-6 py-3 text-sm font-semibold text-[#F8FAF8] backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#A7F3D0]/55 hover:bg-white/16 whitespace-nowrap"
+                >
+                  <span>Jelajahi Fitur</span>
+                </a>
+              </motion.div>
+
+              <motion.div
+                initial={prefersReduced ? { opacity: 1 } : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: prefersReduced ? 0 : 0.6, delay: 0.36, ease: SL_EASE }}
+                className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-xs text-[#A7F3D0]/85"
+              >
+                <span>5 Provinsi Kalimantan</span>
+                <span aria-hidden="true">·</span>
+                <span>Pencocokan AI Real-time</span>
+                <span aria-hidden="true">·</span>
+                <span>Data Aktual Terverifikasi</span>
+              </motion.div>
+            </div>
           </div>
         </section>
 
-        {/* 2. SMART SEARCH PILL */}
+        {/* Overlapping Floating Glass Smart Search Bar */}
         <form
           onSubmit={handleSearchSubmit}
-          className="relative z-20 mx-auto -mt-6 w-[95%] max-w-4xl sm:-mt-7"
+          className="relative z-20 mx-auto -mt-7 w-[94%] max-w-4xl sm:-mt-8"
         >
-          <div className="sl-glass-pill flex items-center gap-1.5 rounded-full p-1.5 pl-3 sm:gap-2.5 sm:p-2 sm:pl-5">
-            {/* Compact Location Selector */}
-            <label className="flex shrink-0 items-center gap-1 border-r border-[#17675F]/14 pr-2 sm:gap-1.5 sm:pr-3.5">
-              <MapPin className="h-4 w-4 shrink-0 text-[#17675F]" aria-hidden="true" />
+          <div className="flex items-center gap-1.5 rounded-full border border-[#064E3B]/10 bg-white/95 p-1.5 pl-3 shadow-[0_20px_48px_rgba(2,44,34,0.14)] backdrop-blur-xl sm:gap-2.5 sm:p-2 sm:pl-5">
+            <label className="flex shrink-0 items-center gap-1 border-r border-[#064E3B]/12 pr-2 sm:gap-1.5 sm:pr-3.5">
+              <MapPin className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
               <span className="sr-only">Pilih lokasi wilayah</span>
               <select
                 value={locationSelectHasCurrent ? selectedLocationValue : 'semua'}
@@ -620,7 +698,7 @@ export function HomeMarketplace({
                   onChangeLocation(e.target.value as SupportedLocation | 'semua')
                 }
                 aria-label="Pilih lokasi wilayah"
-                className="max-w-[78px] cursor-pointer appearance-none bg-transparent pr-0.5 text-xs font-bold text-[#17675F] outline-none sm:max-w-[136px] sm:text-sm"
+                className="max-w-[78px] cursor-pointer appearance-none bg-transparent pr-0.5 text-xs font-bold text-[#064E3B] outline-none sm:max-w-[138px] sm:text-sm"
               >
                 {LOCATION_FILTER_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -629,15 +707,14 @@ export function HomeMarketplace({
                 ))}
               </select>
               <ChevronDown
-                className="hidden h-3.5 w-3.5 shrink-0 text-[#4B635E] sm:block"
+                className="hidden h-3.5 w-3.5 shrink-0 text-[#3F5951] sm:block"
                 aria-hidden="true"
               />
             </label>
 
-            {/* Search Input */}
             <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
               <Search
-                className="hidden h-4 w-4 shrink-0 text-[#4B635E] sm:block"
+                className="hidden h-4 w-4 shrink-0 text-[#3F5951] sm:block"
                 aria-hidden="true"
               />
               <input
@@ -647,9 +724,9 @@ export function HomeMarketplace({
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => window.setTimeout(() => setSearchFocused(false), 180)}
                 onChange={(e) => onChangeSearch(e.target.value)}
-                placeholder="Cari produk, layanan, atau peluang..."
-                aria-label="Cari produk, layanan, atau peluang"
-                className="w-full min-w-0 bg-transparent text-xs font-medium text-[#133A35] placeholder:text-[#5B726D] outline-none sm:text-sm"
+                placeholder="Cari material, organik, atau layanan..."
+                aria-label="Cari material, organik, atau layanan"
+                className="w-full min-w-0 bg-transparent text-xs font-medium text-[#172B25] placeholder:text-[#526B63] outline-none sm:text-sm"
               />
             </div>
 
@@ -657,21 +734,15 @@ export function HomeMarketplace({
               <button
                 type="button"
                 onClick={handleToggleVoiceSearch}
-                aria-label={
-                  isListening ? 'Hentikan pencarian suara' : 'Cari dengan suara'
-                }
+                aria-label={isListening ? 'Hentikan pencarian suara' : 'Cari dengan suara'}
                 title={isListening ? 'Mendengarkan...' : 'Pencarian suara'}
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors sm:h-10 sm:w-10 ${
                   isListening
                     ? 'bg-[#D12C4A] text-white'
-                    : 'bg-[#E8F6F3] text-[#17675F] hover:bg-[#A5DCD0]'
+                    : 'bg-[#E8EEEA] text-[#064E3B] hover:bg-[#D1FAE5]'
                 }`}
               >
-                {isListening ? (
-                  <MicOff className="h-4 w-4" />
-                ) : (
-                  <Mic className="h-4 w-4" />
-                )}
+                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
               </button>
             )}
 
@@ -680,7 +751,7 @@ export function HomeMarketplace({
               onClick={onOpenScan}
               aria-label="Cari dengan foto material"
               title="Pencarian gambar & analisis material"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F6F3] text-[#17675F] transition-colors hover:bg-[#A5DCD0] sm:h-10 sm:w-10"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8EEEA] text-[#064E3B] transition-colors hover:bg-[#D1FAE5] sm:h-10 sm:w-10"
             >
               <Camera className="h-4 w-4" />
             </button>
@@ -688,18 +759,17 @@ export function HomeMarketplace({
             <button
               type="submit"
               aria-label="Cari"
-              className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] px-3.5 text-xs font-semibold text-white shadow-sm transition-all hover:brightness-105 sm:h-10 sm:px-5 sm:text-sm"
+              className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#064E3B] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#047857] sm:h-10 sm:px-5 sm:text-sm"
             >
               <Search className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" />
               <span className="hidden sm:inline">Cari</span>
             </button>
           </div>
 
-          {/* Smart Search Suggestions Dropdown */}
           {searchFocused && (
-            <div className="sl-glass-card sl-dropdown-in absolute right-0 left-0 mt-2.5 overflow-hidden rounded-2xl bg-white/97 p-3.5 shadow-xl ring-1 ring-[#17675F]/10">
+            <div className="sl-dropdown-in absolute right-0 left-0 mt-2.5 overflow-hidden rounded-2xl border border-[#064E3B]/10 bg-white/98 p-3.5 shadow-[0_20px_50px_rgba(2,44,34,0.14)] backdrop-blur-xl">
               <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
-                <p className="text-[11px] font-semibold text-[#4B635E]">
+                <p className="text-[11px] font-semibold text-[#3F5951]">
                   Saran pencarian cepat
                 </p>
                 <button
@@ -712,7 +782,7 @@ export function HomeMarketplace({
                         'Bantu saya menemukan produk, layanan, atau peluang yang tepat.',
                     );
                   }}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#287A70] hover:text-[#17675F]"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#047857] hover:text-[#064E3B]"
                 >
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
                   Tanya AI
@@ -732,7 +802,7 @@ export function HomeMarketplace({
                         block: 'start',
                       });
                     }}
-                    className="rounded-full bg-[#E8F6F3] px-3.5 py-1.5 text-xs font-semibold text-[#17675F] transition-colors hover:bg-[#17675F] hover:text-white"
+                    className="rounded-lg bg-[#E8EEEA] px-3 py-1.5 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#064E3B] hover:text-white"
                   >
                     {term}
                   </button>
@@ -743,262 +813,246 @@ export function HomeMarketplace({
         </form>
       </div>
 
-      {/* 3. AI AGENT INTRODUCTION — Editorial Asymmetric Split */}
+      {/* 2. LIGHT MINIMALIST — Editorial AI Agent Introduction + Line Draw Accent */}
       <ScrollReveal>
         <section
           aria-label="Pengenalan AI Agent Second Life"
-          className="grid gap-6 overflow-hidden rounded-[28px] border border-[#17675F]/12 bg-white p-6 shadow-[0_14px_40px_rgba(23,103,95,0.05)] sm:p-9 lg:grid-cols-12 lg:items-center"
+          className="relative grid gap-8 overflow-hidden rounded-[28px] border border-[#064E3B]/10 bg-white p-7 shadow-[0_14px_40px_rgba(2,44,34,0.04)] sm:p-10 lg:grid-cols-12 lg:items-center"
         >
           <div className="space-y-4 lg:col-span-7">
-            <p className="text-xs font-semibold text-[#287A70]">
+            <p className="text-xs font-semibold text-[#047857]">
               Second Life AI Agent
             </p>
-            <h2 className="font-heading text-2xl font-bold leading-tight tracking-tight text-[#133A35] sm:text-3xl [text-wrap:balance]">
-              Asisten Cerdas untuk Kebutuhanmu.
+            <h2 className="font-heading text-2xl font-bold leading-tight tracking-tight text-[#172B25] sm:text-3xl lg:text-4xl [text-wrap:balance]">
+              Asisten Cerdas untuk Kebutuhan Produksi &amp; Hidup Berkelanjutan.
             </h2>
-            <p className="max-w-xl text-sm leading-relaxed text-[#4B635E] sm:text-[15px]">
-              Cukup sampaikan kebutuhanmu. AI Agent membantu mencari, membandingkan, dan merekomendasikan pilihan yang relevan langsung dari ketersediaan database nyata tanpa mengarang stok atau harga.
+            <p className="max-w-xl text-sm leading-relaxed text-[#3F5951] sm:text-[15px]">
+              Sampaikan kebutuhanmu dalam bahasa sehari-hari. AI Agent menelusuri database nyata, membandingkan kecocokan material, dan menyajikan opsi terbaik tanpa mengarang stok.
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => onOpenAgent('Saya membutuhkan kain katun warna putih sebanyak 20 meter di Kalimantan Timur.')}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#17675F] px-6 py-2.5 text-sm font-semibold text-white transition-all hover:bg-[#287A70]"
+            <div className="flex flex-wrap items-center gap-4 pt-2">
+              <MagneticButton
+                onClick={() =>
+                  onOpenAgent(
+                    'Saya membutuhkan kain katun warna putih sebanyak 20 meter di Kalimantan Timur.',
+                  )
+                }
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#064E3B] px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#047857]"
               >
-                <Sparkles className="h-4 w-4 text-[#DDF1EA]" aria-hidden="true" />
+                <Sparkles className="h-4 w-4 text-[#A7F3D0]" aria-hidden="true" />
                 Coba Contoh Pertanyaan
-              </button>
+              </MagneticButton>
               <button
                 type="button"
                 onClick={() => onOpenTab('agent')}
-                className="text-sm font-semibold text-[#17675F] underline-offset-4 hover:underline"
+                className="text-sm font-semibold text-[#064E3B] underline decoration-[#047857]/35 underline-offset-4 transition-colors hover:text-[#047857]"
               >
                 Buka Workspace Penuh
               </button>
             </div>
           </div>
 
-          <div className="space-y-3 rounded-2xl bg-[#F4FAF8] p-5 lg:col-span-5">
-            <p className="text-xs font-semibold text-[#17675F]">Contoh Permintaan Pengguna</p>
-            <p className="text-sm leading-relaxed font-medium text-[#133A35]">
+          <div className="relative space-y-4 rounded-[22px] bg-[#F2F7F4] p-6 lg:col-span-5">
+            {/* Organic decorative line draw connector */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 240 24"
+              className="h-5 w-full text-[#047857]/45"
+            >
+              <LineDrawPath d="M 4 12 C 60 2, 110 22, 170 10 C 200 4, 220 12, 236 12" />
+            </svg>
+            <p className="text-xs font-semibold text-[#064E3B]">
+              Contoh Permintaan Pengguna
+            </p>
+            <p className="text-sm leading-relaxed font-semibold text-[#172B25]">
               “Saya membutuhkan kain katun warna putih sebanyak 20 meter di Kalimantan Timur.”
             </p>
-            <div className="border-t border-[#17675F]/12 pt-3 text-xs leading-relaxed text-[#4B635E]">
-              <span>Material: Kain katun</span>
-              <span aria-hidden="true"> · </span>
-              <span>Warna: Putih</span>
-              <span aria-hidden="true"> · </span>
-              <span>Jumlah: 20 meter</span>
-              <span aria-hidden="true"> · </span>
-              <span>Wilayah: Kalimantan Timur</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[#064E3B]/10 pt-3 text-xs text-[#3F5951]">
+              <span>Kain katun</span>
+              <span aria-hidden="true">·</span>
+              <span>Putih</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">20 meter</span>
+              <span aria-hidden="true">·</span>
+              <span>Kalimantan Timur</span>
             </div>
           </div>
         </section>
       </ScrollReveal>
 
-      {/* 4. MAIN TECHNOLOGY FEATURES — Asymmetric Editorial Bento Grid */}
-      <ScrollReveal>
-        <section id="teknologi-second-life" className="scroll-mt-24 space-y-5">
-          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-xs font-semibold text-[#287A70]">Teknologi Utama</p>
-              <h2 className="font-heading mt-1 text-2xl font-bold tracking-tight text-[#133A35] sm:text-3xl">
+      {/* 3. DARK IMMERSIVE STICKY STORYTELLING — Teknologi Utama */}
+      <section
+        id="teknologi-second-life"
+        className="sl-dark-forest-panel scroll-mt-24 rounded-[28px] p-6 text-white shadow-[0_24px_64px_rgba(2,44,34,0.2)] sm:rounded-[34px] sm:p-10 lg:p-12"
+      >
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
+          {/* Sticky left narrative panel */}
+          <div className="space-y-5 lg:sticky lg:top-24 lg:col-span-5">
+            <ScrollReveal>
+              <p className="text-xs font-semibold text-[#6EE7B7]">
+                Teknologi Utama
+              </p>
+              <h2 className="font-heading mt-2 text-2xl font-bold leading-tight tracking-tight text-white sm:text-4xl [text-wrap:balance]">
                 Kecerdasan yang Dapat Diverifikasi.
               </h2>
-            </div>
-            <p className="max-w-md text-xs leading-relaxed text-[#4B635E] sm:text-right sm:text-sm">
-              Setiap rekomendasi dihitung dengan rumus transparan dan data aktual di server.
-            </p>
+              <p className="mt-3 max-w-md text-sm leading-relaxed text-[#D1FAE5]/85 sm:text-[15px]">
+                Setiap rekomendasi dihitung dengan rumus transparan dan data aktual di server — dirancang untuk membantu keputusan nyata pelaku UMKM.
+              </p>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 260 36"
+                className="mt-5 h-8 w-56 text-[#6EE7B7]/45"
+              >
+                <LineDrawPath d="M 4 28 Q 70 4, 130 20 T 256 10" />
+              </svg>
+            </ScrollReveal>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-12">
-            <button
-              type="button"
-              onClick={() => onOpenTab('compatibility')}
-              className="group flex flex-col justify-between gap-6 rounded-[26px] border border-[#17675F]/14 bg-gradient-to-br from-[#17675F] to-[#287A70] p-7 text-left text-white transition-transform duration-200 hover:-translate-y-1 lg:col-span-7"
-            >
-              <div className="space-y-2.5">
-                <span className="text-xs font-semibold text-[#DDF1EA]">
-                  01. Compatibility Score
-                </span>
-                <h3 className="font-heading text-xl font-bold leading-snug sm:text-2xl">
-                  Temukan Kecocokan Material dengan Lebih Akurat.
-                </h3>
-                <p className="max-w-lg text-sm leading-relaxed text-white/88">
-                  Bobot deterministik Jenis 30%, Warna 25%, Kondisi 20%, dan Stok 25%. Data yang belum tersedia tidak pernah diberi skor 100 otomatis.
-                </p>
-              </div>
-              <div className="flex items-center justify-between border-t border-white/18 pt-4 text-xs font-semibold">
-                <span className="tabular-nums text-[#DDF1EA]">Skor 0–100 · Rincian per komponen</span>
-                <span className="inline-flex items-center gap-1 transition-transform duration-200 group-hover:translate-x-1">
-                  Hitung Skor <ArrowRight className="h-4 w-4" />
-                </span>
-              </div>
-            </button>
+          {/* Right staggered numbered capabilities */}
+          <StaggerGroup className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
+            {TECH_FEATURES.map((feat) => {
+              const cardInner = (
+                <>
+                  <div className="space-y-2.5">
+                    <p className="font-mono text-xs font-semibold text-[#6EE7B7] tabular-nums">
+                      {feat.number} · {feat.name}
+                    </p>
+                    <h3 className="font-heading text-lg font-bold leading-snug text-white">
+                      {feat.title}
+                    </h3>
+                    <p className="text-xs leading-relaxed text-[#D1FAE5]/85 sm:text-[13px]">
+                      {feat.description}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-white/12 pt-4 text-xs font-semibold">
+                    <span className="text-[#A7F3D0]/85">{feat.meta}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-white transition-transform duration-200 group-hover:translate-x-1">
+                      {feat.cta}
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                </>
+              );
 
-            <button
-              type="button"
-              onClick={() => onOpenTab('map')}
-              className="group flex flex-col justify-between gap-6 rounded-[26px] border border-[#17675F]/12 bg-[#F6F3E9] p-7 text-left transition-transform duration-200 hover:-translate-y-1 lg:col-span-5"
-            >
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-[#315D4D]">
-                  02. Smart Distance
-                </span>
-                <h3 className="font-heading text-xl font-bold text-[#133A35]">
-                  Estimasi Jarak Lintas Kalimantan.
-                </h3>
-                <p className="text-xs leading-relaxed text-[#4B635E] sm:text-sm">
-                  Dihitung memakai rumus Haversine dengan label sumber koordinat yang jujur — bukan klaim jarak jalan tempuh.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#17675F] transition-transform duration-200 group-hover:translate-x-1">
-                Buka Peta &amp; Direktori <ArrowRight className="h-4 w-4" />
-              </span>
-            </button>
+              return (
+                <StaggerItem key={feat.id} className="h-full">
+                  {'href' in feat ? (
+                    <a
+                      href={feat.href}
+                      className="sl-dark-glass group flex h-full flex-col justify-between gap-6 rounded-[24px] p-6 text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#6EE7B7]/45"
+                    >
+                      {cardInner}
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onOpenTab(feat.tab)}
+                      className="sl-dark-glass group flex h-full w-full flex-col justify-between gap-6 rounded-[24px] p-6 text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#6EE7B7]/45"
+                    >
+                      {cardInner}
+                    </button>
+                  )}
+                </StaggerItem>
+              );
+            })}
+          </StaggerGroup>
+        </div>
+      </section>
 
-            <button
-              type="button"
-              onClick={() => onOpenTab('intelligence')}
-              className="group flex flex-col justify-between gap-5 rounded-[26px] border border-[#17675F]/12 bg-white p-7 text-left transition-transform duration-200 hover:-translate-y-1 lg:col-span-6"
-            >
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-[#287A70]">
-                  03. Smart Alternatives &amp; Sorting
-                </span>
-                <h3 className="font-heading text-lg font-bold text-[#133A35] sm:text-xl">
-                  Alternatif Cerdas Saat Stok Terbatas.
-                </h3>
-                <p className="text-xs leading-relaxed text-[#4B635E] sm:text-sm">
-                  Menemukan substitusi relevan berdasarkan keluarga fungsi material, warna berdekatan, kondisi, dan lokasi — dengan penjelasan perbedaan yang jujur.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#17675F] transition-transform duration-200 group-hover:translate-x-1">
-                Buka Analisis Material <ArrowRight className="h-4 w-4" />
-              </span>
-            </button>
-
-            <a
-              href="#impact-estimator-section"
-              className="group flex flex-col justify-between gap-5 rounded-[26px] border border-[#17675F]/12 bg-[#E8F6F3] p-7 text-left transition-transform duration-200 hover:-translate-y-1 lg:col-span-6"
-            >
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-[#17675F]">
-                  04. Material Impact Estimator
-                </span>
-                <h3 className="font-heading text-lg font-bold text-[#133A35] sm:text-xl">
-                  Estimasi Transparan vs Dampak Aktual.
-                </h3>
-                <p className="text-xs leading-relaxed text-[#3B524E] sm:text-sm">
-                  Menghitung kisaran konservatif pengurangan material terbuang sekaligus memisahkannya dari angka pemanfaatan yang sudah terkonfirmasi di database.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#17675F] transition-transform duration-200 group-hover:translate-x-1">
-                Hitung Estimasi <ArrowRight className="h-4 w-4" />
-              </span>
-            </a>
-          </div>
-        </section>
-      </ScrollReveal>
-
-      {/* 5. EKSPLORASI KATEGORI — Compact Rows on Mobile, Balanced 3-Col Cards on Desktop */}
-      <section aria-label="Kategori utama" className="space-y-4">
-        <div className="flex items-end justify-between gap-4">
+      {/* 4. HORIZONTAL SCROLL SHOWCASE — Eksplorasi Ekosistem (Touch-Friendly Snap) */}
+      <section aria-label="Kategori utama" className="space-y-5">
+        <ScrollReveal className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
-            <h2 className="font-heading text-xl font-bold tracking-tight text-[#17675F] sm:text-2xl">
-              Eksplorasi Kategori
+            <p className="text-xs font-semibold text-[#047857]">Eksplorasi Ekosistem</p>
+            <h2 className="font-heading mt-1 text-2xl font-bold tracking-tight text-[#172B25] sm:text-3xl">
+              Tiga Pilar Sirkular Second Life.
             </h2>
-            <p className="mt-0.5 text-xs font-medium text-[#4B635E] sm:text-sm">
-              Tiga pilar utama ekosistem berkelanjutan di Samarinda &amp; Kalimantan.
-            </p>
           </div>
           <button
             type="button"
             onClick={() => onOpenTab('category')}
-            className="hidden shrink-0 items-center gap-1 text-xs font-semibold text-[#287A70] transition-colors hover:text-[#17675F] sm:inline-flex"
+            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#064E3B] transition-colors hover:text-[#047857]"
           >
-            Lihat Semua
+            Lihat Semua Kategori
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
-        </div>
+        </ScrollReveal>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-5">
-          {MAIN_CATEGORIES.map((cat) => {
+        <div className="sl-hide-scrollbar -mx-3.5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-3.5 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0">
+          {SHOWCASE_CATEGORIES.map((cat, idx) => {
             const Icon = cat.icon;
             return (
-              <button
+              <ClipReveal
                 key={cat.group}
-                type="button"
-                onClick={() => onSelectGroup(cat.group)}
-                className="group relative flex h-[92px] w-full items-center justify-between gap-3.5 overflow-hidden rounded-[22px] px-4 text-left text-white shadow-[0_12px_28px_rgba(23,103,95,0.1)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_20px_40px_rgba(23,103,95,0.18)] sm:h-auto sm:aspect-[16/11] sm:flex-col sm:items-start sm:justify-between sm:rounded-[26px] sm:p-6"
+                delay={idx * 0.08}
+                className="w-[82vw] max-w-[360px] shrink-0 snap-center md:w-auto md:max-w-none"
               >
-                <img
-                  src={cat.img}
-                  alt={`${cat.title} — ${cat.subtitle}`}
-                  referrerPolicy="no-referrer"
-                  className={`absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-105 ${cat.imgClass}`}
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0"
-                  style={{ background: cat.overlay }}
-                />
+                <button
+                  type="button"
+                  onClick={() => onSelectGroup(cat.group)}
+                  className="group relative flex aspect-[4/3] w-full flex-col justify-between overflow-hidden rounded-[24px] bg-[#022C22] p-6 text-left text-white shadow-[0_14px_38px_rgba(2,44,34,0.14)]"
+                >
+                  <img
+                    src={cat.img}
+                    alt={`${cat.title} — ${cat.subtitle}`}
+                    referrerPolicy="no-referrer"
+                    className={`absolute inset-0 h-full w-full transition-transform duration-700 group-hover:scale-105 ${cat.imgClass}`}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-[#022C22]/92 via-[#022C22]/45 to-[#022C22]/18"
+                  />
 
-                <div className="relative z-10 flex min-w-0 items-center gap-3.5 sm:w-full sm:flex-col sm:items-start sm:gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm sm:h-12 sm:w-12">
-                    <Icon className="h-5 w-5 text-white sm:h-6 sm:w-6" strokeWidth={1.8} />
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="font-heading text-lg font-bold leading-tight tracking-tight sm:text-2xl">
+                  <div className="relative z-10 flex w-full items-center justify-between">
+                    <span className="font-mono text-xs font-semibold text-[#A7F3D0] tabular-nums">
+                      {cat.index} · {cat.kicker}
+                    </span>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 backdrop-blur-md">
+                      <Icon className="h-4 w-4 text-white" strokeWidth={1.8} />
+                    </span>
+                  </div>
+
+                  <div className="relative z-10 space-y-2">
+                    <h3 className="font-heading text-xl font-bold tracking-tight sm:text-2xl">
                       {cat.title}
                     </h3>
-                    <p className="mt-0.5 line-clamp-2 text-xs font-medium leading-snug text-white/92 sm:text-[13px]">
+                    <p className="line-clamp-2 text-xs leading-relaxed text-[#D1FAE5]/90">
                       {cat.subtitle}
                     </p>
+                    <span className="inline-flex items-center gap-1.5 pt-1 text-xs font-semibold text-[#6EE7B7] transition-transform duration-200 group-hover:translate-x-1">
+                      {cat.ctaLabel}
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
                   </div>
-                </div>
-
-                <div className="relative z-10 flex shrink-0 items-center sm:w-full sm:justify-between sm:pt-3">
-                  <span className="hidden text-xs font-semibold text-white/95 sm:inline">
-                    {cat.ctaLabel}
-                  </span>
-                  <span
-                    className={`flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm transition-transform duration-200 group-hover:translate-x-1 ${cat.arrowColor}`}
-                  >
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                </div>
-              </button>
+                </button>
+              </ClipReveal>
             );
           })}
         </div>
       </section>
 
-      {/* 4. PILIHAN UNTUK KAMU — Data Nyata Tanpa Duplikasi Kategori */}
+      {/* 5. LIGHT MINIMALIST — Pilihan untuk Kamu (Live DB Listings) */}
       <section ref={recommendedRef} className="scroll-mt-20 space-y-5">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <h2 className="font-heading text-xl font-bold tracking-tight text-[#17675F] sm:text-2xl">
+            <p className="text-xs font-semibold text-[#047857]">Katalog Langsung</p>
+            <h2 className="font-heading mt-1 text-2xl font-bold tracking-tight text-[#172B25] sm:text-3xl">
               Pilihan untuk Kamu
             </h2>
-            <p className="mt-0.5 text-xs font-medium text-[#4B635E] sm:text-sm">
-              Temukan produk dan layanan yang relevan dengan kebutuhanmu.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => onOpenTab('compatibility')}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-all hover:brightness-105"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#064E3B] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#047857]"
             >
-              <Sparkles className="h-3.5 w-3.5 text-[#DDF1EA]" aria-hidden="true" />
+              <Sparkles className="h-3.5 w-3.5 text-[#A7F3D0]" aria-hidden="true" />
               Find Your Material Match
             </button>
             <button
               type="button"
               onClick={() => onOpenTab('map')}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#DDF1EA] px-4 py-1.5 text-xs font-semibold text-[#17675F] transition-colors hover:bg-[#A5DCD0]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#E8EEEA] px-4 py-1.5 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#D1FAE5]"
             >
               <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
               Peta &amp; Direktori
@@ -1006,18 +1060,17 @@ export function HomeMarketplace({
             <button
               type="button"
               onClick={() => onOpenTab('intelligence')}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-[#17675F] ring-1 ring-[#17675F]/15 transition-colors hover:bg-[#F6F3E9]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#064E3B]/14 bg-white px-4 py-1.5 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#F2F7F4]"
             >
-              <Bot className="h-3.5 w-3.5 text-[#287A70]" aria-hidden="true" />
+              <Bot className="h-3.5 w-3.5 text-[#047857]" aria-hidden="true" />
               Analisis Material AI
             </button>
           </div>
         </div>
 
-        {/* Filter Tabs + Sort Controls */}
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div
-            className="flex items-center gap-1 overflow-x-auto rounded-2xl bg-white/85 p-1 ring-1 ring-[#17675F]/10"
+            className="sl-hide-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl bg-[#E8EEEA]/75 p-1"
             role="tablist"
             aria-label="Filter pilihan untuk kamu"
           >
@@ -1030,10 +1083,10 @@ export function HomeMarketplace({
                   role="tab"
                   aria-selected={active}
                   onClick={() => onChangeGroupFilter(f.key)}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
+                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
                     active
-                      ? 'bg-[#17675F] text-white shadow-sm'
-                      : 'text-[#4B635E] hover:bg-[#DDF1EA]/65 hover:text-[#17675F]'
+                      ? 'bg-[#064E3B] text-white shadow-sm'
+                      : 'text-[#3F5951] hover:bg-white/80 hover:text-[#064E3B]'
                   }`}
                 >
                   <span>{f.label}</span>
@@ -1053,7 +1106,7 @@ export function HomeMarketplace({
                   onChangePriceFilter(e.target.value as 'all' | 'free' | 'paid')
                 }
                 aria-label="Filter harga"
-                className="min-h-[38px] rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-[#17675F] ring-1 ring-[#17675F]/12 outline-none"
+                className="min-h-[38px] rounded-xl border border-[#064E3B]/12 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B25] outline-none"
               >
                 <option value="all">Semua Harga</option>
                 <option value="free">Gratis</option>
@@ -1065,7 +1118,7 @@ export function HomeMarketplace({
                 value={conditionFilter}
                 onChange={(e) => onChangeConditionFilter(e.target.value)}
                 aria-label="Filter kondisi"
-                className="min-h-[38px] rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-[#17675F] ring-1 ring-[#17675F]/12 outline-none"
+                className="min-h-[38px] rounded-xl border border-[#064E3B]/12 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B25] outline-none"
               >
                 <option value="">Semua Kondisi</option>
                 <option value="Bersih & Siap Pakai">Bersih &amp; Siap Pakai</option>
@@ -1080,7 +1133,7 @@ export function HomeMarketplace({
                   onChangeAvailabilityFilter(e.target.value as 'available' | 'all')
                 }
                 aria-label="Filter ketersediaan"
-                className="min-h-[38px] rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-[#17675F] ring-1 ring-[#17675F]/12 outline-none"
+                className="min-h-[38px] rounded-xl border border-[#064E3B]/12 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B25] outline-none"
               >
                 <option value="available">Tersedia</option>
                 <option value="all">Semua Status</option>
@@ -1090,7 +1143,7 @@ export function HomeMarketplace({
               value={sortMode}
               onChange={(e) => onChangeSort(e.target.value)}
               aria-label="Urutkan"
-              className="min-h-[38px] rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-[#17675F] ring-1 ring-[#17675F]/12 outline-none"
+              className="min-h-[38px] rounded-xl border border-[#064E3B]/12 bg-white px-3 py-1.5 text-xs font-semibold text-[#172B25] outline-none"
             >
               <option value="newest">Terbaru</option>
               <option value="free_first">Gratis dulu</option>
@@ -1101,7 +1154,6 @@ export function HomeMarketplace({
           </div>
         </div>
 
-        {/* Real DB Grid OR Honest Empty Preview (Zero Fake Data) */}
         {loading ? (
           <SecondLifeInlineLoader variant="search" />
         ) : filteredRecommendations.length > 0 ? (
@@ -1124,12 +1176,12 @@ export function HomeMarketplace({
                   type="button"
                   onClick={onLoadMore}
                   disabled={loadingMore}
-                  className="min-h-[44px] rounded-full bg-white px-7 py-2.5 text-sm font-semibold text-[#17675F] ring-1 ring-[#17675F]/20 transition-all hover:bg-[#17675F] hover:text-white disabled:opacity-60"
+                  className="min-h-[44px] rounded-full border border-[#064E3B]/20 bg-white px-7 py-2.5 text-sm font-semibold text-[#064E3B] transition-colors hover:bg-[#064E3B] hover:text-white disabled:opacity-60"
                 >
                   {loadingMore ? 'Memuat lainnya...' : 'Muat Listing Lainnya'}
                 </button>
                 {typeof totalCount === 'number' && (
-                  <p className="text-xs font-medium text-[#4B635E] tabular-nums">
+                  <p className="text-xs font-medium text-[#3F5951] tabular-nums">
                     Menampilkan {items.length} dari {totalCount} listing
                   </p>
                 )}
@@ -1137,11 +1189,11 @@ export function HomeMarketplace({
             )}
           </div>
         ) : hasAnyActiveFilter ? (
-          <div className="sl-glass-card flex flex-col items-center gap-3 rounded-3xl p-8 text-center">
-            <h3 className="font-heading text-lg font-semibold text-[#17675F]">
+          <div className="flex flex-col items-center gap-3 rounded-3xl border border-[#064E3B]/10 bg-white p-8 text-center">
+            <h3 className="font-heading text-lg font-semibold text-[#172B25]">
               Belum ada listing yang sesuai filter ini
             </h3>
-            <p className="max-w-md text-sm text-[#4B635E]">
+            <p className="max-w-md text-sm text-[#3F5951]">
               Coba atur ulang filter pencarian atau tanyakan langsung kepada Second Life AI untuk membantu mencari peluang di Kalimantan.
             </p>
             <div className="flex flex-wrap justify-center gap-2.5 pt-1">
@@ -1152,7 +1204,7 @@ export function HomeMarketplace({
                     searchQuery.trim() || 'Bantu saya menemukan peluang usaha.',
                   )
                 }
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[#17675F] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#287A70]"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[#064E3B] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857]"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 Tanya AI
@@ -1167,71 +1219,67 @@ export function HomeMarketplace({
                   onChangeConditionFilter?.('');
                   onChangeAvailabilityFilter?.('available');
                 }}
-                className="min-h-[42px] rounded-full bg-white px-5 py-2 text-xs font-semibold text-[#17675F] ring-1 ring-[#17675F]/20 hover:bg-[#DDF1EA]/50"
+                className="min-h-[42px] rounded-full border border-[#064E3B]/18 bg-white px-5 py-2 text-xs font-semibold text-[#064E3B] hover:bg-[#E8EEEA]"
               >
                 Reset Filter
               </button>
             </div>
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-3">
+          <StaggerGroup className="grid gap-4 md:grid-cols-3">
             {RECOMMENDATION_SLOTS.map((slot) => {
               const Icon = slot.icon;
               return (
-                <div
-                  key={slot.key}
-                  className="flex flex-col justify-between gap-5 rounded-[24px] border border-[#287A70]/12 bg-white p-5 shadow-[0_8px_24px_rgba(23,103,95,0.05)]"
-                >
-                  <div className="space-y-3">
-                    <div
-                      className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${slot.tint} ${slot.accentText}`}
-                    >
-                      <Icon className="h-5 w-5" />
+                <StaggerItem key={slot.key}>
+                  <div className="flex h-full flex-col justify-between gap-5 rounded-[24px] border border-[#064E3B]/10 bg-white p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#047857]/30">
+                    <div className="space-y-3">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E8EEEA] text-[#064E3B]">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-[#047857]">
+                          {slot.label} · Database langsung
+                        </p>
+                        <h3 className="font-heading text-base font-bold text-[#172B25]">
+                          {slot.title}
+                        </h3>
+                        <p className="text-xs leading-relaxed text-[#3F5951]">
+                          {slot.description}
+                        </p>
+                      </div>
                     </div>
-                    <div className="space-y-1">
-                      <p className={`text-[11px] font-semibold ${slot.accentText}`}>
-                        {slot.label} · Database langsung
-                      </p>
-                      <h3 className="font-heading text-base font-bold text-[#17675F]">
-                        {slot.title}
-                      </h3>
-                      <p className="text-xs leading-relaxed text-[#4B635E]">
-                        {slot.description}
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-3 border-t border-[#287A70]/10 pt-3.5">
-                    <button
-                      type="button"
-                      onClick={() => onOpenTab('materials')}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#17675F] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#287A70]"
-                    >
-                      Tambah Listing
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenAgent(slot.prompt)}
-                      className="inline-flex min-h-[38px] items-center gap-1 text-xs font-semibold text-[#287A70] transition-colors hover:text-[#17675F]"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      Tanya AI
-                    </button>
+                    <div className="flex flex-wrap items-center gap-3 border-t border-[#064E3B]/10 pt-3.5">
+                      <button
+                        type="button"
+                        onClick={() => onOpenTab('materials')}
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-full bg-[#064E3B] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#047857]"
+                      >
+                        Tambah Listing
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenAgent(slot.prompt)}
+                        className="inline-flex min-h-[38px] items-center gap-1 text-xs font-semibold text-[#064E3B] transition-colors hover:text-[#047857]"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        Tanya AI
+                      </button>
+                    </div>
                   </div>
-                </div>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerGroup>
         )}
       </section>
 
-      {/* Terakhir Dilihat (hanya tampil bila pengguna pernah membuka listing nyata) */}
       {recentlyViewedItems.length > 0 && (
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Clock className="h-5 w-5 text-[#287A70]" aria-hidden="true" />
-              <h2 className="font-heading text-lg font-bold text-[#17675F]">
+              <Clock className="h-5 w-5 text-[#047857]" aria-hidden="true" />
+              <h2 className="font-heading text-lg font-bold text-[#172B25]">
                 Terakhir Dilihat
               </h2>
             </div>
@@ -1239,7 +1287,7 @@ export function HomeMarketplace({
               <button
                 type="button"
                 onClick={onClearRecentlyViewed}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-white px-3.5 py-1 text-xs font-semibold text-[#4B635E] ring-1 ring-[#17675F]/15 hover:text-[#D12C4A]"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#064E3B]/14 bg-white px-3.5 py-1 text-xs font-semibold text-[#3F5951] hover:text-[#A11D38]"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Hapus riwayat
@@ -1260,242 +1308,128 @@ export function HomeMarketplace({
         </section>
       )}
 
-      {/* 4B. AI COMPATIBILITY SCORE SPOTLIGHT */}
-      <section
-        aria-label="AI Compatibility Score"
-        className="relative overflow-hidden rounded-[26px] border border-[#287A70]/16 bg-gradient-to-br from-[#F4FAF8] via-white to-[#F6F3E9] p-6 shadow-[0_14px_38px_rgba(23,103,95,0.06)] sm:p-8"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -right-12 h-56 w-56 rounded-full bg-[#A5DCD0]/28 blur-3xl"
-        />
-        <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="max-w-xl space-y-2.5">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#287A70] uppercase">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              AI Compatibility Score
-            </p>
-            <h2 className="font-heading text-xl font-bold tracking-tight text-[#17675F] sm:text-2xl">
-              Find Your Material Match
-            </h2>
-            <p className="text-xs font-medium leading-relaxed text-[#4B635E] sm:text-sm">
-              Temukan material yang sesuai dengan kebutuhan produksi bisnis kamu melalui pencocokan cerdas Second Life AI — dihitung transparan dari jenis, warna, kondisi, dan ketersediaan stok nyata.
-            </p>
-          </div>
-
-          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <div className="grid grid-cols-4 gap-2 text-center">
-              {[
-                { label: 'Jenis', val: '30%' },
-                { label: 'Warna', val: '25%' },
-                { label: 'Kondisi', val: '20%' },
-                { label: 'Stok', val: '25%' },
-              ].map((m) => (
-                <div
-                  key={m.label}
-                  className="rounded-xl border border-[#287A70]/12 bg-white/90 px-2.5 py-2"
-                >
-                  <p className="font-mono text-xs font-bold text-[#17675F] tabular-nums">
-                    {m.val}
-                  </p>
-                  <p className="text-[10px] font-medium text-[#4B635E]">
-                    {m.label}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onOpenTab('compatibility')}
-              className="sl-ai-cta-btn inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold text-white whitespace-nowrap sm:text-sm"
-            >
-              Find My Best Match
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 7. REGIONAL DISCOVERY — Seluruh Pulau Kalimantan (5 Provinsi) */}
+      {/* 6. REGIONAL DISCOVERY — 5 Provinsi Kalimantan */}
       <ScrollReveal>
         <section
           aria-label="Jangkauan wilayah seluruh Kalimantan"
-          className="rounded-[28px] border border-[#17675F]/12 bg-white p-6 shadow-[0_12px_32px_rgba(23,103,95,0.04)] sm:p-8"
+          className="rounded-[28px] border border-[#064E3B]/10 bg-white p-6 sm:p-9"
         >
-          <div className="flex flex-col justify-between gap-4 border-b border-[#17675F]/10 pb-5 sm:flex-row sm:items-end">
+          <div className="flex flex-col justify-between gap-4 border-b border-[#064E3B]/10 pb-5 sm:flex-row sm:items-end">
             <div>
-              <p className="text-xs font-semibold text-[#287A70]">Regional Discovery</p>
-              <h2 className="font-heading mt-1 text-xl font-bold tracking-tight text-[#133A35] sm:text-2xl">
+              <p className="text-xs font-semibold text-[#047857]">Regional Discovery</p>
+              <h2 className="font-heading mt-1 text-2xl font-bold tracking-tight text-[#172B25]">
                 Menjangkau 5 Provinsi Pulau Kalimantan.
               </h2>
-              <p className="mt-1 text-xs font-medium text-[#4B635E] sm:text-sm">
-                Pilih provinsi untuk menyaring katalog nyata dan direktori mitra di wilayahmu.
-              </p>
             </div>
             <button
               type="button"
               onClick={() => onOpenTab('map')}
-              className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#17675F] hover:text-[#287A70]"
+              className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#064E3B] hover:text-[#047857]"
             >
               Lihat Peta Kalimantan <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <StaggerGroup className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
             {KALIMANTAN_PROVINCES.map((prov) => {
               const active = location === prov.id;
               return (
-                <button
-                  key={prov.id}
-                  type="button"
-                  onClick={() => {
-                    onChangeLocation(prov.id);
-                    recommendedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  className={`flex flex-col items-start gap-1 rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${
-                    active
-                      ? 'border-[#17675F] bg-[#17675F] text-white'
-                      : 'border-[#17675F]/12 bg-[#F4FAF8] text-[#133A35] hover:border-[#287A70]/35 hover:bg-white'
-                  }`}
-                >
-                  <span className={`text-[11px] font-semibold tabular-nums ${active ? 'text-[#DDF1EA]' : 'text-[#287A70]'}`}>
-                    {prov.regencyCount} kab/kota
-                  </span>
-                  <span className="font-heading text-sm font-bold leading-snug">
-                    {prov.name}
-                  </span>
-                  <span className={`text-[11px] ${active ? 'text-white/80' : 'text-[#4B635E]'}`}>
-                    Ibu kota: {prov.capital}
-                  </span>
-                </button>
+                <StaggerItem key={prov.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChangeLocation(prov.id);
+                      recommendedRef.current?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start',
+                      });
+                    }}
+                    className={`flex w-full flex-col items-start gap-1 rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${
+                      active
+                        ? 'border-[#064E3B] bg-[#064E3B] text-white'
+                        : 'border-[#064E3B]/10 bg-[#F8FAF8] text-[#172B25] hover:border-[#047857]/35 hover:bg-white'
+                    }`}
+                  >
+                    <span
+                      className={`text-[11px] font-semibold tabular-nums ${
+                        active ? 'text-[#A7F3D0]' : 'text-[#047857]'
+                      }`}
+                    >
+                      {prov.regencyCount} kab/kota
+                    </span>
+                    <span className="font-heading text-sm font-bold leading-snug">
+                      {prov.name}
+                    </span>
+                    <span
+                      className={`text-[11px] ${
+                        active ? 'text-[#D1FAE5]/85' : 'text-[#3F5951]'
+                      }`}
+                    >
+                      Ibu kota: {prov.capital}
+                    </span>
+                  </button>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerGroup>
         </section>
       </ScrollReveal>
 
-      {/* 8. ABOUT SECOND LIFE — Editorial Brand Identity, Purpose & 3 Pillars */}
-      <section
-        id="about-second-life"
-        aria-label="About Second Life"
-        className="relative overflow-hidden rounded-[28px] border border-[#287A70]/14 bg-gradient-to-br from-white via-[#F9FCFB] to-[#F6F3E9] p-6 shadow-[0_18px_48px_rgba(23,103,95,0.06)] sm:rounded-[34px] sm:p-10 lg:p-12"
-      >
-        {/* Subtle organic light accents */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-28 -right-24 h-72 w-72 rounded-full bg-[#A5DCD0]/22 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-20 h-64 w-64 rounded-full bg-[#E8DFC0]/35 blur-3xl"
-        />
-
-        <div className="relative z-10 space-y-10">
-          {/* Top Editorial Split: Title + Purpose */}
-          <div className="grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-10">
-            <div className="space-y-4 lg:col-span-7">
-              <div className="inline-flex items-center gap-2.5 text-[11px] font-bold tracking-[0.22em] text-[#287A70] uppercase">
-                <span className="h-px w-7 bg-[#287A70]/45" aria-hidden="true" />
-                <span>About Second Life</span>
-              </div>
-
-              <h2 className="font-heading text-2xl font-bold leading-[1.18] tracking-[-0.02em] text-[#133A35] sm:text-4xl [text-wrap:balance]">
+      {/* 7. ABOUT SECOND LIFE — Interactive Card Stack + Clean Benefits Grid */}
+      <ScrollReveal>
+        <section
+          id="about-second-life"
+          aria-label="About Second Life"
+          className="space-y-12 rounded-[28px] border border-[#064E3B]/10 bg-[#F2F7F4] p-6 sm:rounded-[34px] sm:p-10 lg:p-12"
+        >
+          <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
+            <div className="space-y-5 lg:col-span-6">
+              <p className="text-xs font-semibold text-[#047857]">About Second Life</p>
+              <h2 className="font-heading text-2xl font-bold leading-[1.15] tracking-tight text-[#172B25] sm:text-4xl [text-wrap:balance]">
                 Memberikan Kehidupan Baru untuk{' '}
                 <span
-                  className="font-semibold italic text-[#17675F]"
+                  className="font-semibold italic text-[#064E3B]"
                   style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontSize: '1.08em' }}
                 >
                   Setiap Peluang.
                 </span>
               </h2>
-
-              <p className="max-w-2xl text-sm font-medium leading-relaxed text-[#3B524E] sm:text-[15px]">
+              <p className="max-w-xl text-sm leading-relaxed text-[#3F5951] sm:text-[15px]">
                 Second Life adalah platform digital berbasis teknologi yang menghubungkan kebutuhan UMKM dengan potensi material, produk, dan layanan melalui pendekatan yang lebih cerdas dan berkelanjutan.
               </p>
+              <div className="border-t border-[#064E3B]/12 pt-5">
+                <h3 className="font-heading text-sm font-bold text-[#064E3B]">
+                  Mengapa Second Life Hadir?
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#3F5951] sm:text-[13px]">
+                  Kami menciptakan ekosistem yang menghubungkan sumber daya yang tersedia dengan kebutuhan nyata masyarakat dan pelaku UMKM agar pemanfaatan material menjadi lebih optimal.
+                </p>
+              </div>
             </div>
 
-            {/* Our Purpose inset panel */}
-            <div className="rounded-[24px] border border-[#287A70]/12 bg-white/82 p-5 shadow-[0_8px_24px_rgba(23,103,95,0.04)] backdrop-blur-sm sm:p-6 lg:col-span-5">
-              <h3 className="font-heading text-sm font-bold tracking-tight text-[#17675F] sm:text-base">
-                Mengapa Second Life Hadir?
-              </h3>
-              <p className="mt-2 text-xs font-medium leading-relaxed text-[#4B635E] sm:text-[13px]">
-                Kami hadir untuk menciptakan ekosistem yang menghubungkan sumber daya yang tersedia dengan kebutuhan masyarakat dan pelaku UMKM. Melalui teknologi dan kecerdasan buatan, Second Life membantu membuka peluang baru sekaligus mendorong pemanfaatan sumber daya secara lebih optimal.
-              </p>
+            <div className="lg:col-span-6">
+              <CardStackShowcase items={PILLAR_STACK_ITEMS} />
             </div>
           </div>
 
-          {/* What We Do — 3 Premium Numbered Cards */}
-          <div className="grid gap-4 md:grid-cols-3 md:gap-5">
-            {ABOUT_PILLARS.map((pillar) => {
-              const Icon = pillar.icon;
-              return (
-                <article
-                  key={pillar.number}
-                  className="group relative flex flex-col justify-between gap-5 overflow-hidden rounded-[24px] border border-[#287A70]/12 bg-white/92 p-6 shadow-[0_10px_28px_rgba(23,103,95,0.05)] transition-all duration-300 hover:-translate-y-1 hover:border-[#287A70]/30 hover:shadow-[0_18px_38px_rgba(23,103,95,0.1)]"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <span
-                      className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${pillar.accent} ${pillar.iconColor} transition-transform duration-300 group-hover:scale-105`}
-                    >
-                      <Icon className="h-5 w-5" strokeWidth={1.8} />
-                    </span>
-                    <span className={`font-mono text-xs font-bold tracking-[0.16em] ${pillar.numColor} tabular-nums`}>
-                      {pillar.number}
-                    </span>
-                  </div>
-
-                  <div className="space-y-2">
-                    <h3 className="font-heading text-base font-bold tracking-[0.06em] text-[#17675F]">
-                      {pillar.number} — {pillar.title}
-                    </h3>
-                    <p className="text-xs font-medium leading-relaxed text-[#4B635E] sm:text-[13px]">
-                      {pillar.description}
-                    </p>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* 8. OUR BENEFITS — Lebih dari Sekadar Platform */}
-      <section aria-label="Manfaat Second Life" className="space-y-5">
-        <div className="flex flex-col justify-between gap-2 text-center sm:flex-row sm:items-end sm:text-left">
-          <div>
-            <p className="text-[11px] font-bold tracking-[0.2em] text-[#287A70] uppercase">
-              Our Benefits
-            </p>
-            <h2 className="font-heading mt-1 text-xl font-bold tracking-tight text-[#17675F] sm:text-2xl">
-              Lebih dari Sekadar Platform.
-            </h2>
-          </div>
-          <p className="max-w-md text-xs font-medium text-[#4B635E] sm:text-right sm:text-sm">
-            Dirancang agar setiap pihak dalam ekosistem saling terhubung dan memperoleh manfaat nyata.
-          </p>
-        </div>
-
-        <div className="sl-glass-card overflow-hidden rounded-[26px] border border-[#287A70]/12 bg-white/88 p-2 sm:p-3">
-          <div className="grid grid-cols-1 divide-y divide-[#17675F]/10 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+          <div className="grid grid-cols-1 divide-y divide-[#064E3B]/10 border-t border-[#064E3B]/10 pt-4 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
             {BENEFIT_ITEMS.map((benefit, idx) => {
               const Icon = benefit.icon;
               return (
                 <div
                   key={benefit.title}
-                  className={`flex flex-col items-start gap-3 p-5 transition-colors hover:bg-[#F4FAF8]/80 ${
-                    idx < 2 ? 'sm:border-b sm:border-[#17675F]/10 lg:border-b-0' : ''
-                  } ${idx % 2 === 0 ? 'sm:border-r sm:border-[#17675F]/10 lg:border-r-0' : ''}`}
+                  className={`flex flex-col items-start gap-3 p-5 ${
+                    idx < 2 ? 'sm:border-b sm:border-[#064E3B]/10 lg:border-b-0' : ''
+                  } ${idx % 2 === 0 ? 'sm:border-r sm:border-[#064E3B]/10 lg:border-r-0' : ''}`}
                 >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#DDF1EA] text-[#17675F]">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#064E3B]">
                     <Icon className="h-5 w-5" strokeWidth={1.8} />
                   </span>
                   <div className="space-y-1">
-                    <h3 className="font-heading text-sm font-bold text-[#17675F]">
+                    <h3 className="font-heading text-sm font-bold text-[#172B25]">
                       {benefit.title}
                     </h3>
-                    <p className="text-xs font-medium leading-relaxed text-[#4B635E]">
+                    <p className="text-xs leading-relaxed text-[#3F5951]">
                       {benefit.description}
                     </p>
                   </div>
@@ -1503,72 +1437,64 @@ export function HomeMarketplace({
               );
             })}
           </div>
-        </div>
-      </section>
+        </section>
+      </ScrollReveal>
 
-      {/* 8B. OUR VISION — Editorial Nature-Inspired Visual Statement */}
-      <section
-        aria-label="Our Vision"
-        className="relative overflow-hidden rounded-[28px] bg-[#133A35] shadow-[0_22px_54px_rgba(23,103,95,0.16)] sm:rounded-[34px]"
-      >
-        <img
-          src={GENERATED_IMAGES.aboutVision}
-          alt="Paviliun bambu berkelanjutan di tepi sungai berkabut Kalimantan saat fajar"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 h-full w-full object-cover object-center"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#133A35]/92 via-[#17675F]/72 to-[#17675F]/18"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#133A35]/55 via-transparent to-transparent"
-        />
-
-        <div className="relative z-10 flex min-h-[260px] flex-col justify-center px-6 py-10 sm:min-h-[310px] sm:px-11 sm:py-14 lg:max-w-2xl">
-          <div className="inline-flex items-center gap-2.5 text-[11px] font-semibold tracking-[0.22em] text-[#DDF1EA] uppercase">
-            <span className="h-px w-7 bg-[#A5DCD0]/70" aria-hidden="true" />
-            <span>Our Vision</span>
+      {/* 8. NATURE-TECH ARCHITECTURAL STATEMENT — ClipReveal + Dark Scrim */}
+      <ClipReveal className="rounded-[28px] sm:rounded-[34px]">
+        <section
+          aria-label="Our Vision"
+          className="relative overflow-hidden bg-[#022C22] shadow-[0_22px_54px_rgba(2,44,34,0.2)]"
+        >
+          <img
+            src={GENERATED_IMAGES.ecosystemBiosphere}
+            alt="Paviliun biosfer kaca futuristik di tengah hutan hujan tropis berkabut dengan kolam basalt reflektif"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 h-full w-full object-cover object-center"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-[#022C22]/94 via-[#064E3B]/72 to-transparent"
+          />
+          <div className="relative z-10 flex min-h-[280px] flex-col justify-center px-6 py-12 sm:min-h-[340px] sm:px-12 sm:py-16 lg:max-w-2xl">
+            <p className="text-xs font-semibold text-[#6EE7B7]">Our Vision</p>
+            <h2 className="font-heading mt-3 text-2xl font-bold leading-[1.12] tracking-tight text-white sm:text-4xl [text-wrap:balance]">
+              Building a More{' '}
+              <span
+                className="font-semibold italic text-[#A7F3D0]"
+                style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontSize: '1.1em' }}
+              >
+                Sustainable Future.
+              </span>
+            </h2>
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#D1FAE5]/92 sm:text-[15px]">
+              Setiap sumber daya memiliki potensi dan setiap peluang dapat menciptakan perubahan. Melalui harmoni alam dan inovasi teknologi, Second Life mendorong masa depan yang lebih terhubung dan produktif.
+            </p>
           </div>
+        </section>
+      </ClipReveal>
 
-          <h2 className="font-heading mt-3 text-2xl font-bold leading-[1.15] tracking-[-0.02em] text-white sm:text-4xl [text-wrap:balance]">
-            Building a More{' '}
-            <span
-              className="font-semibold italic text-[#DDF1EA]"
-              style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontSize: '1.1em' }}
-            >
-              Sustainable Future.
-            </span>
-          </h2>
-
-          <p className="mt-4 max-w-xl text-xs font-medium leading-relaxed text-white/92 sm:text-[15px]">
-            Kami percaya bahwa setiap sumber daya memiliki potensi dan setiap peluang dapat menciptakan perubahan. Melalui inovasi teknologi, Second Life ingin menjadi bagian dari masa depan yang lebih terhubung, produktif, dan berkelanjutan.
-          </p>
-        </div>
-      </section>
-
-      {/* 9. SUSTAINABILITY IMPACT — Real DB Count-Up Metrics + Transparent Estimator */}
+      {/* 9. LIVE DATABASE IMPACT + TRANSPARENT ESTIMATOR */}
       <ScrollReveal>
         <section
           id="impact-estimator-section"
           aria-label="Dampak keberlanjutan Second Life"
-          className="scroll-mt-24 space-y-6 rounded-[28px] border border-[#287A70]/12 bg-white p-6 shadow-[0_12px_32px_rgba(23,103,95,0.05)] sm:p-8"
+          className="scroll-mt-24 space-y-6 rounded-[28px] border border-[#064E3B]/10 bg-white p-6 sm:p-9"
         >
           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
             <div className="max-w-2xl">
-              <p className="text-xs font-semibold text-[#287A70]">Dampak Aktual Database</p>
-              <h2 className="font-heading mt-1 text-xl font-bold tracking-tight text-[#17675F] sm:text-2xl">
+              <p className="text-xs font-semibold text-[#047857]">Dampak Aktual Database</p>
+              <h2 className="font-heading mt-1 text-2xl font-bold tracking-tight text-[#172B25]">
                 Langkah Kecil, Dampak yang Lebih Besar.
               </h2>
-              <p className="mt-1 text-xs font-medium leading-relaxed text-[#4B635E] sm:text-sm">
+              <p className="mt-1 text-xs leading-relaxed text-[#3F5951] sm:text-sm">
                 Angka berikut diperbarui langsung dari transaksi dan stok aktual di database platform (tanpa data buatan).
               </p>
             </div>
             <button
               type="button"
               onClick={() => onOpenTab('category')}
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#287A70] transition-colors hover:text-[#17675F]"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#064E3B] hover:text-[#047857]"
             >
               Jelajahi ekosistem
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1585,12 +1511,12 @@ export function HomeMarketplace({
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-2xl bg-[#F4FAF8] px-4 py-4 text-center"
+                className="rounded-2xl bg-[#F2F7F4] px-4 py-4 text-center"
               >
-                <p className="font-mono text-2xl font-bold text-[#17675F]">
+                <p className="font-mono text-2xl font-bold text-[#064E3B]">
                   <CountUpNumber value={stat.value} loading={impactLoading} />
                 </p>
-                <p className="mt-1 text-[11px] font-medium text-[#4B635E]">
+                <p className="mt-1 text-[11px] font-medium text-[#3F5951]">
                   {stat.label}
                 </p>
               </div>
@@ -1601,112 +1527,108 @@ export function HomeMarketplace({
         </section>
       </ScrollReveal>
 
-      {/* 10. FINAL AI AGENT CTA — Parallax Horizon */}
+      {/* 10. FINAL IMMERSIVE CTA — Parallax Horizon */}
       <ScrollReveal>
-        <section className="relative overflow-hidden rounded-[28px] bg-[#17675F] shadow-[0_20px_48px_rgba(23,103,95,0.18)]">
+        <section className="relative overflow-hidden rounded-[28px] bg-[#022C22] shadow-[0_24px_60px_rgba(2,44,34,0.22)]">
           <ParallaxLayer offset={20} className="absolute inset-0">
             <img
               src={GENERATED_IMAGES.ctaOceanIsland}
-              alt="Pemandangan lautan jernih berwarna teal dan pulau tropis hijau"
+              alt="Pemandangan lautan jernih dan pulau tropis hijau"
               referrerPolicy="no-referrer"
               className="h-[118%] w-full -translate-y-[9%] object-cover object-center"
             />
           </ParallaxLayer>
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#133A35]/94 via-[#17675F]/74 to-[#17675F]/32"
+            className="absolute inset-0 bg-gradient-to-r from-[#022C22]/94 via-[#064E3B]/74 to-[#022C22]/32"
           />
-          <div className="relative z-10 flex min-h-[228px] flex-col items-start justify-between gap-6 p-7 sm:min-h-[256px] sm:flex-row sm:items-center sm:p-11">
+          <div className="relative z-10 flex min-h-[240px] flex-col items-start justify-between gap-6 p-7 sm:min-h-[272px] sm:flex-row sm:items-center sm:p-12">
             <div className="max-w-xl space-y-2.5 text-white">
               <h2 className="font-heading text-2xl font-bold leading-tight tracking-tight sm:text-3xl lg:text-4xl [text-wrap:balance]">
                 Mulai Temukan Kemungkinan Baru Bersama AI.
               </h2>
-              <p className="text-xs font-medium leading-relaxed text-white/92 sm:text-sm">
-                Biarkan Second Life AI membantumu menemukan produk, layanan, dan peluang yang tepat.
+              <p className="text-xs leading-relaxed text-[#D1FAE5]/90 sm:text-sm">
+                Biarkan Second Life AI membantumu menemukan material, layanan, dan peluang yang tepat.
               </p>
             </div>
-            <button
-              type="button"
+            <MagneticButton
               onClick={() => onOpenAgent()}
-              className="sl-ai-cta-btn group inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-white whitespace-nowrap transition-transform duration-200 hover:-translate-y-0.5"
+              className="sl-ai-cta-btn group inline-flex min-h-[50px] shrink-0 items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold text-white whitespace-nowrap"
             >
-              <Sparkles className="h-4 w-4 text-[#DDF1EA]" aria-hidden="true" />
+              <Sparkles className="h-4 w-4 text-[#D1FAE5]" aria-hidden="true" />
               <span>Mulai dengan AI Agent</span>
               <ArrowRight
                 className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
                 aria-hidden="true"
               />
-            </button>
+            </MagneticButton>
           </div>
         </section>
       </ScrollReveal>
 
-      {/* 8. FOOTER — Logo Resmi Second Life */}
-      <footer className="rounded-[26px] border border-[#287A70]/12 bg-white/88 px-6 py-8 shadow-[0_10px_30px_rgba(23,103,95,0.05)] backdrop-blur-md sm:px-9">
+      {/* 11. CLEAN EDITORIAL FOOTER — Official Locked Brand Logo */}
+      <footer className="rounded-[26px] border border-[#064E3B]/10 bg-white px-6 py-9 sm:px-10">
         <div className="flex flex-col items-center justify-between gap-6 text-center sm:flex-row sm:items-start sm:text-left">
           <div className="flex max-w-sm flex-col items-center gap-2.5 sm:items-start">
             <BrandLogo variant="stacked" sizeClass="h-16 sm:h-[72px] w-auto" />
-            <p className="text-xs font-medium leading-relaxed text-[#4B635E]">
-              Platform hidup berkelanjutan berbasis AI yang menghubungkan Textile, Organic, dan Service bersama komunitas Samarinda &amp; Kalimantan.
+            <p className="text-xs leading-relaxed text-[#3F5951]">
+              Platform hidup berkelanjutan berbasis AI yang menghubungkan Textile, Organic, dan Service bersama komunitas Kalimantan.
             </p>
-            <p className="text-xs font-semibold tracking-wide text-[#287A70]">
+            <p className="text-xs font-semibold text-[#064E3B]">
               Live. Explore. Be Yourself.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2.5 pt-1 text-xs font-semibold text-[#4B635E] sm:justify-end">
-            <a
-              href="#about-second-life"
-              className="transition-colors hover:text-[#17675F]"
-            >
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 pt-1 text-xs font-semibold text-[#3F5951] sm:justify-end">
+            <a href="#about-second-life" className="transition-colors hover:text-[#064E3B]">
               Tentang Kami
             </a>
             <button
               type="button"
               onClick={() => onSelectGroup('ITEMS')}
-              className="transition-colors hover:text-[#17675F]"
+              className="transition-colors hover:text-[#064E3B]"
             >
               Textile
             </button>
             <button
               type="button"
               onClick={() => onSelectGroup('FOOD')}
-              className="transition-colors hover:text-[#17675F]"
+              className="transition-colors hover:text-[#064E3B]"
             >
               Organic
             </button>
             <button
               type="button"
               onClick={() => onSelectGroup('SERVICE')}
-              className="transition-colors hover:text-[#17675F]"
+              className="transition-colors hover:text-[#064E3B]"
             >
               Service
             </button>
             <button
               type="button"
               onClick={() => onOpenAgent()}
-              className="inline-flex items-center gap-1 transition-colors hover:text-[#17675F]"
+              className="inline-flex items-center gap-1 transition-colors hover:text-[#064E3B]"
             >
-              <Sparkles className="h-3 w-3 text-[#287A70]" aria-hidden="true" />
+              <Sparkles className="h-3 w-3 text-[#047857]" aria-hidden="true" />
               AI Agent
             </button>
             <button
               type="button"
               onClick={() => onOpenTab('map')}
-              className="transition-colors hover:text-[#17675F]"
+              className="transition-colors hover:text-[#064E3B]"
             >
               Peta &amp; Direktori
             </button>
             <button
               type="button"
               onClick={() => onOpenTab('faq')}
-              className="transition-colors hover:text-[#17675F]"
+              className="transition-colors hover:text-[#064E3B]"
             >
               FAQ
             </button>
           </div>
         </div>
-        <div className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-[#287A70]/10 pt-4 text-[11px] font-medium text-[#5B726D] sm:flex-row">
+        <div className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-[#064E3B]/10 pt-4 text-[11px] font-medium text-[#526B63] sm:flex-row">
           <span>&copy; {new Date().getFullYear()} Second Life. Hak cipta dilindungi.</span>
           <span>Ekosistem Sirkular Samarinda &amp; Kalimantan</span>
         </div>

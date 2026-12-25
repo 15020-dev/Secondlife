@@ -1,7 +1,35 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import {
+  AnimatePresence,
+  motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'framer-motion';
 
 export const SL_EASE = [0.16, 1, 0.3, 1] as const;
+
+export function ScrollProgressBar() {
+  const prefersReduced = useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 220,
+    damping: 32,
+    restDelta: 0.001,
+  });
+
+  if (prefersReduced) return null;
+  return (
+    <motion.div
+      aria-hidden="true"
+      style={{ scaleX }}
+      className="pointer-events-none fixed top-0 right-0 left-0 z-50 h-[2.5px] origin-left bg-gradient-to-r from-[#064E3B] via-[#047857] to-[#6EE7B7]"
+    />
+  );
+}
 
 interface ScrollRevealProps {
   children: React.ReactNode;
@@ -14,16 +42,100 @@ export function ScrollReveal({
   children,
   className = '',
   delay = 0,
-  yOffset = 22,
+  yOffset = 20,
 }: ScrollRevealProps) {
   const prefersReduced = useReducedMotion();
   return (
     <motion.div
       initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: yOffset }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.14 }}
+      viewport={{ once: true, amount: 0.12 }}
       transition={{ duration: prefersReduced ? 0 : 0.62, delay, ease: SL_EASE }}
       className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+export function StaggerGroup({
+  children,
+  className = '',
+  staggerDelay = 0.07,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  staggerDelay?: number;
+}) {
+  const prefersReduced = useReducedMotion();
+  return (
+    <motion.div
+      initial={prefersReduced ? 'visible' : 'hidden'}
+      whileInView="visible"
+      viewport={{ once: true, amount: 0.12 }}
+      variants={{
+        hidden: {},
+        visible: {
+          transition: {
+            staggerChildren: prefersReduced ? 0 : staggerDelay,
+          },
+        },
+      }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+export function StaggerItem({
+  children,
+  className = '',
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const prefersReduced = useReducedMotion();
+  return (
+    <motion.div
+      variants={{
+        hidden: prefersReduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 },
+        visible: {
+          opacity: 1,
+          y: 0,
+          transition: { duration: prefersReduced ? 0 : 0.52, ease: SL_EASE },
+        },
+      }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+interface ClipRevealProps {
+  children: React.ReactNode;
+  className?: string;
+  delay?: number;
+}
+
+export function ClipReveal({ children, className = '', delay = 0 }: ClipRevealProps) {
+  const prefersReduced = useReducedMotion();
+  return (
+    <motion.div
+      initial={
+        prefersReduced
+          ? { opacity: 1, clipPath: 'inset(0% 0% 0% 0% round 24px)' }
+          : { opacity: 0.35, clipPath: 'inset(8% 0% 8% 0% round 24px)', scale: 1.03 }
+      }
+      whileInView={{
+        opacity: 1,
+        clipPath: 'inset(0% 0% 0% 0% round 24px)',
+        scale: 1,
+      }}
+      viewport={{ once: true, amount: 0.18 }}
+      transition={{ duration: prefersReduced ? 0 : 0.85, delay, ease: SL_EASE }}
+      className={`overflow-hidden will-change-transform ${className}`}
     >
       {children}
     </motion.div>
@@ -39,7 +151,7 @@ interface ParallaxFrameProps {
 export function ParallaxLayer({
   children,
   className = '',
-  offset = 32,
+  offset = 28,
 }: ParallaxFrameProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const prefersReduced = useReducedMotion();
@@ -89,6 +201,84 @@ export function FloatingElement({
   );
 }
 
+export function LineDrawPath({
+  d,
+  className = '',
+  strokeWidth = 1.5,
+}: {
+  d: string;
+  className?: string;
+  strokeWidth?: number;
+}) {
+  const prefersReduced = useReducedMotion();
+  return (
+    <motion.path
+      d={d}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      className={className}
+      initial={prefersReduced ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0.2 }}
+      whileInView={{ pathLength: 1, opacity: 1 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: prefersReduced ? 0 : 1.15, ease: SL_EASE }}
+    />
+  );
+}
+
+export function MagneticButton({
+  children,
+  onClick,
+  className = '',
+  type = 'button',
+  ariaLabel,
+}: {
+  children: React.ReactNode;
+  onClick?: () => void;
+  className?: string;
+  type?: 'button' | 'submit' | 'reset';
+  ariaLabel?: string;
+}) {
+  const prefersReduced = useReducedMotion();
+  const ref = useRef<HTMLButtonElement | null>(null);
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const springX = useSpring(x, { stiffness: 260, damping: 20 });
+  const springY = useSpring(y, { stiffness: 260, damping: 20 });
+
+  const handleMove = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (prefersReduced || !ref.current) return;
+    if (window.matchMedia('(pointer: coarse)').matches) return;
+    const rect = ref.current.getBoundingClientRect();
+    const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.14;
+    const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.14;
+    x.set(Math.max(-8, Math.min(8, dx)));
+    y.set(Math.max(-6, Math.min(6, dy)));
+  };
+
+  const handleLeave = () => {
+    x.set(0);
+    y.set(0);
+  };
+
+  return (
+    <motion.button
+      ref={ref}
+      type={type}
+      aria-label={ariaLabel}
+      onClick={onClick}
+      onMouseMove={handleMove}
+      onMouseLeave={handleLeave}
+      style={prefersReduced ? undefined : { x: springX, y: springY }}
+      whileTap={prefersReduced ? undefined : { scale: 0.985 }}
+      className={className}
+    >
+      {children}
+    </motion.button>
+  );
+}
+
 interface CountUpNumberProps {
   value: number;
   loading?: boolean;
@@ -121,7 +311,6 @@ export function CountUpNumber({
 
     const tick = (now: number) => {
       const progress = Math.min((now - start) / durationMs, 1);
-      // Ease-out cubic
       const eased = 1 - Math.pow(1 - progress, 3);
       setDisplayVal(value * eased);
       if (progress < 1) {
@@ -144,5 +333,121 @@ export function CountUpNumber({
             maximumFractionDigits: decimals,
           })}${suffix}`}
     </span>
+  );
+}
+
+export interface StackCardItem {
+  id: string;
+  number: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  highlight: string;
+}
+
+export function CardStackShowcase({ items }: { items: StackCardItem[] }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const prefersReduced = useReducedMotion();
+
+  const next = () => setActiveIndex((prev) => (prev + 1) % items.length);
+
+  return (
+    <div className="space-y-4">
+      <div className="relative min-h-[248px] w-full sm:min-h-[236px]">
+        <AnimatePresence mode="popLayout" initial={false}>
+          {items.map((item, idx) => {
+            const offset = (idx - activeIndex + items.length) % items.length;
+            if (offset > 2) return null;
+            const isFront = offset === 0;
+            return (
+              <motion.button
+                key={item.id}
+                type="button"
+                onClick={() => (isFront ? next() : setActiveIndex(idx))}
+                initial={
+                  prefersReduced
+                    ? { opacity: isFront ? 1 : 0 }
+                    : { opacity: 0, y: 26, scale: 0.94 }
+                }
+                animate={{
+                  opacity: isFront ? 1 : offset === 1 ? 0.72 : 0.42,
+                  y: offset * 14,
+                  scale: 1 - offset * 0.045,
+                  zIndex: items.length - offset,
+                }}
+                exit={
+                  prefersReduced
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: -24, scale: 0.96 }
+                }
+                transition={{ duration: prefersReduced ? 0 : 0.42, ease: SL_EASE }}
+                className={`absolute inset-x-0 top-0 flex min-h-[212px] w-full flex-col justify-between rounded-[26px] border p-6 text-left transition-colors sm:p-7 ${
+                  isFront
+                    ? 'border-[#6EE7B7]/35 bg-[#064E3B] text-white shadow-[0_24px_60px_rgba(2,44,34,0.34)]'
+                    : 'border-[#064E3B]/18 bg-[#E8EEEA] text-[#172B25]'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p
+                      className={`font-mono text-xs font-semibold tabular-nums ${
+                        isFront ? 'text-[#A7F3D0]' : 'text-[#047857]'
+                      }`}
+                    >
+                      {item.number} · {item.subtitle}
+                    </p>
+                    <h3 className="font-heading mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">
+                      {item.title}
+                    </h3>
+                  </div>
+                  <span
+                    className={`shrink-0 text-xs font-medium ${
+                      isFront ? 'text-[#D1FAE5]/85' : 'text-[#3F5951]'
+                    }`}
+                  >
+                    {isFront ? 'Kartu berikutnya →' : 'Lihat'}
+                  </span>
+                </div>
+
+                <div className="space-y-3 pt-4">
+                  <p
+                    className={`text-sm leading-relaxed ${
+                      isFront ? 'text-[#D1FAE5]/92' : 'text-[#2D473F]'
+                    }`}
+                  >
+                    {item.description}
+                  </p>
+                  <p
+                    className={`border-t pt-3 text-xs font-medium ${
+                      isFront
+                        ? 'border-white/14 text-[#6EE7B7]'
+                        : 'border-[#064E3B]/12 text-[#064E3B]'
+                    }`}
+                  >
+                    {item.highlight}
+                  </p>
+                </div>
+              </motion.button>
+            );
+          })}
+        </AnimatePresence>
+      </div>
+
+      <div className="flex items-center gap-2 pt-3">
+        {items.map((item, idx) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setActiveIndex(idx)}
+            aria-label={`Tampilkan pilar ${item.title}`}
+            className={`h-2 rounded-full transition-all duration-200 ${
+              idx === activeIndex
+                ? 'w-8 bg-[#047857]'
+                : 'w-2 bg-[#064E3B]/20 hover:bg-[#047857]/50'
+            }`}
+          />
+        ))}
+      </div>
+    </div>
   );
 }

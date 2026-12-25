@@ -34,6 +34,7 @@ import {
   type SupportedLocation,
 } from '../shared/constants.ts';
 import { BrandLogo } from './BrandLogo.tsx';
+import { ScrollProgressBar } from './MotionPrimitives.tsx';
 
 export type NavTab =
   | 'home'
@@ -244,13 +245,14 @@ export function DashboardShell({
     : 'S';
 
   return (
-    <div className="sl-eco-canvas min-h-screen text-[#133A35]">
+    <div className="sl-eco-canvas min-h-screen text-[#172B25]">
+      <ScrollProgressBar />
       {/* Translucent Glass Sticky Header — 3 Clean Zones */}
       <header
         className={`sl-glass-header sticky top-0 z-30 transition-all duration-300 ${
           scrolled
-            ? 'border-b border-[#17675F]/14 bg-white/92 shadow-[0_8px_30px_rgba(23,103,95,0.08)] backdrop-blur-xl'
-            : 'border-b border-transparent bg-white/75 backdrop-blur-md'
+            ? 'border-b border-[#064E3B]/12 bg-[#F8FAF8]/92 shadow-[0_8px_30px_rgba(2,44,34,0.06)] backdrop-blur-xl'
+            : 'border-b border-[#064E3B]/6 bg-[#F8FAF8]/80 backdrop-blur-md'
         }`}
       >
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-3.5 sm:h-16 sm:px-6 lg:gap-8">
@@ -314,17 +316,17 @@ export function DashboardShell({
                 onClick={item.onClick}
                 className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap py-1.5 text-sm font-semibold transition-colors ${
                   item.isAi
-                    ? 'text-[#17675F] hover:text-[#287A70]'
+                    ? 'text-[#064E3B] hover:text-[#047857]'
                     : item.active
-                      ? 'text-[#17675F]'
-                      : 'text-[#4B635E] hover:text-[#17675F]'
+                      ? 'text-[#064E3B]'
+                      : 'text-[#3F5951] hover:text-[#064E3B]'
                 }`}
               >
-                {item.isAi && <Sparkles className="h-3.5 w-3.5 text-[#287A70]" aria-hidden="true" />}
+                {item.isAi && <Sparkles className="h-3.5 w-3.5 text-[#047857]" aria-hidden="true" />}
                 {item.label}
                 <span
                   aria-hidden="true"
-                  className={`absolute right-0 -bottom-0.5 left-0 h-[2px] rounded-full bg-[#17675F] transition-all duration-200 ${
+                  className={`absolute right-0 -bottom-0.5 left-0 h-[2px] origin-left rounded-full bg-[#047857] transition-all duration-200 ${
                     item.active ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
                   }`}
                 />

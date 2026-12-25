@@ -2,16 +2,27 @@
 @custom-variant dark (&:where(.sl-dark, .sl-dark *));
 
 @theme {
-  /* Second Life Official Logo Brand Color System */
-  --color-deep-teal: #17675F;
-  --color-ocean-teal: #287A70;
-  --color-mint-eco: #A5DCD0;
-  --color-aqua-mist: #DDF1EA;
-  --color-light-aqua: #E8F6F3;
-  --color-cream-eco: #F6F3E9;
+  /* Second Life Futuristic Nature Color System */
+  --color-deep-forest: #064E3B;
+  --color-dark-emerald: #022C22;
+  --color-emerald-brand: #047857;
+  --color-soft-mint: #D1FAE5;
+  --color-light-mint: #A7F3D0;
+  --color-nature-green: #6EE7B7;
+  --color-off-white: #F8FAF8;
+  --color-charcoal: #172B25;
+  --color-soft-gray: #E8EEEA;
+
+  /* Official Logo Brand Tokens (backward-compatible) */
+  --color-deep-teal: #064E3B;
+  --color-ocean-teal: #047857;
+  --color-mint-eco: #A7F3D0;
+  --color-aqua-mist: #D1FAE5;
+  --color-light-aqua: #ECFDF5;
+  --color-cream-eco: #F8FAF8;
   --color-muted-pink: #D9AEBB;
   --color-warm-beige: #E8DFC0;
-  --color-forest-green: #315D4D;
+  --color-forest-green: #064E3B;
 
   /* Core semantic palette (backward-compatible with existing views) */
   --color-ink: #111111;
@@ -48,11 +59,11 @@
   --color-line: #17675F;
   --color-warning: #E8DFC0;
 
-  /* Typography: Poppins headings + Plus Jakarta Sans / Inter body + JetBrains Mono data */
-  --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-heading: "Poppins", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
-  --font-display: "Poppins", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
-  --font-hand: "Poppins", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+  /* Typography: Manrope / Plus Jakarta Sans display & body + JetBrains Mono data */
+  --font-sans: "Plus Jakarta Sans", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Manrope", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+  --font-display: "Manrope", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
+  --font-hand: "Manrope", "Plus Jakarta Sans", ui-sans-serif, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -60,14 +71,14 @@
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
-    background-color: #E8F6F3;
-    color: #133A35;
+    background-color: #F8FAF8;
+    color: #172B25;
     overflow-x: hidden;
   }
 
   body {
-    background-color: #E8F6F3;
-    color: #133A35;
+    background-color: #F8FAF8;
+    color: #172B25;
     overflow-x: hidden;
   }
 
@@ -105,21 +116,34 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Official Second Life Eco-Tech Glassmorphism & Soft Elevation Surfaces */
+/* Official Second Life Nature-Futuristic Glassmorphism & Elevation Surfaces */
 .sl-eco-canvas {
   background:
-    radial-gradient(circle at 8% 4%, rgba(221, 241, 234, 0.96) 0%, transparent 45%),
-    radial-gradient(circle at 92% 10%, rgba(217, 174, 187, 0.22) 0%, transparent 40%),
-    radial-gradient(circle at 50% 60%, rgba(246, 243, 233, 0.94) 0%, transparent 65%),
-    linear-gradient(180deg, #E8F6F3 0%, #F6F3E9 48%, #DDF1EA 100%);
+    radial-gradient(circle at 12% 0%, rgba(167, 243, 208, 0.24) 0%, transparent 42%),
+    radial-gradient(circle at 90% 18%, rgba(209, 250, 229, 0.34) 0%, transparent 38%),
+    linear-gradient(180deg, #F8FAF8 0%, #F2F7F4 48%, #F8FAF8 100%);
+}
+
+.sl-dark-forest-panel {
+  background:
+    radial-gradient(circle at 82% 18%, rgba(110, 231, 183, 0.14) 0%, transparent 42%),
+    radial-gradient(circle at 14% 92%, rgba(4, 120, 87, 0.36) 0%, transparent 46%),
+    linear-gradient(145deg, #022C22 0%, #064E3B 62%, #022C22 100%);
+}
+
+.sl-dark-glass {
+  background: rgba(6, 78, 59, 0.36);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(167, 243, 208, 0.18);
 }
 
 .sl-glass-header {
-  background: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-bottom: 1px solid rgba(40, 122, 112, 0.12);
-  box-shadow: 0 6px 26px rgba(23, 103, 95, 0.06);
+  background: rgba(248, 250, 248, 0.82);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(6, 78, 59, 0.08);
+  box-shadow: 0 6px 26px rgba(2, 44, 34, 0.04);
 }
 
 .sl-glass-card {
@@ -672,28 +696,52 @@ html.sl-dark textarea::placeholder {
 
 /* Eco-Tech AI Agent Futuristic CTA & Smooth Overlay Drawer */
 .sl-ai-cta-btn {
-  background: linear-gradient(135deg, #17675F 0%, #217268 50%, #287A70 100%);
-  border: 1px solid rgba(165, 220, 208, 0.72);
+  background: linear-gradient(135deg, #064E3B 0%, #047857 58%, #059669 100%);
+  border: 1px solid rgba(110, 231, 183, 0.55);
   box-shadow:
-    0 12px 32px rgba(23, 103, 95, 0.34),
-    0 0 0 1px rgba(221, 241, 234, 0.25) inset,
-    0 0 22px rgba(165, 220, 208, 0.32);
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 180ms ease;
+    0 12px 32px rgba(2, 44, 34, 0.34),
+    0 0 0 1px rgba(209, 250, 229, 0.22) inset,
+    0 0 24px rgba(110, 231, 183, 0.24);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 200ms ease;
 }
 
 .sl-ai-cta-btn:hover {
   transform: translateY(-2px);
-  filter: brightness(1.04);
+  filter: brightness(1.06);
   box-shadow:
-    0 18px 40px rgba(23, 103, 95, 0.42),
-    0 0 0 1px rgba(221, 241, 234, 0.55) inset,
-    0 0 30px rgba(165, 220, 208, 0.52);
+    0 18px 42px rgba(2, 44, 34, 0.44),
+    0 0 0 1px rgba(209, 250, 229, 0.48) inset,
+    0 0 34px rgba(110, 231, 183, 0.38);
 }
 
 .sl-ai-cta-btn:active {
   transform: translateY(0px) scale(0.985);
+}
+
+.sl-hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sl-hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes slParticleDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translate3d(6px, -14px, 0);
+    opacity: 0.72;
+  }
+}
+
+.sl-particle {
+  animation: slParticleDrift 7s ease-in-out infinite;
 }
 
 @keyframes slAiBackdropIn {
