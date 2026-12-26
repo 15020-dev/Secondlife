@@ -111,6 +111,7 @@ export interface MaterialRecord {
   regencyId?: string | null;
   districtId?: string | null;
   villageId?: string | null;
+  pickupAddressPrivate?: string;
   provinceName?: string;
   regencyName?: string;
   publicAreaLabel?: string;

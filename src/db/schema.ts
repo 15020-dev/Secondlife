@@ -125,8 +125,8 @@ export const materials = pgTable('materials', {
   // Ekstensi marketplace komunitas (ITEMS / FOOD / SERVICE)
   listingGroup: text('listing_group').notNull().default('ITEMS'), // 'ITEMS' | 'FOOD' | 'SERVICE'
   itemStatus: text('item_status').notNull().default('barang_bekas'), // 'belum_tahu' | 'barang_bekas' | 'bahan_daur_ulang'
-  isFree: boolean('is_free').notNull().default(true),
-  priceAmount: integer('price_amount'), // null bila belum ditentukan atau gratis
+  isFree: boolean('is_free').notNull().default(false),
+  priceAmount: integer('price_amount'), // wajib > 0 untuk seluruh penawaran baru (dijaga oleh constraint DB)
   distanceLabel: text('distance_label').notNull().default('Sekitar lokasi'),
   pickupMethod: text('pickup_method').notNull().default('Ambil langsung di lokasi umum atau janji temu'),
   handlingRule: text('handling_rule').notNull().default(''),
@@ -705,6 +705,7 @@ export const villages = pgTable(
   (table) => [
     index('villages_district_idx').on(table.districtId),
     index('villages_regency_idx').on(table.regencyId),
+    index('villages_province_idx').on(table.provinceId),
     index('villages_slug_idx').on(table.slug),
   ],
 );

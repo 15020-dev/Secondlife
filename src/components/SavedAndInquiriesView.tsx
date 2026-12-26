@@ -49,7 +49,7 @@ const FAQ_LIST = [
   },
   {
     q: 'Apakah harga barang harus selalu diisi?',
-    a: 'Tidak harus. Kamu bisa menandai barang sebagai Gratis, mengisi nominal harga, atau mengosongkannya sehingga tertulis "Belum ditentukan" sampai disepakati bersama.',
+    a: 'Ya. Setiap penawaran material, produk, atau layanan baru wajib memiliki Harga Penawaran dalam Rupiah lebih dari Rp0 agar transaksi jelas dan terukur.',
   },
   {
     q: 'Apakah SECOND LIFE Agent bisa langsung mengirim permintaan tanpa izin saya?',

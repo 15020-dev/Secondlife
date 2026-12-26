@@ -127,9 +127,6 @@ function buildRecommendationReason(
   ) {
     parts.push(`Di ${item.regencyName || formatLocationLabel(item.location)}`);
   }
-  if (item.isFree) {
-    parts.push('Gratis siap dimanfaatkan');
-  }
   if (item.listingGroup === 'FOOD') {
     const isCompost = item.category.toLowerCase().includes('kompos');
     parts.push(isCompost ? 'Dipisah khusus kompos' : 'Pangan layak dibagikan');
@@ -517,12 +514,11 @@ export function HomeMarketplace({
               <span>Harga</span>
               <select
                 value={priceFilter}
-                onChange={(e) => onChangePriceFilter?.(e.target.value as 'all' | 'free' | 'paid')}
+                onChange={(e) => onChangePriceFilter?.(e.target.value as 'all' | 'paid')}
                 className="rounded-xl border border-[#064E3B]/12 bg-[#F5F9F6] px-3 py-2 text-[13px] text-[#102A21] dark:border-[#A7F3D0]/16 dark:bg-[#112D24] dark:text-[#E7F4EF]"
               >
                 <option value="all">Semua harga</option>
-                <option value="free">Gratis</option>
-                <option value="paid">Berbayar</option>
+                <option value="paid">Dengan harga valid</option>
               </select>
             </label>
 

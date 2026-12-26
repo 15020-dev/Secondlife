@@ -44,9 +44,12 @@ import {
 import {
   formatDateTimeId,
   formatLocationLabel,
+  formatRupiahDigits,
   getFriendlyAgentStepLabel,
   LOCATION_OPTIONS,
+  MANDATORY_PRICE_ERROR,
   normalizeLocation,
+  parseRupiahInput,
   toFriendlyErrorMessage,
   type SupportedLocation,
 } from '../../shared/constants.ts';
@@ -118,6 +121,7 @@ export function MaterialIntelligenceView({
   const [matchBusy, setMatchBusy] = useState(false);
   const [matchResult, setMatchResult] = useState<SmartMatchResponse | null>(null);
   const [draftBusy, setDraftBusy] = useState(false);
+  const [draftPriceInput, setDraftPriceInput] = useState('');
   const [pendingApproval, setPendingApproval] = useState<{
     actionId: string;
     title: string;
@@ -296,12 +300,18 @@ export function MaterialIntelligenceView({
 
   const handleConvertToDraft = async (target: SmartMaterialAnalysisData) => {
     if (!target.id) return;
+    const parsedPrice = parseRupiahInput(draftPriceInput);
+    if (parsedPrice === null) {
+      onNotify(MANDATORY_PRICE_ERROR, 'error');
+      return;
+    }
     setDraftBusy(true);
     try {
-      const res = await convertAnalysisToDraft(session, target.id);
+      const res = await convertAnalysisToDraft(session, target.id, parsedPrice);
       setActiveResult((prev) =>
         prev && prev.id === target.id ? { ...prev, linkedDraftMaterialId: res.draft.id } : prev,
       );
+      setDraftPriceInput('');
       onDataChanged();
       onNotify(res.message, 'success');
     } catch (err) {
@@ -942,6 +952,23 @@ export function MaterialIntelligenceView({
                         <Search className="h-3.5 w-3.5" />
                         {matchBusy ? 'Mencari kecocokan...' : 'Cari Pihak yang Membutuhkan'}
                       </button>
+
+                      {!activeResult.linkedDraftMaterialId && !activeResult.specialHandlingFlag && (
+                        <div className="relative flex items-center">
+                          <span className="pointer-events-none absolute left-2.5 text-xs font-bold text-[#064E3B] dark:text-[#6EE7B7]">
+                            Rp
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            aria-label="Harga Penawaran (Rupiah)"
+                            value={draftPriceInput}
+                            onChange={(e) => setDraftPriceInput(formatRupiahDigits(e.target.value))}
+                            placeholder="Harga (Rupiah)"
+                            className="min-h-[38px] w-40 rounded-xl border border-[#064E3B]/15 bg-white py-1.5 pr-2.5 pl-8 font-mono text-xs font-semibold text-[#172B25] tabular-nums outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
+                          />
+                        </div>
+                      )}
 
                       <button
                         type="button"

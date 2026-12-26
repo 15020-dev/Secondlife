@@ -448,10 +448,54 @@ export function formatWeight(value: number, unit = 'kg'): string {
   })} ${unit}`;
 }
 
-export function formatPrice(isFree: boolean, priceAmount: number | null | undefined): string {
-  if (isFree) return 'Gratis';
-  if (priceAmount === null || priceAmount === undefined || priceAmount <= 0) return 'Belum ditentukan';
-  return `Rp ${priceAmount.toLocaleString('id-ID')}`;
+export const MANDATORY_PRICE_ERROR = 'Masukkan harga lebih dari Rp0 untuk melanjutkan.';
+
+export function formatRupiahDigits(raw: string | number | null | undefined): string {
+  if (raw === null || raw === undefined) return '';
+  const digits = String(raw).replace(/\D+/g, '').replace(/^0+(?=\d)/, '');
+  if (!digits) return '';
+  const num = Number(digits);
+  if (!Number.isFinite(num)) return '';
+  return Math.floor(num).toLocaleString('id-ID');
+}
+
+export function parseRupiahInput(raw: unknown): number | null {
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw) || !Number.isInteger(raw)) return null;
+    return raw > 0 ? raw : null;
+  }
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith('-')) return null;
+  // Reject non-numeric stray characters other than Rp prefix, spaces, dots (thousands separator)
+  if (!/^(?:rp\s*)?\d[\d.\s]*$/i.test(trimmed)) return null;
+  const digits = trimmed.replace(/\D+/g, '');
+  if (!digits) return null;
+  const parsed = Number(digits);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) return null;
+  return parsed;
+}
+
+export function validateMandatoryPrice(
+  raw: unknown,
+): { valid: true; value: number } | { valid: false; error: string } {
+  const parsed = parseRupiahInput(raw);
+  if (parsed === null) {
+    return { valid: false, error: MANDATORY_PRICE_ERROR };
+  }
+  return { valid: true, value: parsed };
+}
+
+export function formatPrice(_isFree: boolean, priceAmount: number | null | undefined): string {
+  if (
+    priceAmount === null ||
+    priceAmount === undefined ||
+    !Number.isFinite(Number(priceAmount)) ||
+    Number(priceAmount) <= 0
+  ) {
+    return 'Harga perlu diperbarui';
+  }
+  return `Rp${Math.round(Number(priceAmount)).toLocaleString('id-ID')}`;
 }
 
 export type DateFormatPreference = 'id_long' | 'numeric' | 'iso';

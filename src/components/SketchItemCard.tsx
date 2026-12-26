@@ -164,7 +164,9 @@ export function SketchItemCard({
           </span>
           <span
             className={`shrink-0 font-mono text-sm font-bold tabular-nums ${
-              item.isFree ? 'text-[#047857] dark:text-[#6EE7B7]' : 'text-[#172B25] dark:text-[#ECFDF5]'
+              priceText.startsWith('Rp')
+                ? 'text-[#172B25] dark:text-[#ECFDF5]'
+                : 'text-[#6A8077] dark:text-[#9CB3AA]'
             }`}
           >
             {priceText}

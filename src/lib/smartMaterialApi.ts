@@ -266,11 +266,15 @@ export async function matchSmartAnalysis(session: SessionConfig, id: number) {
   );
 }
 
-export async function convertAnalysisToDraft(session: SessionConfig, id: number) {
+export async function convertAnalysisToDraft(
+  session: SessionConfig,
+  id: number,
+  priceAmount: number,
+) {
   return apiRequest<{ draft: { id: number; name: string }; message: string }>(
     session,
     `/api/smart-material/analyses/${id}/to-draft`,
-    { method: 'POST' },
+    { method: 'POST', body: { priceAmount } },
   );
 }
 

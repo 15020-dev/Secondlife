@@ -1660,7 +1660,7 @@ export async function runRuleBasedAgent(params: {
     return {
       sessionId,
       intent,
-      reply: `Mantap, makasih sudah mau berbagi ${itemName}! Kamu bisa langsung menambahkannya lewat menu Tambah / Scan Barang. Nanti kamu tinggal pilih provinsi dan kabupaten/kota lokasimu di seluruh Indonesia dan tentukan mau gratis atau ada harganya.`,
+      reply: `Mantap, makasih sudah mau menawarkan ${itemName}! Kamu bisa langsung menambahkannya lewat menu Tambah / Scan Barang. Nanti kamu tinggal pilih provinsi dan kabupaten/kota lokasimu di seluruh Indonesia lalu masukkan harga penawaran lebih dari Rp0.`,
       state: nextState,
       executedSteps: steps,
       items: [],
@@ -2085,7 +2085,7 @@ export async function runRuleBasedAgent(params: {
       ? `di ${formatLocationPhrase(locExtracted.location)}`
       : qtyExtracted.quantity
         ? `dengan jumlah minimal ${formatWeight(qtyExtracted.quantity, qtyExtracted.unit || effectiveUnit || 'kg')}`
-        : 'yang gratis';
+        : 'dengan harga penawaran tersedia';
 
     if (shownItems.length > 0 && (!effectiveQty || availability.meetsQuantityTarget)) {
       reply = pickVariant(

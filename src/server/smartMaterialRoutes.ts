@@ -9,7 +9,12 @@ import {
   smartMaterialAnalyses,
 } from '../db/schema.ts';
 import { requireVerifiedEmail, resolveUserContext, type AuthRequest } from '../middleware/auth.ts';
-import { normalizeLocation, type SupportedLocation } from '../shared/constants.ts';
+import {
+  MANDATORY_PRICE_ERROR,
+  normalizeLocation,
+  parseRupiahInput,
+  type SupportedLocation,
+} from '../shared/constants.ts';
 import {
   CONTAMINATION_LEVEL_LABELS,
   DAMAGE_LEVEL_LABELS,
@@ -577,6 +582,12 @@ smartMaterialRouter.post(
         return;
       }
 
+      const parsedPrice = parseRupiahInput(req.body?.priceAmount);
+      if (req.body?.isFree === true || parsedPrice === null) {
+        res.status(400).json({ error: MANDATORY_PRICE_ERROR });
+        return;
+      }
+
       const groupDef = getMaterialGroupDefinition(item.materialGroup);
       const [draft] = await db
         .insert(materials)
@@ -613,7 +624,8 @@ smartMaterialRouter.post(
               : item.sortingClass === 'NEEDS_VERIFICATION'
                 ? 'belum_tahu'
                 : 'barang_bekas',
-          isFree: true,
+          isFree: false,
+          priceAmount: parsedPrice,
           isDraft: true,
           isDemo: false,
         })

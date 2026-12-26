@@ -119,8 +119,7 @@ function hasMemoryContext(state: AgentConversationState | null): boolean {
     state.keyword ||
       state.location ||
       state.minQuantity ||
-      state.listingGroup ||
-      state.isFreeOnly,
+      state.listingGroup,
   );
 }
 
@@ -844,11 +843,6 @@ export function RescueAgentView({
           {conversationState?.minQuantity && (
             <span className="rounded-lg border border-[#064E3B]/14 bg-white px-2.5 py-0.5 font-mono tabular-nums dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
               min. {formatWeight(conversationState.minQuantity, conversationState.unit || 'kg')}
-            </span>
-          )}
-          {conversationState?.isFreeOnly && (
-            <span className="rounded-lg border border-[#064E3B]/14 bg-white px-2.5 py-0.5 dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
-              Gratis
             </span>
           )}
         </div>

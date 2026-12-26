@@ -36,8 +36,8 @@ const FAQ_ITEMS = [
     a: 'SECOND LIFE mencakup seluruh 38 provinsi di Indonesia dengan data resmi 514 kabupaten/kota, 7.285 kecamatan, dan 83.762 kelurahan/desa.',
   },
   {
-    q: 'Apakah semua material atau barang harus gratis?',
-    a: 'Tidak harus. Kamu dapat membagikan material secara gratis atau menetapkan harga terjangkau. Semua informasi harga ditampilkan jelas pada setiap listing.',
+    q: 'Apakah harga penawaran wajib diisi?',
+    a: 'Ya. Setiap penawaran material, produk, atau layanan baru wajib mencantumkan harga dalam Rupiah lebih dari Rp0. Seluruh harga ditampilkan konsisten pada setiap listing.',
   },
   {
     q: 'Bagaimana cara kerja AI Rescue Agent?',

@@ -13,6 +13,7 @@ import { db } from './src/db/index.ts';
 import {
   users,
   materials,
+  materialLocations,
   materialAnalyses,
   materialRequests,
   materialMatches,
@@ -68,7 +69,14 @@ import {
 } from './src/server/agent/adapter.ts';
 import { AGENT_TOOL_REGISTRY } from './src/server/agent/tools.ts';
 import type { AgentConversationState } from './src/server/ruleBasedAgent.ts';
-import { TRACKING_STAGES, formatLocationLabel, normalizeLocation } from './src/shared/constants.ts';
+import {
+  MANDATORY_PRICE_ERROR,
+  TRACKING_STAGES,
+  formatLocationLabel,
+  formatPrice,
+  normalizeLocation,
+  parseRupiahInput,
+} from './src/shared/constants.ts';
 import {
   DEFAULT_COMPATIBILITY_WEIGHTS,
   SCORE_TIERS,
@@ -135,7 +143,26 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: '10mb' }));
-app.use('/api', createRateLimiter({ windowMs: 60_000, max: 180, keyPrefix: 'global' }));
+const READ_ONLY_LOCATION_PATHS = new Set([
+  '/locations/provinces',
+  '/locations/regencies',
+  '/locations/districts',
+  '/locations/villages',
+  '/locations/search',
+]);
+const globalApiLimiter = createRateLimiter({ windowMs: 60_000, max: 180, keyPrefix: 'global' });
+const locationLookupLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 900,
+  keyPrefix: 'loc-lookup',
+});
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' && READ_ONLY_LOCATION_PATHS.has(req.path)) {
+    locationLookupLimiter(req, res, next);
+    return;
+  }
+  globalApiLimiter(req, res, next);
+});
 app.use(productionRouter);
 app.use(smartMaterialRouter);
 app.use(intelligenceRouter);
@@ -194,7 +221,7 @@ const supportedLocationSchema = z
   .max(120, SUPPORTED_LOCATION_ERROR)
   .transform((val) => parseStrictSupportedLocation(val) || val.trim());
 
-const materialSchema = z.object({
+const materialBaseSchema = z.object({
   name: z.string().trim().min(2).max(160),
   category: z.string().trim().min(2).max(80),
   materialType: z.string().trim().min(2).max(80),
@@ -215,12 +242,30 @@ const materialSchema = z.object({
   verificationStatus: z.string().trim().max(60).optional(),
   listingGroup: z.enum(['ITEMS', 'FOOD', 'SERVICE']).optional().default('ITEMS'),
   itemStatus: z.enum(['belum_tahu', 'barang_bekas', 'bahan_daur_ulang']).optional().default('barang_bekas'),
-  isFree: z.boolean().optional().default(true),
-  priceAmount: z.coerce.number().int().nonnegative().nullable().optional().default(null),
+  isFree: z.boolean().optional().default(false),
+  priceAmount: z
+    .union([z.number(), z.string(), z.null(), z.undefined()])
+    .transform((val) => {
+      if (val === null || val === undefined || val === '') return null;
+      return parseRupiahInput(val);
+    })
+    .refine((val): val is number => typeof val === 'number' && Number.isSafeInteger(val) && val > 0, {
+      message: MANDATORY_PRICE_ERROR,
+    }),
   distanceLabel: z.string().trim().max(40).optional().default('Sekitar lokasi'),
   pickupMethod: z.string().trim().max(240).optional().default('Ambil langsung di lokasi umum atau janji temu'),
   handlingRule: z.string().trim().max(400).optional().default(''),
   isDraft: z.boolean().optional().default(false),
+});
+
+const materialSchema = materialBaseSchema.superRefine((data, ctx) => {
+  if (data.isFree === true) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['priceAmount'],
+      message: MANDATORY_PRICE_ERROR,
+    });
+  }
 });
 
 const requestSchema = z.object({
@@ -787,7 +832,7 @@ app.post('/api/public/agent/chat', resolveUserContext, requireVerifiedEmail, pub
         const dbSnapshot = compatSnapshot
           ? compatSnapshot
           : matchedItems.length > 0
-            ? matchedItems.map((m) => `- ${m.name} | ${m.listingGroup} | ${m.category} | ${m.quantity} ${m.unit} | ${m.location} | ${m.isFree ? 'Gratis' : `Rp ${m.priceAmount ?? 0}`}`).join('\n')
+            ? matchedItems.map((m) => `- ${m.name} | ${m.listingGroup} | ${m.category} | ${m.quantity} ${m.unit} | ${m.location} | ${formatPrice(m.isFree, m.priceAmount)}`).join('\n')
             : `(Tidak ada listing publik cocok di wilayah ${detectedLocationLabel}. Total listing aktif di DB nasional: ${liveRows.length}. Kebutuhan terbuka: ${openNeedsCount}.)`;
 
         const llmRes = await callDeepSeekChat({
@@ -994,8 +1039,7 @@ app.get('/api/public/catalog', resolveUserContext, requireVerifiedEmail, async (
       if (minQty > 0 && r.quantity < minQty) return false;
       if (status && status !== 'semua' && r.itemStatus.toLowerCase() !== status) return false;
       if (condition && condition !== 'semua' && !r.condition.toLowerCase().includes(condition)) return false;
-      if (priceFilter === 'free' && !r.isFree) return false;
-      if (priceFilter === 'paid' && r.isFree) return false;
+      if (priceFilter === 'paid' && (r.priceAmount === null || r.priceAmount <= 0)) return false;
       if (availability && availability !== 'semua' && r.availabilityStatus.toLowerCase() !== availability) return false;
       if (districtFilter && r.districtId !== districtFilter) return false;
       if (regencyFilter && r.regencyId !== regencyFilter) return false;
@@ -1035,11 +1079,19 @@ app.get('/api/public/catalog', resolveUserContext, requireVerifiedEmail, async (
     if (sort === 'qty_desc') filtered = filtered.sort((a, b) => b.quantity - a.quantity);
     if (sort === 'qty_asc') filtered = filtered.sort((a, b) => a.quantity - b.quantity);
     if (sort === 'name') filtered = filtered.sort((a, b) => a.name.localeCompare(b.name, 'id'));
-    if (sort === 'free_first') {
-      filtered = filtered.sort((a, b) => Number(b.isFree) - Number(a.isFree));
+    if (sort === 'price_asc' || sort === 'free_first') {
+      filtered = filtered.sort((a, b) => {
+        const pa = a.priceAmount && a.priceAmount > 0 ? a.priceAmount : Number.MAX_SAFE_INTEGER;
+        const pb = b.priceAmount && b.priceAmount > 0 ? b.priceAmount : Number.MAX_SAFE_INTEGER;
+        return pa - pb;
+      });
     }
-    if (sort === 'price_asc') {
-      filtered = filtered.sort((a, b) => (a.isFree ? 0 : a.priceAmount ?? Number.MAX_SAFE_INTEGER) - (b.isFree ? 0 : b.priceAmount ?? Number.MAX_SAFE_INTEGER));
+    if (sort === 'price_desc') {
+      filtered = filtered.sort((a, b) => {
+        const pa = a.priceAmount && a.priceAmount > 0 ? a.priceAmount : -1;
+        const pb = b.priceAmount && b.priceAmount > 0 ? b.priceAmount : -1;
+        return pb - pa;
+      });
     }
 
     const total = filtered.length;
@@ -1425,6 +1477,7 @@ app.get('/api/materials', resolveUserContext, requireVerifiedEmail, async (req: 
         regencyId: materials.regencyId,
         districtId: materials.districtId,
         villageId: materials.villageId,
+        pickupAddressPrivate: materialLocations.pickupAddressPrivate,
         imageUrl: materials.imageUrl,
         verificationStatus: materials.verificationStatus,
         availabilityStatus: materials.availabilityStatus,
@@ -1444,6 +1497,7 @@ app.get('/api/materials', resolveUserContext, requireVerifiedEmail, async (req: 
       })
       .from(materials)
       .innerJoin(users, eq(materials.ownerId, users.id))
+      .leftJoin(materialLocations, eq(materialLocations.materialId, materials.id))
       .where(
         scope === 'mine'
           ? and(eq(materials.isDemo, u.isDemo), eq(materials.ownerId, u.id))
@@ -1469,7 +1523,20 @@ app.get('/api/materials', resolveUserContext, requireVerifiedEmail, async (req: 
     if (sort === 'qty_desc') filtered = filtered.sort((a, b) => b.quantity - a.quantity);
     if (sort === 'qty_asc') filtered = filtered.sort((a, b) => a.quantity - b.quantity);
     if (sort === 'name') filtered = filtered.sort((a, b) => a.name.localeCompare(b.name, 'id'));
-    if (sort === 'free_first') filtered = filtered.sort((a, b) => Number(b.isFree) - Number(a.isFree));
+    if (sort === 'price_asc' || sort === 'free_first') {
+      filtered = filtered.sort((a, b) => {
+        const pa = a.priceAmount && a.priceAmount > 0 ? a.priceAmount : Number.MAX_SAFE_INTEGER;
+        const pb = b.priceAmount && b.priceAmount > 0 ? b.priceAmount : Number.MAX_SAFE_INTEGER;
+        return pa - pb;
+      });
+    }
+    if (sort === 'price_desc') {
+      filtered = filtered.sort((a, b) => {
+        const pa = a.priceAmount && a.priceAmount > 0 ? a.priceAmount : -1;
+        const pb = b.priceAmount && b.priceAmount > 0 ? b.priceAmount : -1;
+        return pb - pa;
+      });
+    }
 
     // Lampirkan status simpan & analisis terbaru
     const mySavedRows = await db
@@ -1499,6 +1566,8 @@ app.get('/api/materials', resolveUserContext, requireVerifiedEmail, async (req: 
         const latest = latestAnalysisByMat.get(m.id);
         return {
           ...m,
+          // Never expose private pickup notes to non-owners
+          pickupAddressPrivate: m.ownerId === u.id ? m.pickupAddressPrivate || '' : '',
           isSaved: savedSet.has(m.id),
           latestAnalysis: latest ? { ...latest, modelUsed: 'SECOND LIFE AI' } : null,
         };
@@ -1510,14 +1579,65 @@ app.get('/api/materials', resolveUserContext, requireVerifiedEmail, async (req: 
   }
 });
 
+// Safe read-only audit of legacy listings missing mandatory positive pricing
+app.get('/api/materials/pricing-audit', resolveUserContext, async (req: AuthRequest, res: Response) => {
+  try {
+    const u = req.appUser!;
+    const rows = await db
+      .select({
+        id: materials.id,
+        name: materials.name,
+        ownerId: materials.ownerId,
+        isFree: materials.isFree,
+        priceAmount: materials.priceAmount,
+        isDraft: materials.isDraft,
+        isDemo: materials.isDemo,
+        updatedAt: materials.updatedAt,
+      })
+      .from(materials)
+      .where(
+        and(
+          u.isAdmin ? sql`true` : eq(materials.ownerId, u.id),
+          or(
+            eq(materials.isFree, true),
+            sql`${materials.priceAmount} IS NULL`,
+            sql`${materials.priceAmount} <= 0`,
+          ),
+        ),
+      )
+      .orderBy(desc(materials.updatedAt));
+
+    res.json({
+      count: rows.length,
+      message:
+        rows.length > 0
+          ? 'Ditemukan penawaran lama yang belum memiliki harga valid (> Rp0). Harga tidak diubah otomatis — silakan perbarui manual.'
+          : 'Seluruh penawaran sudah memiliki harga valid lebih dari Rp0.',
+      items: rows,
+    });
+  } catch (error) {
+    console.error('Gagal mengaudit harga material:', error);
+    res.status(500).json({ error: 'Gagal memeriksa data harga material.' });
+  }
+});
+
 app.post('/api/materials', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
+    if (req.body?.isFree === true) {
+      res.status(400).json({ error: MANDATORY_PRICE_ERROR });
+      return;
+    }
     const parsed = materialSchema.safeParse(req.body);
     if (!parsed.success) {
+      const priceIssue = parsed.error.issues.find((i) => i.path.includes('priceAmount') || i.path.includes('isFree'));
       const locIssue = parsed.error.issues.find((i) => i.path.includes('location'));
       res.status(400).json({
-        error: locIssue ? locIssue.message : 'Data barang belum lengkap atau tidak valid.',
+        error: priceIssue
+          ? MANDATORY_PRICE_ERROR
+          : locIssue
+            ? locIssue.message
+            : 'Data barang belum lengkap atau tidak valid.',
         issues: parsed.error.issues,
       });
       return;
@@ -1569,8 +1689,8 @@ app.post('/api/materials', resolveUserContext, requireVerifiedEmail, async (req:
         description: parsed.data.description,
         listingGroup: parsed.data.listingGroup,
         itemStatus: parsed.data.itemStatus,
-        isFree: parsed.data.isFree,
-        priceAmount: parsed.data.isFree ? null : parsed.data.priceAmount,
+        isFree: false,
+        priceAmount: parsed.data.priceAmount,
         distanceLabel: resolvedMatLoc?.regencyName || parsed.data.distanceLabel,
         pickupMethod: parsed.data.pickupMethod,
         handlingRule: parsed.data.handlingRule,
@@ -1624,13 +1744,51 @@ app.patch('/api/materials/:id', resolveUserContext, requireVerifiedEmail, async 
       return;
     }
 
-    const updateSchema = materialSchema.partial().extend({
+    if (req.body?.isFree === true) {
+      res.status(400).json({ error: MANDATORY_PRICE_ERROR });
+      return;
+    }
+
+    const updateSchema = materialBaseSchema.partial().extend({
       availabilityStatus: z.enum(['available', 'unavailable']).optional(),
+      priceAmount: z
+        .union([z.number(), z.string(), z.null(), z.undefined()])
+        .optional()
+        .transform((val) => {
+          if (val === undefined) return undefined;
+          if (val === null || val === '') return null;
+          return parseRupiahInput(val);
+        }),
     });
     const parsed = updateSchema.safeParse(req.body);
     if (!parsed.success) {
+      const priceIssue = parsed.error.issues.find((i) => i.path.includes('priceAmount') || i.path.includes('isFree'));
       const locIssue = parsed.error.issues.find((i) => i.path.includes('location'));
-      res.status(400).json({ error: locIssue ? locIssue.message : 'Data pembaruan barang tidak valid.' });
+      res.status(400).json({
+        error: priceIssue
+          ? MANDATORY_PRICE_ERROR
+          : locIssue
+            ? locIssue.message
+            : 'Data pembaruan barang tidak valid.',
+      });
+      return;
+    }
+
+    // Explicitly block null / 0 / negative price updates
+    if ('priceAmount' in req.body && (parsed.data.priceAmount === null || parsed.data.priceAmount === undefined || parsed.data.priceAmount <= 0)) {
+      res.status(400).json({ error: MANDATORY_PRICE_ERROR });
+      return;
+    }
+
+    // Guard legacy unpriced rows: require owner to set a valid price > Rp0 before modifying
+    const existingPriceInvalid =
+      Boolean(existing.isFree) ||
+      existing.priceAmount === null ||
+      existing.priceAmount <= 0;
+    const effectivePriceAmount =
+      parsed.data.priceAmount !== undefined ? parsed.data.priceAmount : existing.priceAmount;
+    if (existingPriceInvalid && (!effectivePriceAmount || effectivePriceAmount <= 0)) {
+      res.status(400).json({ error: MANDATORY_PRICE_ERROR });
       return;
     }
 
@@ -1683,7 +1841,8 @@ app.patch('/api/materials/:id', resolveUserContext, requireVerifiedEmail, async 
             }
           : {}),
         ...(safeImageUpdate !== undefined ? { imageUrl: safeImageUpdate } : {}),
-        ...(parsed.data.isFree ? { priceAmount: null } : {}),
+        isFree: false,
+        ...(parsed.data.priceAmount !== undefined ? { priceAmount: parsed.data.priceAmount } : {}),
         ...(parsed.data.isDraft === false && existing.isDraft ? { publishedAt: new Date() } : {}),
         updatedAt: new Date(),
       })

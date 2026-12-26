@@ -1,5 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, MapPin, Navigation, RefreshCw, Search, X } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  Loader2,
+  MapPin,
+  Navigation,
+  RefreshCw,
+  Search,
+  X,
+} from 'lucide-react';
 import {
   cleanRegionName,
   INDONESIA_PROVINCES,
@@ -38,6 +47,12 @@ interface SearchHit {
   fullLabel: string;
 }
 
+interface SelectItem {
+  id: string;
+  label: string;
+  group?: string;
+}
+
 const ISLAND_GROUPS = [
   'Sumatera',
   'Jawa',
@@ -48,26 +63,422 @@ const ISLAND_GROUPS = [
 ] as const;
 
 const LOCATION_FETCH_TIMEOUT_MS = 12_000;
+const TRANSIENT_HTTP_STATUS = new Set([429, 502, 503, 504]);
+
+const LOADING_TEXT = 'Memuat wilayah...';
+const EMPTY_TEXT = 'Tidak ditemukan wilayah.';
+const ERROR_TEXT = 'Gagal memuat data. Coba kembali.';
+const DEFAULT_REGENCY_PLACEHOLDER = 'Pilih kabupaten/kota.';
+
+function waitMs(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 async function fetchLocationJson<T>(url: string, parentSignal: AbortSignal): Promise<T> {
-  const controller = new AbortController();
-  const onParentAbort = () => controller.abort();
-  if (parentSignal.aborted) {
-    controller.abort();
-  } else {
-    parentSignal.addEventListener('abort', onParentAbort, { once: true });
-  }
-  const timer = window.setTimeout(() => controller.abort(), LOCATION_FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+  const maxAttempts = 2;
+  let lastError: unknown = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const onParentAbort = () => controller.abort();
+    if (parentSignal.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
     }
-    return (await res.json()) as T;
-  } finally {
-    window.clearTimeout(timer);
-    parentSignal.removeEventListener('abort', onParentAbort);
+    parentSignal.addEventListener('abort', onParentAbort, { once: true });
+    const timer = window.setTimeout(() => controller.abort(), LOCATION_FETCH_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok) {
+        if (attempt < maxAttempts && TRANSIENT_HTTP_STATUS.has(res.status)) {
+          await waitMs(450, parentSignal);
+          continue;
+        }
+        throw new Error(`HTTP ${res.status}`);
+      }
+      if (!contentType.includes('application/json')) {
+        throw new Error('Respons server bukan JSON.');
+      }
+      return (await res.json()) as T;
+    } catch (err) {
+      lastError = err;
+      if (parentSignal.aborted) {
+        throw err;
+      }
+      if (attempt < maxAttempts) {
+        await waitMs(450, parentSignal);
+        continue;
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timer);
+      parentSignal.removeEventListener('abort', onParentAbort);
+    }
   }
+  throw lastError instanceof Error ? lastError : new Error(ERROR_TEXT);
+}
+
+interface SearchableRegionSelectProps {
+  ariaLabel: string;
+  value: string;
+  displayValue: string;
+  placeholder: string;
+  searchPlaceholder: string;
+  emptyOptionLabel: string;
+  items: SelectItem[];
+  loading: boolean;
+  error: string | null;
+  emptyData: boolean;
+  disabled: boolean;
+  hasErrorStyle?: boolean;
+  onSelect: (id: string) => void;
+  onRetry?: () => void;
+}
+
+function SearchableRegionSelect({
+  ariaLabel,
+  value,
+  displayValue,
+  placeholder,
+  searchPlaceholder,
+  emptyOptionLabel,
+  items,
+  loading,
+  error,
+  emptyData,
+  disabled,
+  hasErrorStyle = false,
+  onSelect,
+  onRetry,
+}: SearchableRegionSelectProps) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const listboxId = useId();
+
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        item.label.toLowerCase().includes(q) ||
+        (item.group ? item.group.toLowerCase().includes(q) : false),
+    );
+  }, [items, query]);
+
+  // Flat list of selectable options including the empty/reset choice at index 0
+  const flatOptions = useMemo(() => {
+    const showEmptyOption = !query.trim() && emptyOptionLabel !== '';
+    const head: Array<{ id: string; label: string; group?: string; isEmptyOption?: boolean }> =
+      showEmptyOption ? [{ id: '', label: emptyOptionLabel, isEmptyOption: true }] : [];
+    return [...head, ...filteredItems];
+  }, [emptyOptionLabel, filteredItems, query]);
+
+  // Group filtered items for visual island grouping (only when groups exist)
+  const groupedSections = useMemo(() => {
+    const hasGroups = filteredItems.some((item) => Boolean(item.group));
+    if (!hasGroups) {
+      return [{ group: '', items: filteredItems }];
+    }
+    const order: string[] = [];
+    const map = new Map<string, SelectItem[]>();
+    for (const item of filteredItems) {
+      const g = item.group || 'Lainnya';
+      if (!map.has(g)) {
+        map.set(g, []);
+        order.push(g);
+      }
+      map.get(g)!.push(item);
+    }
+    return order.map((g) => ({ group: g, items: map.get(g)! }));
+  }, [filteredItems]);
+
+  // Build lookup index from option id to flat index for keyboard highlight
+  const flatIndexById = useMemo(() => {
+    const map = new Map<string, number>();
+    flatOptions.forEach((opt, idx) => map.set(opt.id, idx));
+    return map;
+  }, [flatOptions]);
+
+  useEffect(() => {
+    if (!open) return;
+    setQuery('');
+    const currentIdx = value ? flatIndexById.get(value) ?? 0 : 0;
+    setActiveIndex(currentIdx);
+    const raf = window.requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [open, value, flatIndexById]);
+
+  // Reset active index when search changes
+  useEffect(() => {
+    if (!open) return;
+    setActiveIndex(0);
+  }, [query, open]);
+
+  // Close when disabled or clicking outside
+  useEffect(() => {
+    if (disabled && open) setOpen(false);
+  }, [disabled, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [open]);
+
+  // Keep active keyboard option scrolled into view
+  useEffect(() => {
+    if (!open || !listRef.current) return;
+    const el = listRef.current.querySelector<HTMLElement>(`[data-opt-index="${activeIndex}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex, open]);
+
+  const commitSelection = (id: string) => {
+    setOpen(false);
+    setQuery('');
+    onSelect(id);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (disabled) return;
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setOpen(true);
+      }
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((prev) => (flatOptions.length === 0 ? 0 : (prev + 1) % flatOptions.length));
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((prev) =>
+        flatOptions.length === 0 ? 0 : (prev - 1 + flatOptions.length) % flatOptions.length,
+      );
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = flatOptions[activeIndex];
+      if (target) {
+        commitSelection(target.id);
+      }
+    }
+  };
+
+  const triggerText = loading
+    ? LOADING_TEXT
+    : error && items.length === 0
+      ? ERROR_TEXT
+      : displayValue || (emptyData ? EMPTY_TEXT : placeholder);
+
+  const isPlaceholder = !value || loading || (Boolean(error) && items.length === 0);
+  const showEmptyOption = !query.trim() && emptyOptionLabel !== '';
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        type="button"
+        role="combobox"
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        aria-controls={listboxId}
+        aria-haspopup="listbox"
+        disabled={disabled}
+        onClick={() => !disabled && setOpen((prev) => !prev)}
+        onKeyDown={handleKeyDown}
+        className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border bg-white px-3 py-2 text-left text-base font-semibold transition-colors focus:border-[#064E3B] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#F8FAF8] disabled:opacity-75 sm:text-sm dark:bg-[#123128] dark:disabled:bg-[#0E2720] ${
+          hasErrorStyle
+            ? 'border-[#D12C4A]/50 dark:border-[#FDA4AF]/45'
+            : open
+              ? 'border-[#064E3B] dark:border-[#6EE7B7]'
+              : 'border-[#064E3B]/16 dark:border-[#A7F3D0]/18'
+        } ${
+          isPlaceholder
+            ? 'text-[#3F5951]/75 dark:text-[#B4CDC6]/75'
+            : 'text-[#172B25] dark:text-[#EAF4F1]'
+        }`}
+      >
+        <span className="min-w-0 flex-1 truncate">{triggerText}</span>
+        {loading ? (
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#047857] dark:text-[#6EE7B7]" />
+        ) : (
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-[#3F5951] transition-transform dark:text-[#B4CDC6] ${
+              open ? 'rotate-180' : ''
+            }`}
+          />
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute z-[70] mt-1.5 w-full overflow-hidden rounded-xl border border-[#064E3B]/16 bg-white shadow-[0_14px_34px_rgba(2,44,34,0.22)] dark:border-[#A7F3D0]/20 dark:bg-[#0E2720]">
+          {/* Filter Search Input */}
+          <div className="relative border-b border-[#064E3B]/10 p-2 dark:border-[#A7F3D0]/12">
+            <Search className="pointer-events-none absolute top-1/2 left-4 h-3.5 w-3.5 -translate-y-1/2 text-[#3F5951]/70 dark:text-[#B4CDC6]/70" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={searchPlaceholder}
+              aria-label={`Cari dalam ${ariaLabel}`}
+              className="min-h-[40px] w-full rounded-lg border border-[#064E3B]/14 bg-[#F8FAF8] py-1.5 pr-8 pl-8 text-base font-medium text-[#172B25] placeholder:text-[#3F5951]/55 focus:border-[#064E3B] focus:bg-white focus:outline-none sm:text-xs dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55 dark:focus:bg-[#0B221B]"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Hapus kata kunci"
+                onClick={() => {
+                  setQuery('');
+                  searchInputRef.current?.focus();
+                }}
+                className="absolute top-1/2 right-3 -translate-y-1/2 rounded p-1 text-[#3F5951] hover:bg-[#ECFDF5] dark:text-[#B4CDC6] dark:hover:bg-[#194035]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div
+            ref={listRef}
+            id={listboxId}
+            role="listbox"
+            aria-label={ariaLabel}
+            className="max-h-[min(16rem,45dvh)] overflow-y-auto overscroll-contain p-1.5"
+          >
+            {loading ? (
+              <div className="flex items-center justify-center gap-2 px-3 py-4 text-xs font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#047857]" />
+                {LOADING_TEXT}
+              </div>
+            ) : error && items.length === 0 ? (
+              <div className="space-y-2 px-3 py-3 text-center">
+                <p className="text-xs font-semibold text-[#A11D38] dark:text-[#FECDD3]">{ERROR_TEXT}</p>
+                {onRetry && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onRetry();
+                    }}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#FDE8EC] px-3 py-1 text-xs font-bold text-[#A11D38] hover:bg-[#FBD5DC] dark:bg-[#3A161F] dark:text-[#FECDD3]"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    Coba Lagi
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                {showEmptyOption && (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={value === ''}
+                    data-opt-index={0}
+                    onMouseEnter={() => setActiveIndex(0)}
+                    onClick={() => commitSelection('')}
+                    className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
+                      activeIndex === 0
+                        ? 'bg-[#ECFDF5] text-[#064E3B] dark:bg-[#194035] dark:text-[#A7F3D0]'
+                        : 'text-[#3F5951] hover:bg-[#F4F8F6] dark:text-[#B4CDC6] dark:hover:bg-[#123128]'
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{emptyOptionLabel}</span>
+                    {value === '' && (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
+                    )}
+                  </button>
+                )}
+
+                {filteredItems.length === 0 ? (
+                  <p className="px-3 py-4 text-center text-xs font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
+                    {EMPTY_TEXT}
+                  </p>
+                ) : (
+                  groupedSections.map((section) => (
+                    <div key={section.group || 'default'}>
+                      {section.group && (
+                        <div className="px-2.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#3F5951]/75 dark:text-[#B4CDC6]/70">
+                          {section.group}
+                        </div>
+                      )}
+                      {section.items.map((item) => {
+                        const optIdx = flatIndexById.get(item.id) ?? -1;
+                        const isSelected = value === item.id;
+                        const isActive = activeIndex === optIdx;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            data-opt-index={optIdx}
+                            onMouseEnter={() => optIdx >= 0 && setActiveIndex(optIdx)}
+                            onClick={() => commitSelection(item.id)}
+                            className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold transition-colors ${
+                              isActive
+                                ? 'bg-[#ECFDF5] text-[#064E3B] dark:bg-[#194035] dark:text-[#A7F3D0]'
+                                : isSelected
+                                  ? 'bg-[#F4FBF8] text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]'
+                                  : 'text-[#172B25] hover:bg-[#F4F8F6] dark:text-[#EAF4F1] dark:hover:bg-[#123128]'
+                            }`}
+                          >
+                            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                            {isSelected && (
+                              <Check className="h-3.5 w-3.5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function LocationPicker({
@@ -87,6 +498,11 @@ export function LocationPicker({
   disabled = false,
 }: LocationPickerProps) {
   const allowAllRegions = allowAllIndonesia ?? allowAllKalimantan;
+  const provinceId = (value.provinceId || '').trim();
+  const regencyId = (value.regencyId || '').trim();
+  const districtId = (value.districtId || '').trim();
+  const villageId = (value.villageId || '').trim();
+
   const [provinces, setProvinces] = useState<AdminRegionOption[]>(
     INDONESIA_PROVINCES.map((p) => ({
       id: p.id,
@@ -100,65 +516,106 @@ export function LocationPicker({
   const [districts, setDistricts] = useState<AdminRegionOption[]>([]);
   const [villages, setVillages] = useState<AdminRegionOption[]>([]);
 
+  const [loadingProv, setLoadingProv] = useState(false);
   const [loadingReg, setLoadingReg] = useState(false);
   const [loadingDist, setLoadingDist] = useState(false);
   const [loadingVill, setLoadingVill] = useState(false);
+  const [regLoadedFor, setRegLoadedFor] = useState('');
+  const [distLoadedFor, setDistLoadedFor] = useState('');
+  const [villLoadedFor, setVillLoadedFor] = useState('');
+
+  const [provError, setProvError] = useState<string | null>(null);
   const [regError, setRegError] = useState<string | null>(null);
   const [distError, setDistError] = useState<string | null>(null);
   const [villError, setVillError] = useState<string | null>(null);
-  const [retrySeq, setRetrySeq] = useState(0);
+
+  const [provRetrySeq, setProvRetrySeq] = useState(0);
+  const [regRetrySeq, setRegRetrySeq] = useState(0);
+  const [distRetrySeq, setDistRetrySeq] = useState(0);
+  const [villRetrySeq, setVillRetrySeq] = useState(0);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState<SearchHit[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchActiveIndex, setSearchActiveIndex] = useState(0);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchEmpty, setSearchEmpty] = useState(false);
   const [geoBusy, setGeoBusy] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
   const searchWrapRef = useRef<HTMLDivElement>(null);
+  const searchListRef = useRef<HTMLDivElement>(null);
 
-  // Load live provinces from PostgreSQL (keeps static fallback instantly available)
+  // Load live provinces from PostgreSQL (keeps bundled official 38 provinces available immediately)
   useEffect(() => {
     const controller = new AbortController();
+    setLoadingProv(true);
+    setProvError(null);
     fetchLocationJson<{ provinces?: AdminRegionOption[] }>(
       resolveApiUrl('/api/locations/provinces'),
       controller.signal,
     )
       .then((data) => {
         if (!controller.signal.aborted && Array.isArray(data?.provinces) && data.provinces.length > 0) {
-          setProvinces(data.provinces);
+          setProvinces(
+            data.provinces.map((p) => ({
+              ...p,
+              id: String(p.id).trim(),
+              name: cleanRegionName(p.name),
+            })),
+          );
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!controller.signal.aborted && provRetrySeq > 0) {
+          setProvError(ERROR_TEXT);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingProv(false);
+      });
     return () => {
       controller.abort();
     };
-  }, []);
+  }, [provRetrySeq]);
 
-  // Load regencies whenever province changes
+  // Load regencies whenever province changes (clears stale child lists immediately)
   useEffect(() => {
-    if (!value.provinceId) {
+    if (!provinceId) {
       setRegencies([]);
+      setRegLoadedFor('');
       setRegError(null);
       setLoadingReg(false);
       return;
     }
     const controller = new AbortController();
-    setLoadingReg(true);
+    setRegencies([]);
+    setRegLoadedFor('');
     setRegError(null);
+    setLoadingReg(true);
     fetchLocationJson<{ regencies?: AdminRegionOption[] }>(
-      resolveApiUrl(`/api/locations/regencies?provinceId=${encodeURIComponent(value.provinceId)}`),
+      resolveApiUrl(`/api/locations/regencies?provinceId=${encodeURIComponent(provinceId)}`),
       controller.signal,
     )
       .then((data) => {
         if (!controller.signal.aborted) {
-          setRegencies(Array.isArray(data?.regencies) ? data.regencies : []);
+          const list = Array.isArray(data?.regencies)
+            ? data.regencies.map((r) => ({
+                ...r,
+                id: String(r.id).trim(),
+                provinceId: r.provinceId ? String(r.provinceId).trim() : provinceId,
+                name: cleanRegionName(r.name),
+              }))
+            : [];
+          setRegencies(list);
+          setRegLoadedFor(provinceId);
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
           setRegencies([]);
-          setRegError('Gagal memuat daftar kab/kota.');
+          setRegLoadedFor('');
+          setRegError(ERROR_TEXT);
         }
       })
       .finally(() => {
@@ -167,32 +624,45 @@ export function LocationPicker({
     return () => {
       controller.abort();
     };
-  }, [value.provinceId, retrySeq]);
+  }, [provinceId, regRetrySeq]);
 
-  // Load districts whenever regency changes
+  // Load districts whenever regency changes (clears stale child lists immediately)
   useEffect(() => {
-    if (!showDistrict || !value.regencyId) {
+    if (!showDistrict || !regencyId) {
       setDistricts([]);
+      setDistLoadedFor('');
       setDistError(null);
       setLoadingDist(false);
       return;
     }
     const controller = new AbortController();
-    setLoadingDist(true);
+    setDistricts([]);
+    setDistLoadedFor('');
     setDistError(null);
+    setLoadingDist(true);
     fetchLocationJson<{ districts?: AdminRegionOption[] }>(
-      resolveApiUrl(`/api/locations/districts?regencyId=${encodeURIComponent(value.regencyId)}`),
+      resolveApiUrl(`/api/locations/districts?regencyId=${encodeURIComponent(regencyId)}`),
       controller.signal,
     )
       .then((data) => {
         if (!controller.signal.aborted) {
-          setDistricts(Array.isArray(data?.districts) ? data.districts : []);
+          const list = Array.isArray(data?.districts)
+            ? data.districts.map((d) => ({
+                ...d,
+                id: String(d.id).trim(),
+                regencyId: d.regencyId ? String(d.regencyId).trim() : regencyId,
+                name: cleanRegionName(d.name),
+              }))
+            : [];
+          setDistricts(list);
+          setDistLoadedFor(regencyId);
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
           setDistricts([]);
-          setDistError('Gagal memuat daftar kecamatan.');
+          setDistLoadedFor('');
+          setDistError(ERROR_TEXT);
         }
       })
       .finally(() => {
@@ -201,32 +671,45 @@ export function LocationPicker({
     return () => {
       controller.abort();
     };
-  }, [showDistrict, value.regencyId, retrySeq]);
+  }, [showDistrict, regencyId, distRetrySeq]);
 
-  // Load villages whenever district changes
+  // Load villages whenever district changes (clears stale child lists immediately)
   useEffect(() => {
-    if (!showVillage || !value.districtId) {
+    if (!showVillage || !districtId) {
       setVillages([]);
+      setVillLoadedFor('');
       setVillError(null);
       setLoadingVill(false);
       return;
     }
     const controller = new AbortController();
-    setLoadingVill(true);
+    setVillages([]);
+    setVillLoadedFor('');
     setVillError(null);
+    setLoadingVill(true);
     fetchLocationJson<{ villages?: AdminRegionOption[] }>(
-      resolveApiUrl(`/api/locations/villages?districtId=${encodeURIComponent(value.districtId)}`),
+      resolveApiUrl(`/api/locations/villages?districtId=${encodeURIComponent(districtId)}`),
       controller.signal,
     )
       .then((data) => {
         if (!controller.signal.aborted) {
-          setVillages(Array.isArray(data?.villages) ? data.villages : []);
+          const list = Array.isArray(data?.villages)
+            ? data.villages.map((v) => ({
+                ...v,
+                id: String(v.id).trim(),
+                districtId: v.districtId ? String(v.districtId).trim() : districtId,
+                name: cleanRegionName(v.name),
+              }))
+            : [];
+          setVillages(list);
+          setVillLoadedFor(districtId);
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
           setVillages([]);
-          setVillError('Gagal memuat daftar desa/kelurahan.');
+          setVillLoadedFor('');
+          setVillError(ERROR_TEXT);
         }
       })
       .finally(() => {
@@ -235,17 +718,45 @@ export function LocationPicker({
     return () => {
       controller.abort();
     };
-  }, [showVillage, value.districtId, retrySeq]);
+  }, [showVillage, districtId, villRetrySeq]);
 
-  const provincesByIsland = useMemo(() => {
+  const provinceItems = useMemo<SelectItem[]>(() => {
     const islandLookup = new Map<string, string>(
       INDONESIA_PROVINCES.map((p) => [p.id, p.islandGroup]),
     );
-    return ISLAND_GROUPS.map((group) => ({
-      group,
-      items: provinces.filter((p) => (islandLookup.get(p.id) || 'Lainnya') === group),
-    })).filter((g) => g.items.length > 0);
+    const groups: readonly string[] = [...ISLAND_GROUPS, 'Lainnya'];
+    const result: SelectItem[] = [];
+    for (const grp of groups) {
+      for (const p of provinces) {
+        if ((islandLookup.get(p.id) || 'Lainnya') === grp) {
+          result.push({ id: p.id, label: cleanRegionName(p.name), group: grp });
+        }
+      }
+    }
+    return result;
   }, [provinces]);
+
+  const regencyItems = useMemo<SelectItem[]>(
+    () => regencies.map((r) => ({ id: r.id, label: cleanRegionName(r.name) })),
+    [regencies],
+  );
+  const districtItems = useMemo<SelectItem[]>(
+    () => districts.map((d) => ({ id: d.id, label: cleanRegionName(d.name) })),
+    [districts],
+  );
+  const villageItems = useMemo<SelectItem[]>(
+    () => villages.map((v) => ({ id: v.id, label: cleanRegionName(v.name) })),
+    [villages],
+  );
+
+  const resolveProvinceName = (id: string) =>
+    provinces.find((p) => p.id === id)?.name || (value.provinceId === id ? value.provinceName || '' : '');
+  const resolveRegencyName = (id: string) =>
+    regencies.find((r) => r.id === id)?.name || (value.regencyId === id ? value.regencyName || '' : '');
+  const resolveDistrictName = (id: string) =>
+    districts.find((d) => d.id === id)?.name || (value.districtId === id ? value.districtName || '' : '');
+  const resolveVillageName = (id: string) =>
+    villages.find((v) => v.id === id)?.name || (value.villageId === id ? value.villageName || '' : '');
 
   // Debounced autocomplete search across all 4 levels of Indonesia
   useEffect(() => {
@@ -254,6 +765,7 @@ export function LocationPicker({
     if (q.length < 2) {
       setSearchResults([]);
       setSearchError(null);
+      setSearchEmpty(false);
       setSearching(false);
       return;
     }
@@ -261,26 +773,31 @@ export function LocationPicker({
     const timer = window.setTimeout(() => {
       setSearching(true);
       setSearchError(null);
+      setSearchEmpty(false);
       fetchLocationJson<{ results?: SearchHit[] }>(
         resolveApiUrl(`/api/locations/search?q=${encodeURIComponent(q)}&limit=12`),
         controller.signal,
       )
         .then((data) => {
           if (!controller.signal.aborted) {
-            setSearchResults(Array.isArray(data?.results) ? data.results : []);
+            const hits = Array.isArray(data?.results) ? data.results : [];
+            setSearchResults(hits);
+            setSearchEmpty(hits.length === 0);
+            setSearchActiveIndex(0);
             setSearchOpen(true);
           }
         })
         .catch(() => {
           if (!controller.signal.aborted) {
             setSearchResults([]);
-            setSearchError('Pencarian wilayah belum merespons. Gunakan dropdown di bawah atau coba lagi.');
+            setSearchEmpty(false);
+            setSearchError(ERROR_TEXT);
           }
         })
         .finally(() => {
           if (!controller.signal.aborted) setSearching(false);
         });
-    }, 260);
+    }, 240);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
@@ -307,20 +824,54 @@ export function LocationPicker({
     };
   }, [searchOpen]);
 
+  // Scroll active autocomplete option into view
+  useEffect(() => {
+    if (!searchOpen || !searchListRef.current) return;
+    const el = searchListRef.current.querySelector<HTMLElement>(
+      `[data-hit-index="${searchActiveIndex}"]`,
+    );
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }, [searchActiveIndex, searchOpen]);
+
   const handleSelectHit = (hit: SearchHit) => {
     setSearchOpen(false);
     setSearchError(null);
+    setSearchEmpty(false);
     setSearchTerm(hit.fullLabel);
     onChange({
-      provinceId: hit.provinceId,
-      provinceName: hit.provinceName,
-      regencyId: hit.regencyId || (hit.level === 'regency' ? hit.id : ''),
-      regencyName: hit.regencyName || (hit.level === 'regency' ? hit.name : ''),
-      districtId: hit.districtId || (hit.level === 'district' ? hit.id : ''),
-      districtName: hit.districtName || (hit.level === 'district' ? hit.name : ''),
-      villageId: hit.level === 'village' ? hit.id : '',
-      villageName: hit.level === 'village' ? hit.name : '',
+      provinceId: String(hit.provinceId).trim(),
+      provinceName: cleanRegionName(hit.provinceName),
+      regencyId: String(hit.regencyId || (hit.level === 'regency' ? hit.id : '')).trim(),
+      regencyName: cleanRegionName(hit.regencyName || (hit.level === 'regency' ? hit.name : '')),
+      districtId: String(hit.districtId || (hit.level === 'district' ? hit.id : '')).trim(),
+      districtName: cleanRegionName(hit.districtName || (hit.level === 'district' ? hit.name : '')),
+      villageId: hit.level === 'village' ? String(hit.id).trim() : '',
+      villageName: hit.level === 'village' ? cleanRegionName(hit.name) : '',
     });
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!searchOpen || searchResults.length === 0) {
+      if (e.key === 'ArrowDown' && searchResults.length > 0) {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSearchActiveIndex((prev) => (prev + 1) % searchResults.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSearchActiveIndex((prev) => (prev - 1 + searchResults.length) % searchResults.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = searchResults[searchActiveIndex];
+      if (target) handleSelectHit(target);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setSearchOpen(false);
+    }
   };
 
   const handleUseMyLocation = () => {
@@ -347,9 +898,6 @@ export function LocationPicker({
     );
   };
 
-  const selectClass =
-    'min-h-[42px] w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] focus:border-[#064E3B] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#F8FAF8] disabled:opacity-70 dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1] dark:disabled:bg-[#0E2720]';
-
   const levelBadge = (level: SearchHit['level']) => {
     if (level === 'province') return 'Provinsi';
     if (level === 'regency') return 'Kab/Kota';
@@ -357,7 +905,31 @@ export function LocationPicker({
     return 'Desa/Kel';
   };
 
-  const cascadeError = regError || distError || villError;
+  const regIsEmpty = Boolean(
+    provinceId && !loadingReg && !regError && regLoadedFor === provinceId && regencies.length === 0,
+  );
+  const distIsEmpty = Boolean(
+    regencyId && !loadingDist && !distError && distLoadedFor === regencyId && districts.length === 0,
+  );
+  const villIsEmpty = Boolean(
+    districtId && !loadingVill && !villError && villLoadedFor === districtId && villages.length === 0,
+  );
+
+  const renderFieldError = (message: string | null, onRetry: () => void, labelId: string) =>
+    message ? (
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-[#D12C4A]/30 bg-[#FDE8EC] px-2.5 py-1.5 text-[11px] font-bold text-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#3A161F] dark:text-[#FECDD3]">
+        <span className="min-w-0 leading-snug">{message}</span>
+        <button
+          type="button"
+          onClick={onRetry}
+          aria-label={`Muat ulang ${labelId}`}
+          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white px-2 py-1 text-[11px] font-bold text-[#A11D38] shadow-sm transition-colors hover:bg-[#FFF5F7] dark:bg-[#1E0A10] dark:text-[#FECDD3]"
+        >
+          <RefreshCw className="h-3 w-3" />
+          Coba Lagi
+        </button>
+      </div>
+    ) : null;
 
   return (
     <div className="space-y-3">
@@ -375,7 +947,7 @@ export function LocationPicker({
               type="button"
               disabled={geoBusy || disabled}
               onClick={handleUseMyLocation}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#064E3B]/16 bg-[#D1FAE5] px-2.5 py-1 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#A7F3D0] disabled:opacity-60 dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#A7F3D0]"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#064E3B]/16 bg-[#D1FAE5] px-2.5 py-1 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#A7F3D0] disabled:opacity-60 dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#A7F3D0]"
             >
               {geoBusy ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -389,17 +961,23 @@ export function LocationPicker({
       )}
 
       {allowAutocomplete && (
-        <div ref={searchWrapRef} className="relative">
+        <div ref={searchWrapRef} className="relative z-20">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#3F5951] dark:text-[#B4CDC6]" />
             <input
               type="text"
               value={searchTerm}
               disabled={disabled}
-              onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
+              role="combobox"
+              aria-expanded={searchOpen && (searchResults.length > 0 || searchEmpty || searching)}
+              aria-autocomplete="list"
+              onFocus={() => {
+                if (searchResults.length > 0 || searchEmpty) setSearchOpen(true);
+              }}
               onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={handleSearchKeyDown}
               placeholder="Cari cepat: Jakarta, Surabaya, Bandung, Medan, Denpasar, Samarinda, atau kecamatan..."
-              className="min-h-[42px] w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] py-2 pr-9 pl-9 text-sm font-semibold text-[#172B25] placeholder:text-[#3F5951]/60 focus:border-[#064E3B] focus:bg-white focus:outline-none dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/60 dark:focus:bg-[#0E2720]"
+              className="min-h-[44px] w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] py-2 pr-9 pl-9 text-base font-semibold text-[#172B25] placeholder:text-[#3F5951]/60 focus:border-[#064E3B] focus:bg-white focus:outline-none sm:text-sm dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/60 dark:focus:bg-[#0E2720]"
             />
             {searching ? (
               <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-[#064E3B] dark:text-[#6EE7B7]" />
@@ -410,6 +988,7 @@ export function LocationPicker({
                 onClick={() => {
                   setSearchTerm('');
                   setSearchResults([]);
+                  setSearchEmpty(false);
                   setSearchError(null);
                   setSearchOpen(false);
                 }}
@@ -420,21 +999,44 @@ export function LocationPicker({
             ) : null}
           </div>
 
-          {searchOpen && searchResults.length > 0 && (
-            <div className="absolute z-50 mt-1.5 max-h-64 w-full overflow-y-auto overscroll-contain rounded-xl border border-[#064E3B]/16 bg-white p-1.5 shadow-[0_10px_28px_rgba(2,44,34,0.16)] dark:border-[#A7F3D0]/18 dark:bg-[#0E2720]">
-              {searchResults.map((hit) => (
-                <button
-                  key={`${hit.level}:${hit.id}`}
-                  type="button"
-                  onClick={() => handleSelectHit(hit)}
-                  className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
-                >
-                  <span className="min-w-0 flex-1 truncate">{hit.fullLabel}</span>
-                  <span className="shrink-0 rounded-md border border-[#064E3B]/16 bg-[#FAF8F2] px-1.5 py-0.5 text-[11px] font-bold text-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#A7F3D0]">
-                    {levelBadge(hit.level)}
-                  </span>
-                </button>
-              ))}
+          {searchOpen && (searching || searchResults.length > 0 || searchEmpty) && (
+            <div
+              ref={searchListRef}
+              role="listbox"
+              className="absolute z-[60] mt-1.5 max-h-[min(16rem,45dvh)] w-full overflow-y-auto overscroll-contain rounded-xl border border-[#064E3B]/16 bg-white p-1.5 shadow-[0_12px_32px_rgba(2,44,34,0.2)] dark:border-[#A7F3D0]/18 dark:bg-[#0E2720]"
+            >
+              {searching ? (
+                <div className="flex items-center justify-center gap-2 px-3 py-3 text-xs font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#047857]" />
+                  {LOADING_TEXT}
+                </div>
+              ) : searchResults.length > 0 ? (
+                searchResults.map((hit, idx) => (
+                  <button
+                    key={`${hit.level}:${hit.id}`}
+                    type="button"
+                    role="option"
+                    aria-selected={searchActiveIndex === idx}
+                    data-hit-index={idx}
+                    onMouseEnter={() => setSearchActiveIndex(idx)}
+                    onClick={() => handleSelectHit(hit)}
+                    className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold transition-colors ${
+                      searchActiveIndex === idx
+                        ? 'bg-[#ECFDF5] text-[#064E3B] dark:bg-[#194035] dark:text-[#A7F3D0]'
+                        : 'text-[#172B25] hover:bg-[#F4F8F6] dark:text-[#EAF4F1] dark:hover:bg-[#123128]'
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{hit.fullLabel}</span>
+                    <span className="shrink-0 rounded-md border border-[#064E3B]/16 bg-[#FAF8F2] px-1.5 py-0.5 text-[11px] font-bold text-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#A7F3D0]">
+                      {levelBadge(hit.level)}
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <p className="px-3 py-3 text-center text-xs font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
+                  {EMPTY_TEXT}
+                </p>
+              )}
             </div>
           )}
 
@@ -447,7 +1049,7 @@ export function LocationPicker({
       )}
 
       <div
-        className={`grid gap-2.5 ${
+        className={`grid gap-3 ${
           compact
             ? showDistrict
               ? 'grid-cols-1 sm:grid-cols-3'
@@ -461,18 +1063,38 @@ export function LocationPicker({
       >
         {/* Provinsi */}
         <div className="space-y-1">
-          <span className="text-[11px] font-bold text-[#3F5951] dark:text-[#B4CDC6]">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#3F5951] dark:text-[#B4CDC6]">
             Provinsi (38 Wilayah Indonesia)
+            {loadingProv && <Loader2 className="h-3 w-3 animate-spin text-[#047857]" />}
           </span>
-          <select
-            value={value.provinceId || ''}
-            required={required && !allowAllRegions}
+          <SearchableRegionSelect
+            ariaLabel="Pilih Provinsi"
+            value={provinceId}
+            displayValue={provinceId ? cleanRegionName(resolveProvinceName(provinceId)) : ''}
+            placeholder={allowAllRegions ? 'Seluruh Indonesia' : 'Pilih Provinsi'}
+            searchPlaceholder="Cari provinsi atau pulau..."
+            emptyOptionLabel={allowAllRegions ? 'Seluruh Indonesia' : 'Pilih Provinsi'}
+            items={provinceItems}
+            loading={loadingProv && provinces.length === 0}
+            error={provError}
+            emptyData={provinces.length === 0}
             disabled={disabled}
-            onChange={(e) => {
-              const pId = e.target.value;
+            hasErrorStyle={Boolean(provError)}
+            onRetry={() => setProvRetrySeq((s) => s + 1)}
+            onSelect={(pId) => {
               const pObj = provinces.find((p) => p.id === pId);
               setSearchTerm('');
               setSearchOpen(false);
+              setSearchEmpty(false);
+              setRegencies([]);
+              setDistricts([]);
+              setVillages([]);
+              setRegLoadedFor('');
+              setDistLoadedFor('');
+              setVillLoadedFor('');
+              setRegError(null);
+              setDistError(null);
+              setVillError(null);
               onChange({
                 provinceId: pId,
                 provinceName: pObj?.name || '',
@@ -484,40 +1106,52 @@ export function LocationPicker({
                 villageName: '',
               });
             }}
-            className={selectClass}
-          >
-            <option value="">
-              {allowAllRegions ? 'Seluruh Indonesia' : 'Pilih Provinsi'}
-            </option>
-            {provincesByIsland.map((grp) => (
-              <optgroup key={grp.group} label={grp.group}>
-                {grp.items.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {cleanRegionName(p.name)}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+          />
+          {renderFieldError(provError, () => setProvRetrySeq((s) => s + 1), 'provinsi')}
         </div>
 
         {/* Kabupaten/Kota */}
         <div className="space-y-1">
-          <span className="text-[11px] font-bold text-[#3F5951] dark:text-[#B4CDC6]">
-            Kabupaten / Kota {loadingReg ? '(memuat...)' : ''}
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#3F5951] dark:text-[#B4CDC6]">
+            Kabupaten / Kota
+            {loadingReg && <Loader2 className="h-3 w-3 animate-spin text-[#047857]" />}
           </span>
-          <select
-            value={value.regencyId || ''}
-            required={required && !allowAllRegions}
-            disabled={disabled || !value.provinceId || loadingReg}
-            onChange={(e) => {
-              const rId = e.target.value;
+          <SearchableRegionSelect
+            ariaLabel="Pilih Kabupaten atau Kota"
+            value={regencyId}
+            displayValue={regencyId ? cleanRegionName(resolveRegencyName(regencyId)) : ''}
+            placeholder={
+              !provinceId
+                ? allowAllRegions
+                  ? 'Semua Kab/Kota'
+                  : 'Pilih provinsi dulu'
+                : allowAllRegions
+                  ? 'Semua Kab/Kota'
+                  : DEFAULT_REGENCY_PLACEHOLDER
+            }
+            searchPlaceholder="Cari kabupaten atau kota..."
+            emptyOptionLabel={allowAllRegions ? 'Semua Kab/Kota' : DEFAULT_REGENCY_PLACEHOLDER}
+            items={regencyItems}
+            loading={loadingReg}
+            error={regError}
+            emptyData={regIsEmpty}
+            disabled={disabled || !provinceId || loadingReg}
+            hasErrorStyle={Boolean(regError)}
+            onRetry={() => setRegRetrySeq((s) => s + 1)}
+            onSelect={(rId) => {
               const rObj = regencies.find((r) => r.id === rId);
               setSearchTerm('');
               setSearchOpen(false);
+              setSearchEmpty(false);
+              setDistricts([]);
+              setVillages([]);
+              setDistLoadedFor('');
+              setVillLoadedFor('');
+              setDistError(null);
+              setVillError(null);
               onChange({
-                provinceId: value.provinceId || '',
-                provinceName: value.provinceName || provinces.find((p) => p.id === value.provinceId)?.name || '',
+                provinceId,
+                provinceName: resolveProvinceName(provinceId),
                 regencyId: rId,
                 regencyName: rObj?.name || '',
                 districtId: '',
@@ -526,107 +1160,91 @@ export function LocationPicker({
                 villageName: '',
               });
             }}
-            className={selectClass}
-          >
-            <option value="">
-              {allowAllRegions ? 'Semua Kab/Kota' : value.provinceId ? 'Pilih Kabupaten / Kota' : 'Pilih provinsi dulu'}
-            </option>
-            {regencies.map((r) => (
-              <option key={r.id} value={r.id}>
-                {cleanRegionName(r.name)}
-              </option>
-            ))}
-          </select>
+          />
+          {renderFieldError(regError, () => setRegRetrySeq((s) => s + 1), 'kabupaten atau kota')}
         </div>
 
         {/* Kecamatan */}
         {showDistrict && (
           <div className="space-y-1">
-            <span className="text-[11px] font-bold text-[#3F5951] dark:text-[#B4CDC6]">
-              Kecamatan {loadingDist ? '(memuat...)' : '(opsional)'}
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#3F5951] dark:text-[#B4CDC6]">
+              Kecamatan {loadingDist ? '' : '(opsional)'}
+              {loadingDist && <Loader2 className="h-3 w-3 animate-spin text-[#047857]" />}
             </span>
-            <select
-              value={value.districtId || ''}
-              disabled={disabled || !value.regencyId || loadingDist}
-              onChange={(e) => {
-                const dId = e.target.value;
+            <SearchableRegionSelect
+              ariaLabel="Pilih Kecamatan"
+              value={districtId}
+              displayValue={districtId ? cleanRegionName(resolveDistrictName(districtId)) : ''}
+              placeholder={!regencyId ? 'Pilih kab/kota dulu' : 'Semua / Pilih Kecamatan'}
+              searchPlaceholder="Cari kecamatan..."
+              emptyOptionLabel="Semua / Pilih Kecamatan"
+              items={districtItems}
+              loading={loadingDist}
+              error={distError}
+              emptyData={distIsEmpty}
+              disabled={disabled || !regencyId || loadingDist}
+              hasErrorStyle={Boolean(distError)}
+              onRetry={() => setDistRetrySeq((s) => s + 1)}
+              onSelect={(dId) => {
                 const dObj = districts.find((d) => d.id === dId);
+                setVillages([]);
+                setVillLoadedFor('');
+                setVillError(null);
                 onChange({
-                  provinceId: value.provinceId || '',
-                  provinceName: value.provinceName || '',
-                  regencyId: value.regencyId || '',
-                  regencyName: value.regencyName || '',
+                  provinceId,
+                  provinceName: resolveProvinceName(provinceId),
+                  regencyId,
+                  regencyName: resolveRegencyName(regencyId),
                   districtId: dId,
                   districtName: dObj?.name || '',
                   villageId: '',
                   villageName: '',
                 });
               }}
-              className={selectClass}
-            >
-              <option value="">
-                {value.regencyId ? 'Semua / Pilih Kecamatan' : 'Pilih kab/kota dulu'}
-              </option>
-              {districts.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {cleanRegionName(d.name)}
-                </option>
-              ))}
-            </select>
+            />
+            {renderFieldError(distError, () => setDistRetrySeq((s) => s + 1), 'kecamatan')}
           </div>
         )}
 
         {/* Desa/Kelurahan */}
         {showVillage && (
           <div className="space-y-1">
-            <span className="text-[11px] font-bold text-[#3F5951] dark:text-[#B4CDC6]">
-              Desa / Kelurahan {loadingVill ? '(memuat...)' : '(opsional)'}
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#3F5951] dark:text-[#B4CDC6]">
+              Desa / Kelurahan {loadingVill ? '' : '(opsional)'}
+              {loadingVill && <Loader2 className="h-3 w-3 animate-spin text-[#047857]" />}
             </span>
-            <select
-              value={value.villageId || ''}
-              disabled={disabled || !value.districtId || loadingVill}
-              onChange={(e) => {
-                const vId = e.target.value;
+            <SearchableRegionSelect
+              ariaLabel="Pilih Desa atau Kelurahan"
+              value={villageId}
+              displayValue={villageId ? cleanRegionName(resolveVillageName(villageId)) : ''}
+              placeholder={!districtId ? 'Pilih kecamatan dulu' : 'Pilih Desa / Kelurahan'}
+              searchPlaceholder="Cari desa atau kelurahan..."
+              emptyOptionLabel="Pilih Desa / Kelurahan"
+              items={villageItems}
+              loading={loadingVill}
+              error={villError}
+              emptyData={villIsEmpty}
+              disabled={disabled || !districtId || loadingVill}
+              hasErrorStyle={Boolean(villError)}
+              onRetry={() => setVillRetrySeq((s) => s + 1)}
+              onSelect={(vId) => {
                 const vObj = villages.find((v) => v.id === vId);
                 onChange({
-                  provinceId: value.provinceId || '',
-                  provinceName: value.provinceName || '',
-                  regencyId: value.regencyId || '',
-                  regencyName: value.regencyName || '',
-                  districtId: value.districtId || '',
-                  districtName: value.districtName || '',
+                  provinceId,
+                  provinceName: resolveProvinceName(provinceId),
+                  regencyId,
+                  regencyName: resolveRegencyName(regencyId),
+                  districtId,
+                  districtName: resolveDistrictName(districtId),
                   villageId: vId,
                   villageName: vObj?.name || '',
                 });
               }}
-              className={selectClass}
-            >
-              <option value="">
-                {value.districtId ? 'Pilih Desa / Kelurahan' : 'Pilih kecamatan dulu'}
-              </option>
-              {villages.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {cleanRegionName(v.name)}
-                </option>
-              ))}
-            </select>
+            />
+            {renderFieldError(villError, () => setVillRetrySeq((s) => s + 1), 'desa atau kelurahan')}
           </div>
         )}
       </div>
-
-      {cascadeError && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D12C4A]/35 bg-[#FDE8EC] px-3 py-2 text-xs font-bold text-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#3A161F] dark:text-[#FECDD3]">
-          <span>{cascadeError}</span>
-          <button
-            type="button"
-            onClick={() => setRetrySeq((s) => s + 1)}
-            className="inline-flex items-center gap-1 rounded-md bg-white/90 px-2.5 py-1 text-[11px] font-bold text-[#A11D38] shadow-sm transition-colors hover:bg-white dark:bg-[#1E0A10] dark:text-[#FECDD3]"
-          >
-            <RefreshCw className="h-3 w-3" />
-            Coba Lagi
-          </button>
-        </div>
-      )}
 
       {geoError && (
         <p className="rounded-lg border border-[#D12C4A]/35 bg-[#FDE8EC] px-2.5 py-1.5 text-xs font-bold text-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#3A161F] dark:text-[#FECDD3]">
@@ -639,4 +1257,3 @@ export function LocationPicker({
     </div>
   );
 }
-

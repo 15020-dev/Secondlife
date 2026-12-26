@@ -1040,7 +1040,7 @@ ATURAN JUJUR & AMAN:
 4. Untuk skenario kebutuhan kain/material yang tercatat, panggil \`search_recipient_requirements\`, lalu \`check_material_compatibility\` dan \`calculate_aggregation\`. Jelaskan singkat kenapa barang yang tidak cocok dilewati.
 5. Jika ada kombinasi cocok untuk kebutuhan terdaftar, panggil \`create_rescue_proposal\` supaya statusnya **Menunggu Persetujuan Manusia**.
 6. Jangan pernah menyetujui atau menjalankan alokasi sendiri tanpa persetujuan manusia.
-7. Sebut harga hanya bila tercatat: kalau gratis tulis "Gratis", kalau tidak ada angkanya tulis "Belum ditentukan".
+7. Sebut harga hanya bila tercatat dan lebih dari Rp0 dengan format seperti "Rp25.000" atau "Rp150.000". Jika data lama belum memiliki harga valid, tulis "Harga perlu diperbarui". Jangan menawarkan opsi gratis untuk penawaran baru.
 
 Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Pencari barang' : params.user.role === 'both' ? 'Menawarkan & mencari' : 'Menawarkan barang'}, lokasi: ${formatLocationLabel(params.user.location)}). Mode: ${params.isDemo ? 'DATA SIMULASI' : 'DATA AKUN NYATA'}.`;
 

@@ -17,8 +17,11 @@ import {
 } from '../db/schema.ts';
 import { cleanRegionName, haversineDistanceKm } from '../shared/locationUtils.ts';
 import {
+  getDistrictsByRegencyCached,
+  getRegenciesByProvinceCached,
   getRegionDirectoryCache,
   getUserPrivateCoordinates,
+  getVillagesByDistrictCached,
   resolveAndValidateHierarchy,
   searchAdministrativeRegions,
 } from './locationService.ts';
@@ -243,6 +246,7 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
         };
       });
 
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
       res.json({
         source: provRows[0]?.source || 'Kepmendagri No 300.2.2-2138 Tahun 2025',
         summary: {
@@ -265,14 +269,10 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
   router.get('/locations/regencies', async (req: Request, res: Response) => {
     try {
       const provinceId = typeof req.query.provinceId === 'string' ? req.query.provinceId.trim() : '';
-      const rows = provinceId
-        ? await db
-            .select()
-            .from(regencies)
-            .where(eq(regencies.provinceId, provinceId))
-            .orderBy(asc(regencies.type), asc(regencies.name))
-        : await db.select().from(regencies).orderBy(asc(regencies.provinceId), asc(regencies.name));
+      const { regencies: rows, source } = await getRegenciesByProvinceCached(provinceId);
+      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
       res.json({
+        meta: { total: rows.length, source },
         regencies: rows.map((r) => ({
           id: r.id,
           provinceId: r.provinceId,
@@ -296,12 +296,10 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
       if (!regencyId) {
         return res.status(400).json({ error: 'Parameter regencyId wajib diisi.' });
       }
-      const rows = await db
-        .select()
-        .from(districts)
-        .where(eq(districts.regencyId, regencyId))
-        .orderBy(asc(districts.name));
+      const { districts: rows, source } = await getDistrictsByRegencyCached(regencyId);
+      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
       res.json({
+        meta: { total: rows.length, source },
         districts: rows.map((d) => ({
           id: d.id,
           regencyId: d.regencyId,
@@ -322,12 +320,10 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
       if (!districtId) {
         return res.status(400).json({ error: 'Parameter districtId wajib diisi.' });
       }
-      const rows = await db
-        .select()
-        .from(villages)
-        .where(eq(villages.districtId, districtId))
-        .orderBy(asc(villages.name));
+      const { villages: rows, source } = await getVillagesByDistrictCached(districtId);
+      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
       res.json({
+        meta: { total: rows.length, source },
         villages: rows.map((v) => ({
           id: v.id,
           districtId: v.districtId,

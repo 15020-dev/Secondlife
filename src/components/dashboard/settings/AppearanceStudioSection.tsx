@@ -253,7 +253,7 @@ export function AppearanceStudioSection({
                     borderColor: previewDark ? 'rgba(167,243,208,0.12)' : 'rgba(6,78,59,0.12)',
                   }}
                 >
-                  Indonesia · Gratis
+                  Indonesia · Rp25.000
                 </div>
               </div>
             </div>

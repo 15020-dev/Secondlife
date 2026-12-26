@@ -29,11 +29,14 @@ import {
   CONDITION_OPTIONS,
   formatLocationLabel,
   formatPrice,
+  formatRupiahDigits,
   formatWeight,
   ITEM_STATUS_FILTERS,
   ITEM_STATUS_LABELS,
+  MANDATORY_PRICE_ERROR,
   MATERIAL_TYPES,
   normalizeLocation,
+  parseRupiahInput,
   QUALITY_GRADES,
   type ItemStatusKey,
   type ListingGroup,
@@ -97,7 +100,6 @@ const makeEmptyForm = (group: ListingGroup = 'ITEMS') => ({
   districtId: '',
   villageId: '',
   pickupAddressPrivate: '',
-  isFree: true,
   priceAmount: '',
   distanceLabel: 'Sekitar lokasi',
   pickupMethod: 'Ambil langsung di titik umum atau janji temu',
@@ -235,9 +237,9 @@ export function MaterialsView({
       regencyId: m.regencyId || '',
       districtId: m.districtId || '',
       villageId: m.villageId || '',
-      pickupAddressPrivate: '',
-      isFree: m.isFree ?? true,
-      priceAmount: m.priceAmount ? String(m.priceAmount) : '',
+      pickupAddressPrivate: m.pickupAddressPrivate || '',
+      priceAmount:
+        m.priceAmount && m.priceAmount > 0 ? formatRupiahDigits(m.priceAmount) : '',
       distanceLabel: m.distanceLabel || 'Sekitar lokasi',
       pickupMethod: m.pickupMethod || '',
       handlingRule: m.handlingRule || '',
@@ -359,6 +361,14 @@ export function MaterialsView({
       return;
     }
 
+    const parsedPrice = parseRupiahInput(form.priceAmount);
+    if (parsedPrice === null) {
+      setFormError(MANDATORY_PRICE_ERROR);
+      onNotify(MANDATORY_PRICE_ERROR, 'error');
+      formBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
@@ -370,13 +380,10 @@ export function MaterialsView({
         regencyId: form.regencyId || null,
         districtId: form.districtId || null,
         villageId: form.villageId || null,
-        privateAddressNote: form.pickupAddressPrivate.trim() || undefined,
+        pickupAddressPrivate: form.pickupAddressPrivate.trim() || undefined,
         quantity: qtyNum,
-        priceAmount: form.isFree
-          ? null
-          : form.priceAmount.trim()
-            ? Number(form.priceAmount)
-            : null,
+        isFree: false,
+        priceAmount: parsedPrice,
         verificationStatus: aiResult ? 'Terverifikasi' : undefined,
       };
       if (editingId) {
@@ -519,7 +526,8 @@ export function MaterialsView({
           >
             <option value="newest">Terbaru</option>
             <option value="qty_desc">Jumlah terbanyak</option>
-            <option value="free_first">Gratis dulu</option>
+            <option value="price_asc">Harga terendah</option>
+            <option value="price_desc">Harga tertinggi</option>
             <option value="name">Nama A–Z</option>
           </select>
         </div>
@@ -911,7 +919,8 @@ export function MaterialsView({
                         regencyId: next.regencyId || '',
                         districtId: next.districtId || '',
                         villageId: next.villageId || '',
-                        location: slug || next.provinceName || prev.location,
+                        location:
+                          slug || (next.provinceName ? next.provinceName.trim().toLowerCase() : ''),
                       }));
                     }}
                     showDistrict
@@ -947,29 +956,33 @@ export function MaterialsView({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">Harga</label>
-                  <div className="flex items-center gap-2">
-                    <label className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#064E3B]/15 bg-[#ECFDF5] px-3 py-2 text-xs font-semibold text-[#064E3B] dark:border-[#A7F3D0]/15 dark:bg-[#123128] dark:text-[#A7F3D0]">
-                      <input
-                        type="checkbox"
-                        checked={form.isFree}
-                        onChange={(e) =>
-                          setForm({ ...form, isFree: e.target.checked, priceAmount: '' })
+                  <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
+                    Harga Penawaran (Rupiah) <span className="text-[#D12C4A]">*</span>
+                  </label>
+                  <div className="relative flex items-center">
+                    <span className="pointer-events-none absolute left-3 text-sm font-bold text-[#064E3B] dark:text-[#6EE7B7]">
+                      Rp
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      aria-label="Harga Penawaran (Rupiah)"
+                      value={form.priceAmount}
+                      onChange={(e) => {
+                        const formatted = formatRupiahDigits(e.target.value);
+                        setForm((prev) => ({ ...prev, priceAmount: formatted }));
+                        if (formError === MANDATORY_PRICE_ERROR && parseRupiahInput(formatted)) {
+                          setFormError(null);
                         }
-                      />
-                      Gratis
-                    </label>
-                    {!form.isFree && (
-                      <input
-                        type="number"
-                        min="0"
-                        value={form.priceAmount}
-                        onChange={(e) => setForm({ ...form, priceAmount: e.target.value })}
-                        placeholder="Kosong = belum ditentukan"
-                        className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2 text-xs font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
-                      />
-                    )}
+                      }}
+                      placeholder="Masukkan harga dalam Rupiah"
+                      className="min-h-[44px] w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] py-2 pr-3 pl-10 font-mono text-base font-semibold text-[#172B25] tabular-nums outline-none transition-colors focus:border-[#047857] sm:text-sm dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
+                    />
                   </div>
+                  <p className="mt-1 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
+                    Wajib diisi lebih dari Rp0 (contoh: 5.000, 25.000, 150.000, 1.500.000).
+                  </p>
                 </div>
 
                 <div>

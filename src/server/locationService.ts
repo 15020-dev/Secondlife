@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { and, asc, eq, ilike, or } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import {
@@ -51,45 +54,319 @@ interface CachedProvince {
   longitude: number | null;
 }
 
+interface CachedDistrict {
+  id: string;
+  regencyId: string;
+  provinceId: string;
+  name: string;
+}
+
+interface CachedVillage {
+  id: string;
+  districtId: string;
+  regencyId: string;
+  provinceId: string;
+  name: string;
+}
+
+interface OfficialRegionDataset {
+  source: string;
+  provinces: CachedProvince[];
+  regenciesByProvince: Map<string, CachedRegency[]>;
+  districtsByRegency: Map<string, CachedDistrict[]>;
+  villagesByDistrict: Map<string, CachedVillage[]>;
+  allRegencies: CachedRegency[];
+}
+
+const REGION_CACHE_TTL_MS = 10 * 60 * 1000;
+const CHILD_CACHE_MAX_ENTRIES = 600;
+
 let regionCache: {
   loadedAt: number;
   provinces: CachedProvince[];
   regencies: CachedRegency[];
+  source: 'database' | 'kepmendagri_file';
 } | null = null;
+
+const districtsCache = new Map<string, { loadedAt: number; rows: CachedDistrict[] }>();
+const villagesCache = new Map<string, { loadedAt: number; rows: CachedVillage[] }>();
+let officialDatasetPromise: OfficialRegionDataset | null = null;
+
+function setBoundedCache<T>(
+  map: Map<string, { loadedAt: number; rows: T[] }>,
+  key: string,
+  rows: T[],
+): void {
+  if (rows.length === 0) return;
+  if (map.size >= CHILD_CACHE_MAX_ENTRIES) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) map.delete(oldestKey);
+  }
+  map.set(key, { loadedAt: Date.now(), rows });
+}
+
+function getOfficialRegionFallback(): OfficialRegionDataset | null {
+  if (officialDatasetPromise) return officialDatasetPromise;
+  try {
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    const candidates = [
+      path.resolve(dir, '..', 'db', 'data', 'indonesia-regions.json'),
+      path.resolve(process.cwd(), 'src', 'db', 'data', 'indonesia-regions.json'),
+    ];
+    const dataPath = candidates.find((p) => fs.existsSync(p));
+    if (!dataPath) return null;
+
+    const raw = JSON.parse(fs.readFileSync(dataPath, 'utf8')) as {
+      source?: string;
+      provinces?: Array<{
+        id: string;
+        name: string;
+        capital: string | null;
+        latitude: number | null;
+        longitude: number | null;
+      }>;
+      regencies?: Array<{
+        id: string;
+        provinceId: string;
+        name: string;
+        type: string;
+        capital: string | null;
+        latitude: number | null;
+        longitude: number | null;
+      }>;
+      districts?: CachedDistrict[];
+      villages?: CachedVillage[];
+    };
+
+    const provList: CachedProvince[] = (raw.provinces || []).map((p) => ({
+      id: p.id,
+      name: cleanRegionName(p.name),
+      slug: p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+      capital: p.capital ?? null,
+      latitude: p.latitude ?? null,
+      longitude: p.longitude ?? null,
+    }));
+
+    const regList: CachedRegency[] = (raw.regencies || []).map((r) => ({
+      id: r.id,
+      provinceId: r.provinceId,
+      name: cleanRegionName(r.name),
+      slug: r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+      type: r.type,
+      capital: r.capital ?? null,
+      latitude: r.latitude ?? null,
+      longitude: r.longitude ?? null,
+    }));
+
+    const regenciesByProvince = new Map<string, CachedRegency[]>();
+    for (const r of regList) {
+      const list = regenciesByProvince.get(r.provinceId);
+      if (list) list.push(r);
+      else regenciesByProvince.set(r.provinceId, [r]);
+    }
+    for (const list of regenciesByProvince.values()) {
+      list.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name, 'id'));
+    }
+
+    const districtsByRegency = new Map<string, CachedDistrict[]>();
+    for (const d of raw.districts || []) {
+      const item: CachedDistrict = {
+        id: d.id,
+        regencyId: d.regencyId,
+        provinceId: d.provinceId,
+        name: cleanRegionName(d.name),
+      };
+      const list = districtsByRegency.get(item.regencyId);
+      if (list) list.push(item);
+      else districtsByRegency.set(item.regencyId, [item]);
+    }
+    for (const list of districtsByRegency.values()) {
+      list.sort((a, b) => a.name.localeCompare(b.name, 'id'));
+    }
+
+    const villagesByDistrict = new Map<string, CachedVillage[]>();
+    for (const v of raw.villages || []) {
+      const item: CachedVillage = {
+        id: v.id,
+        districtId: v.districtId,
+        regencyId: v.regencyId,
+        provinceId: v.provinceId,
+        name: cleanRegionName(v.name),
+      };
+      const list = villagesByDistrict.get(item.districtId);
+      if (list) list.push(item);
+      else villagesByDistrict.set(item.districtId, [item]);
+    }
+    for (const list of villagesByDistrict.values()) {
+      list.sort((a, b) => a.name.localeCompare(b.name, 'id'));
+    }
+
+    officialDatasetPromise = {
+      source: raw.source || 'Kepmendagri No 300.2.2-2138 Tahun 2025',
+      provinces: provList,
+      allRegencies: regList,
+      regenciesByProvince,
+      districtsByRegency,
+      villagesByDistrict,
+    };
+    return officialDatasetPromise;
+  } catch (err) {
+    console.error('[locationService] Gagal membaca fallback dataset wilayah resmi:', err);
+    return null;
+  }
+}
 
 export async function getRegionDirectoryCache(): Promise<{
   provinces: CachedProvince[];
   regencies: CachedRegency[];
+  source: 'database' | 'kepmendagri_file';
 }> {
-  if (regionCache && Date.now() - regionCache.loadedAt < 10 * 60 * 1000) {
+  if (
+    regionCache &&
+    regionCache.provinces.length > 0 &&
+    regionCache.regencies.length > 0 &&
+    Date.now() - regionCache.loadedAt < REGION_CACHE_TTL_MS
+  ) {
     return regionCache;
   }
-  const [provRows, regRows] = await Promise.all([
-    db.select().from(provinces).orderBy(asc(provinces.id)),
-    db.select().from(regencies).orderBy(asc(regencies.id)),
-  ]);
-  regionCache = {
-    loadedAt: Date.now(),
-    provinces: provRows.map((p) => ({
-      id: p.id,
-      name: cleanRegionName(p.name),
-      slug: p.slug,
-      capital: p.capital,
-      latitude: p.latitude,
-      longitude: p.longitude,
-    })),
-    regencies: regRows.map((r) => ({
-      id: r.id,
-      provinceId: r.provinceId,
-      name: cleanRegionName(r.name),
-      slug: r.slug,
-      type: r.type,
-      capital: r.capital,
-      latitude: r.latitude,
-      longitude: r.longitude,
-    })),
-  };
-  return regionCache;
+  try {
+    const [provRows, regRows] = await Promise.all([
+      db.select().from(provinces).orderBy(asc(provinces.id)),
+      db.select().from(regencies).orderBy(asc(regencies.id)),
+    ]);
+    if (provRows.length > 0 && regRows.length > 0) {
+      regionCache = {
+        loadedAt: Date.now(),
+        source: 'database',
+        provinces: provRows.map((p) => ({
+          id: p.id,
+          name: cleanRegionName(p.name),
+          slug: p.slug,
+          capital: p.capital,
+          latitude: p.latitude,
+          longitude: p.longitude,
+        })),
+        regencies: regRows.map((r) => ({
+          id: r.id,
+          provinceId: r.provinceId,
+          name: cleanRegionName(r.name),
+          slug: r.slug,
+          type: r.type,
+          capital: r.capital,
+          latitude: r.latitude,
+          longitude: r.longitude,
+        })),
+      };
+      return regionCache;
+    }
+    console.warn(
+      `[locationService] Tabel wilayah PostgreSQL belum lengkap (provinces=${provRows.length}, regencies=${regRows.length}); memakai data resmi Kepmendagri.`,
+    );
+  } catch (err) {
+    console.warn('[locationService] Gagal membaca tabel wilayah PostgreSQL; memakai data resmi Kepmendagri.', err);
+  }
+
+  const fallback = getOfficialRegionFallback();
+  if (fallback) {
+    return {
+      provinces: fallback.provinces,
+      regencies: fallback.allRegencies,
+      source: 'kepmendagri_file',
+    };
+  }
+  return { provinces: [], regencies: [], source: 'database' };
+}
+
+export async function getRegenciesByProvinceCached(
+  provinceId: string,
+): Promise<{ regencies: CachedRegency[]; source: 'database' | 'kepmendagri_file' }> {
+  const cleanProvId = provinceId.trim();
+  const dir = await getRegionDirectoryCache();
+  const filtered = cleanProvId
+    ? dir.regencies.filter((r) => r.provinceId === cleanProvId)
+    : dir.regencies;
+  const sorted = [...filtered].sort(
+    (a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name, 'id'),
+  );
+  if (sorted.length > 0 || !cleanProvId) {
+    return { regencies: sorted, source: dir.source };
+  }
+  const fallback = getOfficialRegionFallback();
+  const fbRows = fallback?.regenciesByProvince.get(cleanProvId) || [];
+  return { regencies: fbRows, source: fbRows.length > 0 ? 'kepmendagri_file' : dir.source };
+}
+
+export async function getDistrictsByRegencyCached(
+  regencyId: string,
+): Promise<{ districts: CachedDistrict[]; source: 'database' | 'kepmendagri_file' }> {
+  const cleanRegId = regencyId.trim();
+  if (!cleanRegId) return { districts: [], source: 'database' };
+
+  const cached = districtsCache.get(cleanRegId);
+  if (cached && Date.now() - cached.loadedAt < REGION_CACHE_TTL_MS) {
+    return { districts: cached.rows, source: 'database' };
+  }
+
+  try {
+    const rows = await db
+      .select({
+        id: districts.id,
+        regencyId: districts.regencyId,
+        provinceId: districts.provinceId,
+        name: districts.name,
+      })
+      .from(districts)
+      .where(eq(districts.regencyId, cleanRegId))
+      .orderBy(asc(districts.name));
+    if (rows.length > 0) {
+      const cleaned = rows.map((d) => ({ ...d, name: cleanRegionName(d.name) }));
+      setBoundedCache(districtsCache, cleanRegId, cleaned);
+      return { districts: cleaned, source: 'database' };
+    }
+  } catch (err) {
+    console.warn(`[locationService] Gagal membaca districts (${cleanRegId}); memakai fallback resmi.`, err);
+  }
+
+  const fallback = getOfficialRegionFallback();
+  const fbRows = fallback?.districtsByRegency.get(cleanRegId) || [];
+  return { districts: fbRows, source: fbRows.length > 0 ? 'kepmendagri_file' : 'database' };
+}
+
+export async function getVillagesByDistrictCached(
+  districtId: string,
+): Promise<{ villages: CachedVillage[]; source: 'database' | 'kepmendagri_file' }> {
+  const cleanDistId = districtId.trim();
+  if (!cleanDistId) return { villages: [], source: 'database' };
+
+  const cached = villagesCache.get(cleanDistId);
+  if (cached && Date.now() - cached.loadedAt < REGION_CACHE_TTL_MS) {
+    return { villages: cached.rows, source: 'database' };
+  }
+
+  try {
+    const rows = await db
+      .select({
+        id: villages.id,
+        districtId: villages.districtId,
+        regencyId: villages.regencyId,
+        provinceId: villages.provinceId,
+        name: villages.name,
+      })
+      .from(villages)
+      .where(eq(villages.districtId, cleanDistId))
+      .orderBy(asc(villages.name));
+    if (rows.length > 0) {
+      const cleaned = rows.map((v) => ({ ...v, name: cleanRegionName(v.name) }));
+      setBoundedCache(villagesCache, cleanDistId, cleaned);
+      return { villages: cleaned, source: 'database' };
+    }
+  } catch (err) {
+    console.warn(`[locationService] Gagal membaca villages (${cleanDistId}); memakai fallback resmi.`, err);
+  }
+
+  const fallback = getOfficialRegionFallback();
+  const fbRows = fallback?.villagesByDistrict.get(cleanDistId) || [];
+  return { villages: fbRows, source: fbRows.length > 0 ? 'kepmendagri_file' : 'database' };
 }
 
 export function legacyLocationKeyFromRegencyName(name: string): string {
