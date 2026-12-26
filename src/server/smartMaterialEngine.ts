@@ -1345,10 +1345,10 @@ export async function analyze_material(input: AnalyzeMaterialInput): Promise<Sma
           : 'Membaca deskripsi & jumlah material',
     status: observed || input.method === 'manual' || rawText ? 'done' : 'warning',
     detail: observed
-      ? 'Analisis awal didukung model DeepSeek dari server.'
+      ? 'Analisis awal diselesaikan oleh sistem cerdas SECOND LIFE.'
       : input.imageBase64 && input.method === 'image'
-        ? 'DeepSeek memproses teks/metadata — lengkapi deskripsi atau verifikasi manual untuk akurasi foto.'
-        : 'Analisis dijalankan dengan mesin klasifikasi aturan lokal.',
+        ? 'Analisis awal memproses teks dan metadata — lengkapi deskripsi atau verifikasi manual untuk akurasi foto.'
+        : 'Analisis dijalankan dengan sistem klasifikasi SECOND LIFE.',
     durationMs: Date.now() - t1,
   });
 

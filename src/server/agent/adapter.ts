@@ -110,10 +110,10 @@ export async function callDeepSeekChat(params: {
 }): Promise<DeepSeekChatResult> {
   const cfg = getDeepSeekConfig();
   if (!cfg) {
-    throw new Error(
-      'DEEPSEEK_API_KEY belum dikonfigurasi pada server. Fitur konvensional (inventaris, pencocokan deterministik, agregasi, persetujuan, dan pelacakan) tetap berjalan normal.',
-    );
-  }
+      throw new Error(
+        'Layanan analisis lanjutan sedang tidak tersedia saat ini. Fitur inventaris, pencocokan cerdas, dan pelacakan tetap berjalan normal.',
+      );
+    }
 
   const model = params.modelOverride?.trim() || cfg.model;
   const body: Record<string, unknown> = {
@@ -163,8 +163,9 @@ export async function callDeepSeekChat(params: {
 
         if (!res.ok) {
           const errText = await res.text().catch(() => '');
+          console.warn(`AI upstream error (${res.status}):`, errText.slice(0, 220));
           throw new Error(
-            `DeepSeek API gagal (${res.status}): ${errText.slice(0, 220) || 'Tidak ada detail error.'}`,
+            `Layanan analisis sedang mengalami kendala sementara (${res.status}). Silakan coba lagi sebentar.`,
           );
         }
 
@@ -197,7 +198,7 @@ export async function callDeepSeekChat(params: {
       }
     }
 
-    throw lastError || new Error('DeepSeek API sibuk (batas permintaan paralel).');
+    throw lastError || new Error('Layanan SECOND LIFE AI sedang sibuk. Silakan coba lagi sebentar.');
   });
 }
 
@@ -216,37 +217,37 @@ export function getAgentProviderStatus(): AgentProviderStatus {
     if (isDeepSeek) {
       return {
         mode: 'deepseek',
-        label: `Mode Agen AI Aktif (${cfg.model})`,
-        providerName: 'DeepSeek API',
-        modelName: cfg.model,
+        label: 'SECOND LIFE AI Aktif',
+        providerName: 'SECOND LIFE AI',
+        modelName: null,
         isLlmActive: true,
         isVisionConfigured: false,
         disclaimer:
-          'Jawaban dirangkum dengan bantuan model DeepSeek dari hasil pencarian database nyata. Untuk foto material, pemeriksaan visual langsung tetap diperlukan oleh manusia dan keputusan perubahan data menunggu persetujuanmu.',
+          'Rekomendasi disusun oleh SECOND LIFE AI berdasarkan data yang tersedia. Untuk foto material, pemeriksaan visual langsung tetap diperlukan dan setiap perubahan data menunggu persetujuanmu.',
       };
     }
 
     return {
       mode: 'openai-compatible',
-      label: `Mode Agen AI Aktif (${cfg.model})`,
-      providerName: 'OpenAI-Compatible LLM',
-      modelName: cfg.model,
+      label: 'SECOND LIFE AI Aktif',
+      providerName: 'SECOND LIFE AI',
+      modelName: null,
       isLlmActive: true,
       isVisionConfigured: false,
       disclaimer:
-        'Jawaban dirangkum menggunakan layanan LLM yang dikonfigurasi server dari hasil data nyata. Tindakan penyimpanan tetap memerlukan persetujuanmu.',
+        'Rekomendasi disusun oleh SECOND LIFE AI berdasarkan data yang tersedia. Tindakan penyimpanan tetap memerlukan persetujuanmu.',
     };
   }
 
   return {
     mode: 'rule-based-local',
-    label: 'Mode Aturan Lokal (DeepSeek belum aktif)',
-    providerName: 'Mesin Aturan SECOND LIFE (Menunggu DEEPSEEK_API_KEY)',
+    label: 'SECOND LIFE Intelligent Analysis',
+    providerName: 'SECOND LIFE AI',
     modelName: null,
     isLlmActive: false,
     isVisionConfigured: false,
     disclaimer:
-      'Agen berjalan menggunakan mesin aturan lokal dan query database langsung karena DEEPSEEK_API_KEY belum dikonfigurasi di server. Semua hasil berasal dari database nyata, dan tindakan perubahan data tetap menunggu persetujuanmu.',
+      'Analisis dijalankan oleh sistem pencocokan cerdas SECOND LIFE berdasarkan data yang tersedia. Setiap perubahan data tetap menunggu persetujuanmu.',
   };
 }
 
@@ -263,9 +264,10 @@ export async function generateNaturalAgentReply(input: {
   }
 
   const systemPrompt =
-    'Kamu adalah asisten SECOND LIFE (fokus MVP Samarinda, mendukung seluruh Kalimantan). ' +
+    'Kamu adalah SECOND LIFE AI (fokus MVP Samarinda, mendukung seluruh Kalimantan). ' +
     'Rapikan balasan menjadi Bahasa Indonesia yang natural, ramah, ringkas, dan tidak berlebihan. ' +
     'ATURAN KETAT: Jangan menambah barang, harga, stok, atau fakta baru di luar teks sumber. ' +
+    'Jangan pernah menyebutkan nama model AI, provider, atau API eksternal apa pun. ' +
     'Pertahankan angka, lokasi, dan nama barang persis seperti sumber.';
 
   const userPrompt = [

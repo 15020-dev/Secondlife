@@ -759,7 +759,7 @@ export function CompatibilityScoreView({
                   Ringkasan Second Life AI
                 </p>
                 <span className="text-[11px] font-medium text-[#047857] dark:text-[#6EE7B7]">
-                  · {result.providerLabel} · {result.totalEvaluated} listing dievaluasi
+                  · Compatibility Analysis · {result.totalEvaluated} listing dievaluasi
                 </span>
               </div>
               <p className="text-sm leading-relaxed text-[#172B25] dark:text-[#D1FAE5]">

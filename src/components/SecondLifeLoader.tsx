@@ -22,23 +22,23 @@ const LOADING_MESSAGES: Record<
     story: 'rotate',
   },
   search: {
-    message: 'Lagi mencari barang yang cocok...',
+    message: 'Mencari kecocokan terbaik...',
     story: 'cardboard',
   },
   analyze: {
-    message: 'Sedang melihat barang yang kamu unggah...',
+    message: 'Menganalisis informasi...',
     story: 'fabric',
   },
   save: {
-    message: 'Menyimpan barangmu...',
+    message: 'Menyimpan perubahan...',
     story: 'paper',
   },
   request: {
-    message: 'Sedang menyiapkan permintaanmu...',
+    message: 'Menyiapkan hasil analisis...',
     story: 'bottle',
   },
   dashboard: {
-    message: 'Menyiapkan halamanmu...',
+    message: 'Menyiapkan ruang kerja Second Life...',
     story: 'rotate',
   },
 };

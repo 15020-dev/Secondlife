@@ -17,7 +17,6 @@ import {
   fetchWithAuth,
   sendAgentMessage,
   type AgentItemResult,
-  type AgentProviderStatus,
   type ApiUser,
   type MaterialRecord,
   type SessionConfig,
@@ -98,6 +97,14 @@ function getSpeechCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
+const PROCESSING_MESSAGES = [
+  'Memahami kebutuhan Anda...',
+  'Menganalisis informasi...',
+  'Mencari kecocokan terbaik...',
+  'Menyusun rekomendasi...',
+  'Menyiapkan hasil analisis...',
+];
+
 const SUGGESTED_PROMPTS = [
   {
     text: 'Saya membutuhkan 5 meter kain katun berwarna biru dengan kondisi baik.',
@@ -153,9 +160,7 @@ export function SecondLifeAiDrawer({
   const [messages, setMessages] = useState<DrawerMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
-  const [providerStatus, setProviderStatus] = useState<AgentProviderStatus | null>(
-    null,
-  );
+  const [processingIdx, setProcessingIdx] = useState(0);
   const [agentSessionId, setAgentSessionId] = useState(
     () => `sl-quick-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   );
@@ -168,19 +173,15 @@ export function SecondLifeAiDrawer({
   const sentPresetRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
-    let active = true;
-    fetchWithAuth('/api/public/agent/status')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data?.providerStatus) return;
-        setProviderStatus(data.providerStatus as AgentProviderStatus);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [open]);
+    if (!sending) {
+      setProcessingIdx(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setProcessingIdx((prev) => (prev + 1) % PROCESSING_MESSAGES.length);
+    }, 1800);
+    return () => window.clearInterval(timer);
+  }, [sending]);
 
   useEffect(() => {
     if (!open) return;
@@ -244,10 +245,6 @@ export function SecondLifeAiDrawer({
               activeLocation === 'semua'
                 ? 'Samarinda & Kalimantan'
                 : formatLocationLabel(activeLocation),
-            providerLabel: res.usedLlm
-              ? 'DeepSeek AI · Database Nyata'
-              : 'Pencarian Database Lokal',
-            usedLlm: res.usedLlm,
             items: res.items ?? [],
             compatibilityMatches: res.compatibilityMatches ?? [],
             multiSupplierSuggestion: res.multiSupplierSuggestion ?? null,
@@ -285,8 +282,6 @@ export function SecondLifeAiDrawer({
             timestamp: new Date().toISOString(),
             detectedCategory: data.detectedCategory,
             detectedLocation: data.detectedLocation,
-            providerLabel: data.providerLabel,
-            usedLlm: Boolean(data.usedLlm),
             items: Array.isArray(data.items) ? data.items : [],
             compatibilityMatches: Array.isArray(data.compatibilityMatches)
               ? data.compatibilityMatches
@@ -384,9 +379,7 @@ export function SecondLifeAiDrawer({
 
   if (!open) return null;
 
-  const statusLine = providerStatus?.isLlmActive
-    ? `${providerStatus.providerName} · Siap membantu`
-    : 'Asisten Cerdas · Pencarian Database Nyata';
+  const statusLine = 'Intelligent Assistant · Siap membantu';
 
   const locationDisplay =
     activeLocation === 'semua'
@@ -472,11 +465,8 @@ export function SecondLifeAiDrawer({
                 <p className="text-sm leading-relaxed text-[#3F5951]">
                   Ada yang bisa saya bantu? Temukan produk, layanan, dan peluang yang sesuai dengan kebutuhanmu.
                 </p>
-                <p className="pt-1 text-xs font-semibold text-[#047857]">
+                <p className="pt-1 text-xs font-semibold text-[#047857] dark:text-[#6EE7B7]">
                   Wilayah aktif: {locationDisplay}
-                  {!providerStatus?.isLlmActive && providerStatus && (
-                    <span> · Terhubung ke pencarian database langsung</span>
-                  )}
                 </p>
               </div>
 
@@ -541,10 +531,11 @@ export function SecondLifeAiDrawer({
                     >
                       {!isUser &&
                         !msg.isError &&
-                        (msg.detectedCategory || msg.providerLabel) && (
-                          <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#047857]">
+                        ((msg.detectedCategory && msg.detectedCategory !== 'ALL') ||
+                          msg.detectedLocation) && (
+                          <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#047857] dark:text-[#6EE7B7]">
                             {msg.detectedCategory && msg.detectedCategory !== 'ALL' && (
-                              <span className="font-semibold text-[#064E3B]">
+                              <span className="font-semibold text-[#064E3B] dark:text-[#A7F3D0]">
                                 {msg.detectedCategory === 'TEXTILE'
                                   ? 'Textile'
                                   : msg.detectedCategory === 'ORGANIC'
@@ -556,14 +547,6 @@ export function SecondLifeAiDrawer({
                               msg.detectedCategory !== 'ALL' &&
                               msg.detectedLocation && <span aria-hidden="true">·</span>}
                             {msg.detectedLocation && <span>{msg.detectedLocation}</span>}
-                            {msg.providerLabel && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="text-[#3F5951]">
-                                  {msg.providerLabel}
-                                </span>
-                              </>
-                            )}
                           </div>
                         )}
                       <p className="whitespace-pre-line">{msg.text}</p>
@@ -725,14 +708,17 @@ export function SecondLifeAiDrawer({
               })}
 
               {sending && (
-                <div className="flex items-start">
-                  <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-md border border-[#064E3B]/10 bg-white px-4 py-3 text-xs font-medium text-[#3F5951] shadow-sm">
+                <div className="flex items-start gap-2.5" role="status" aria-live="polite">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#064E3B]/12 bg-gradient-to-br from-[#ECFDF5] to-[#CCFBF1] dark:border-[#99F6E4]/20 dark:from-[#0F3D3E]/70 dark:to-[#064E3B]/60">
+                    <BrandLogo variant="mark" sizeClass="h-5 w-5" loadingSpin />
+                  </div>
+                  <div className="inline-flex items-center gap-2.5 rounded-2xl rounded-bl-md border border-[#0F3D3E]/12 bg-white/95 px-4 py-3 text-xs font-medium text-[#173B37] shadow-[0_6px_18px_rgba(15,61,62,0.06)] backdrop-blur-md dark:border-[#99F6E4]/16 dark:bg-[#0D2B28]/90 dark:text-[#CCFBF1]">
                     <span className="flex items-center gap-1" aria-hidden="true">
-                      <span className="sl-dot-1 h-1.5 w-1.5 rounded-full bg-[#064E3B]" />
-                      <span className="sl-dot-2 h-1.5 w-1.5 rounded-full bg-[#047857]" />
-                      <span className="sl-dot-3 h-1.5 w-1.5 rounded-full bg-[#6EE7B7]" />
+                      <span className="sl-dot-1 h-1.5 w-1.5 rounded-full bg-[#0F3D3E] dark:bg-[#5EEAD4]" />
+                      <span className="sl-dot-2 h-1.5 w-1.5 rounded-full bg-[#047857] dark:bg-[#6EE7B7]" />
+                      <span className="sl-dot-3 h-1.5 w-1.5 rounded-full bg-[#5EEAD4] dark:bg-[#A7F3D0]" />
                     </span>
-                    Mencari data Second Life...
+                    <span>{PROCESSING_MESSAGES[processingIdx]}</span>
                   </div>
                 </div>
               )}
@@ -806,12 +792,6 @@ export function SecondLifeAiDrawer({
               <span className="hidden sm:inline">Kirim</span>
             </button>
           </form>
-
-          {!providerStatus?.isLlmActive && providerStatus && (
-            <p className="mt-2 px-2 text-center text-[11px] leading-snug text-[#3F5951]">
-              Menampilkan hasil pencarian database nyata. Ringkasan cerdas aktif otomatis saat layanan LLM tersedia di server.
-            </p>
-          )}
         </footer>
       </div>
     </div>

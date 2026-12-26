@@ -550,7 +550,7 @@ app.post('/api/public/compatibility/match', resolveUserContext, requireVerifiedE
       hasMissingDataResults: evaluation.hasMissingDataResults,
       aiOverview,
       usedLlm,
-      providerLabel: usedLlm ? providerStatus.label : 'Mesin Skor Deterministik Second Life',
+      providerLabel: usedLlm ? 'SECOND LIFE AI · Compatibility Analysis' : 'SECOND LIFE Compatibility Analysis',
       isLiveDb: true,
     });
   } catch (error) {
@@ -825,8 +825,8 @@ app.post('/api/public/agent/chat', resolveUserContext, requireVerifiedEmail, pub
     res.json({
       reply,
       usedLlm,
-      providerMode: usedLlm ? providerStatus.mode : 'rule-based-local',
-      providerLabel: usedLlm ? providerStatus.label : 'Pencarian Database Lokal',
+      providerMode: 'intelligent-assistant',
+      providerLabel: usedLlm ? 'SECOND LIFE AI · Smart Recommendations' : 'SECOND LIFE Intelligent Search',
       detectedCategory,
       detectedLocation: detectedLocationLabel,
       totalLiveListings: liveRows.length,

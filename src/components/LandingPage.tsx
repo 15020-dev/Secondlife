@@ -74,11 +74,11 @@ const FAQS = [
   },
   {
     q: 'Bagaimana AI menganalisis material?',
-    a: 'Saat pemilik mengunggah foto dan deskripsi, model multimodal Gemini membaca ciri visual dan menyarankan kategori, jenis kain dugaan awal, serta peluang pemanfaatan. Hasil tersebut bukan kepastian laboratorium dan selalu dapat dikoreksi oleh pemilik.',
+    a: 'Saat pemilik mengunggah foto dan deskripsi, sistem analisis cerdas SECOND LIFE membantu mengenali ciri visual dan menyarankan kategori, jenis material dugaan awal, serta peluang pemanfaatan. Hasil tersebut bukan kepastian laboratorium dan selalu dapat dikoreksi oleh pemilik.',
   },
   {
     q: 'Bagaimana cara kerja pencocokan material?',
-    a: 'Pencocokan dilakukan oleh algoritma deterministik di sisi server—bukan oleh LLM secara bebas. Sistem menghitung bobot dari kategori, jenis kain, kondisi, kebersihan, kualitas, lokasi, dan kuantitas, serta menolak penggabungan material yang tidak kompatibel.',
+    a: 'Pencocokan dilakukan oleh sistem Compatibility Analysis terukur yang menghitung bobot dari kategori, jenis material, kondisi, kebersihan, kualitas, lokasi, dan kuantitas, serta menolak penggabungan material yang tidak kompatibel.',
   },
   {
     q: 'Apakah pengguna dapat menolak proposal agen?',
@@ -449,7 +449,7 @@ export function LandingPage({ onOpenAuth, onStartDemo }: LandingPageProps) {
                   Pencocokan Deterministik
                 </h3>
                 <p className="text-sm text-[#69766F] mt-2 leading-relaxed">
-                  Skor transparan 7 kriteria (kategori, jenis kain, kondisi, kebersihan, kualitas, lokasi, kuantitas) tanpa halusinasi LLM.
+                  Skor transparan 7 kriteria (kategori, jenis kain, kondisi, kebersihan, kualitas, lokasi, kuantitas) yang terukur dan dapat ditinjau.
                 </p>
               </div>
 

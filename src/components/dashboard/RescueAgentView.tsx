@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
-  Bot,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -15,12 +14,10 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   XCircle,
 } from 'lucide-react';
 import {
   confirmAgentAction,
-  fetchAgentStatus,
   resetAgentSession,
   sendAgentMessage,
   type AgentConversationState,
@@ -28,7 +25,6 @@ import {
   type AgentItemResult,
   type AgentPendingConfirmation,
   type AgentPlanStep,
-  type AgentProviderStatus,
   type AgentRequestStatusItem,
   type AgentReuseRecommendation,
   type ApiUser,
@@ -43,6 +39,7 @@ import {
   toFriendlyErrorMessage,
   type SupportedLocation,
 } from '../../shared/constants.ts';
+import { BrandLogo } from '../BrandLogo.tsx';
 import { CategoryPlaceholderArt } from '../SketchDoodles.tsx';
 import { SecondLifeInlineLoader } from '../SecondLifeLoader.tsx';
 
@@ -83,6 +80,14 @@ interface ChatMessage {
   followUpSuggestions?: string[];
   isError?: boolean;
 }
+
+const AGENT_PROCESSING_MESSAGES = [
+  'Memahami kebutuhan Anda...',
+  'Menganalisis informasi...',
+  'Mencari kecocokan terbaik...',
+  'Menyusun rekomendasi...',
+  'Menyiapkan hasil analisis...',
+];
 
 const SUGGESTED_QUESTIONS = [
   'Cari barang di sekitarku.',
@@ -499,16 +504,21 @@ export function RescueAgentView({
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
   const [confirmingMsgId, setConfirmingMsgId] = useState<string | null>(null);
-  const [providerStatus, setProviderStatus] = useState<AgentProviderStatus | null>(null);
+  const [processingIdx, setProcessingIdx] = useState(0);
 
   const endOfChatRef = useRef<HTMLDivElement | null>(null);
   const sentInitialGoalRef = useRef<string | null>(null);
 
   useEffect(() => {
-    fetchAgentStatus(session)
-      .then((res) => setProviderStatus(res.providerStatus))
-      .catch(() => undefined);
-  }, [session]);
+    if (!sending) {
+      setProcessingIdx(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setProcessingIdx((prev) => (prev + 1) % AGENT_PROCESSING_MESSAGES.length);
+    }, 1800);
+    return () => window.clearInterval(timer);
+  }, [sending]);
 
   const scrollToBottom = useCallback(() => {
     window.requestAnimationFrame(() => {
@@ -575,9 +585,6 @@ export function RescueAgentView({
           quickActions: res.quickActions,
           followUpSuggestions: res.followUpSuggestions,
         };
-        if (res.providerStatus) {
-          setProviderStatus(res.providerStatus);
-        }
 
         setMessages((prev) => [...prev, agentMsg]);
       } catch (err) {
@@ -760,18 +767,18 @@ export function RescueAgentView({
       {/* Header SECOND LIFE Agent */}
       <div className="sl-dark-forest-panel flex flex-col justify-between gap-4 rounded-3xl p-5 text-white sm:flex-row sm:items-center sm:p-6">
         <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#6EE7B7]/35 bg-[#ECFDF5]/12 text-[#A7F3D0]">
-            <Sparkles className="h-6 w-6" strokeWidth={1.8} />
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#99F6E4]/35 bg-white/95 shadow-sm">
+            <BrandLogo variant="mark" sizeClass="h-8 w-8" />
           </div>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A7F3D0]">
-              {providerStatus?.label || 'Asisten SECOND LIFE'} · Samarinda &amp; Balikpapan
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#99F6E4]">
+              SECOND LIFE AI Agent · Samarinda &amp; Balikpapan
             </p>
             <h1 className="sl-h2 text-white">
               Second Life AI Workspace
             </h1>
-            <p className="mt-1 text-xs leading-relaxed text-[#D1FAE5]/90">
-              Membantu cari barang, cek ketersediaan, memberi ide pemanfaatan, dan menyiapkan permintaan dengan persetujuanmu.
+            <p className="mt-1 text-xs leading-relaxed text-[#CCFBF1]/90">
+              Intelligent analysis, material discovery, smart matching, dan penyusunan rekomendasi dengan persetujuanmu.
             </p>
           </div>
         </div>
@@ -840,8 +847,8 @@ export function RescueAgentView({
 
             return (
               <div key={msg.id} className="flex items-start gap-2.5">
-                <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#064E3B]/14 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#A7F3D0]">
-                  <Bot className="h-4.5 w-4.5" />
+                <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#0F3D3E]/12 bg-gradient-to-br from-[#ECFDF5] to-[#CCFBF1] dark:border-[#99F6E4]/20 dark:from-[#0F3D3E]/80 dark:to-[#064E3B]/60">
+                  <BrandLogo variant="mark" sizeClass="h-5 w-5" />
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-3">
@@ -1101,14 +1108,14 @@ export function RescueAgentView({
 
           {sending && (
             <div className="flex items-start gap-2.5">
-              <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#064E3B]/14 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#A7F3D0]">
-                <Bot className="h-4.5 w-4.5" />
+              <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#0F3D3E]/12 bg-gradient-to-br from-[#ECFDF5] to-[#CCFBF1] dark:border-[#99F6E4]/20 dark:from-[#0F3D3E]/80 dark:to-[#064E3B]/60">
+                <BrandLogo variant="mark" sizeClass="h-5 w-5" loadingSpin />
               </div>
-              <div className="rounded-2xl rounded-tl-sm border border-[#064E3B]/12 bg-white px-4 py-2 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
+              <div className="rounded-2xl rounded-tl-sm border border-[#0F3D3E]/12 bg-white px-4 py-2 dark:border-[#99F6E4]/14 dark:bg-[#0D2B28]">
                 <SecondLifeInlineLoader
                   variant="search"
                   compact
-                  messageOverride="Lagi cek data barang di komunitas..."
+                  messageOverride={AGENT_PROCESSING_MESSAGES[processingIdx]}
                 />
               </div>
             </div>
@@ -1145,7 +1152,7 @@ export function RescueAgentView({
             </button>
           </div>
           <p className="mt-2 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
-            Berjalan lokal menggunakan pencarian berbasis aturan langsung ke database komunitas. Setiap permintaan butuh konfirmasimu sebelum dikirim.
+            SECOND LIFE AI menyusun rekomendasi berdasarkan data komunitas. Setiap permintaan tetap menunggu konfirmasimu sebelum dikirim.
           </p>
         </form>
       </div>

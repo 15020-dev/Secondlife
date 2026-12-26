@@ -980,7 +980,7 @@ export async function runRescueAgentLoop(params: {
   const cfg = getDeepSeekConfig();
   if (!cfg) {
     throw new Error(
-      'DEEPSEEK_API_KEY belum dikonfigurasi pada server. Silakan gunakan mode chat reguler (aturan lokal) atau tambahkan DEEPSEEK_API_KEY pada konfigurasi server.',
+      'Layanan perencanaan lanjutan sedang tidak tersedia saat ini. Silakan gunakan pencarian cerdas SECOND LIFE AI.',
     );
   }
   const model = cfg.model;
@@ -1019,7 +1019,7 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
 
   params.emit({
     type: 'stage',
-    data: { stage: 'Memahami Permintaan', detail: `Menyiapkan perencanaan multi-langkah dengan DeepSeek (${model}).` },
+    data: { stage: 'Memahami Permintaan', detail: 'Menyiapkan rencana analisis dan pencocokan cerdas...' },
   });
 
   const deepSeekTools = AGENT_TOOLS_DECLARATIONS.map((t) => ({
@@ -1060,11 +1060,11 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
       const finalText = response.content || 'Proses analisis selesai.';
       params.emit({
         type: 'message',
-        data: { text: finalText, model: response.model || model, createdProposalId },
+        data: { text: finalText, createdProposalId },
       });
       params.emit({
         type: 'done',
-        data: { sessionId, createdProposalId, model: response.model || model },
+        data: { sessionId, createdProposalId },
       });
       return { sessionId, finalText, createdProposalId, model: response.model || model };
     }
@@ -1155,11 +1155,11 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
   const fallbackMsg = 'Agen telah mencapai batas langkah eksekusi. Silakan tinjau hasil alat dan proposal yang telah dibuat.';
   params.emit({
     type: 'message',
-    data: { text: fallbackMsg, model, createdProposalId },
+    data: { text: fallbackMsg, createdProposalId },
   });
   params.emit({
     type: 'done',
-    data: { sessionId, createdProposalId, model },
+    data: { sessionId, createdProposalId },
   });
   return { sessionId, finalText: fallbackMsg, createdProposalId, model };
 }

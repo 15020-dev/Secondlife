@@ -610,7 +610,11 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                       <tr key={l.id}>
                         <td className="px-4 py-3 whitespace-nowrap font-semibold text-[#3F5951] dark:text-[#A7D3C5]">{formatDateTimeId(l.createdAt)}</td>
                         <td className="px-4 py-3 font-mono font-bold text-[#064E3B] dark:text-[#6EE7B7]">{l.toolName}</td>
-                        <td className="px-4 py-3 font-medium dark:text-[#B4CDC6]">{l.providerMode}</td>
+                        <td className="px-4 py-3 font-medium dark:text-[#B4CDC6]">
+                          {l.providerMode === 'rule-based-local'
+                            ? 'Intelligent Analysis'
+                            : 'AI Agent'}
+                        </td>
                         <td className="px-4 py-3 font-mono tabular-nums dark:text-[#ECFDF5]">{l.durationMs} ms</td>
                         <td className="px-4 py-3 font-semibold dark:text-[#ECFDF5]">{l.userName || '—'}</td>
                         <td className="px-4 py-3 font-bold dark:text-[#ECFDF5]">{l.status}</td>

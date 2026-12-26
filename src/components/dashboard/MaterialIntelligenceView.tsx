@@ -719,7 +719,7 @@ export function MaterialIntelligenceView({
               {analyzing ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Menjalankan Analisis Backend...
+                  Menganalisis Material...
                 </>
               ) : (
                 <>
@@ -741,7 +741,7 @@ export function MaterialIntelligenceView({
                   Siap Memilah Materialmu
                 </h2>
                 <p className="max-w-md text-xs font-medium leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
-                  Masukkan deskripsi barang, unggah foto, atau pilih kategori manual. Sistem akan memproses 7 langkah backend nyata untuk menentukan jenis, keamanan, kelas pemilahan, rekomendasi, dan kandidat pencocokan di Samarinda/Balikpapan.
+                  Masukkan deskripsi barang, unggah foto, atau pilih kategori manual. SECOND LIFE AI akan membantu mengidentifikasi jenis, keamanan, kelas pemilahan, rekomendasi, dan kandidat kecocokan di sekitarmu.
                 </p>
               </div>
             )}
@@ -754,10 +754,10 @@ export function MaterialIntelligenceView({
                 />
                 <BrandLogo variant="mark" sizeClass="h-14 w-14" loadingSpin />
                 <p className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">
-                  Sedang menganalisis material...
+                  Menganalisis informasi material...
                 </p>
                 <p className="max-w-sm text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-                  Menjalankan klasifikasi, pengecekan keamanan khusus, dan penyusunan rekomendasi dari database nyata.
+                  Menyiapkan hasil analisis, pengecekan keamanan khusus, dan menyusun rekomendasi terbaik.
                 </p>
                 <div className="relative h-1.5 w-48 overflow-hidden rounded-full bg-[#D1FAE5] dark:bg-[#123128]">
                   <div className="sl-progress-runner absolute inset-y-0 left-0 w-2/5 rounded-full bg-[#047857]" />
@@ -775,7 +775,7 @@ export function MaterialIntelligenceView({
                   >
                     <div>
                       <p className="text-[11px] font-semibold tracking-wider uppercase opacity-90">
-                        Hasil Pemilahan ({activeResult.providerUsed === 'deepseek' ? 'DeepSeek + Aturan' : 'Aturan Lokal'})
+                        Hasil Pemilahan · Intelligent Analysis
                       </p>
                       <h2 className="font-heading text-xl font-bold leading-snug sm:text-2xl">
                         {activeSortDef.label}
@@ -1054,7 +1054,7 @@ export function MaterialIntelligenceView({
                     {activeResult.trace && activeResult.trace.length > 0 && (
                       <details className="rounded-xl border border-[#064E3B]/14 bg-white p-3 dark:border-[#A7F3D0]/16 dark:bg-[#092019]">
                         <summary className="cursor-pointer text-xs font-bold text-[#172B25] dark:text-[#ECFDF5]">
-                          Lihat Langkah Proses Backend Nyata ({activeResult.trace.length} langkah)
+                          Lihat Tahapan Analisis ({activeResult.trace.length} langkah)
                         </summary>
                         <ol className="mt-2 space-y-1.5 text-[11px]">
                           {activeResult.trace.map((st) => (

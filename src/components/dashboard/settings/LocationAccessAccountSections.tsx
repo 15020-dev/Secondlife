@@ -41,7 +41,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Bagaimana cara kerja AI Rescue Agent?',
-    a: 'Agen mencari material, menghitung kecocokan, dan menyusun rekomendasi pemanfaatan dari database nyata. Jika API key LLM belum dikonfigurasi, agen berjalan dalam mode aturan lokal dan selalu meminta persetujuanmu sebelum menyimpan perubahan.',
+    a: 'SECOND LIFE AI membantu mencari material, menghitung kecocokan, dan menyusun rekomendasi pemanfaatan secara cerdas. Setiap perubahan data selalu meminta persetujuanmu sebelum disimpan.',
   },
   {
     q: 'Bagaimana lokasi perangkat saya disimpan?',

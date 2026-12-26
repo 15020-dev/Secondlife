@@ -38,13 +38,13 @@ export async function analyzeMaterialWithAI(params: {
   const cfg = getDeepSeekConfig();
   if (!cfg) {
     throw new Error(
-      'DEEPSEEK_API_KEY belum dikonfigurasi pada server. Fitur konvensional (inventaris, pencocokan deterministik, agregasi, persetujuan, dan pelacakan) tetap berjalan normal.',
+      'Layanan analisis lanjutan sedang tidak tersedia saat ini. Fitur inventaris, pencocokan cerdas, dan pelacakan tetap berjalan normal.',
     );
   }
 
   const hasImage = Boolean(params.imageBase64 && params.imageMimeType);
 
-  const systemInstruction = `Anda adalah modul Analisis Material AI pada platform SECOND LIFE — Material Rescue Agent.
+  const systemInstruction = `Anda adalah modul Analisis Material AI pada platform SECOND LIFE.
 Tugas Anda: membantu identifikasi awal material berdasarkan metadata/deskripsi dalam Bahasa Indonesia yang jelas, objektif, dan jujur.
 
 Aturan ketat:
@@ -52,7 +52,7 @@ Aturan ketat:
 2. JANGAN menyatakan komposisi serat atau jenis polimer sebagai fakta pasti.
 3. JANGAN menyatakan kualitas atau kebersihan sudah terverifikasi.
 4. Jelaskan informasi yang masih kurang dan perlu dikonfirmasi oleh manusia.
-5. Model DeepSeek saat ini hanya memproses teks/metadata (tidak mengamati piksel foto mentah). Jika ada foto terlampir, sebutkan dengan jujur bahwa verifikasi visual tetap perlu dilakukan manusia.
+5. Jangan pernah menyebutkan nama model, provider, atau API eksternal apa pun. Analisis saat ini memproses teks/metadata (tidak mengamati piksel foto mentah). Jika ada foto terlampir, sebutkan dengan jujur bahwa verifikasi visual tetap perlu dilakukan secara langsung.
 6. Selalu gunakan Bahasa Indonesia profesional. Hindari hiperbola.
 7. Berikan 3 sampai 4 rekomendasi jalur pemanfaatan yang realistis (contoh: patchwork, pouch, tote bag, aksesoris tekstil).
 8. WAJIB balas HANYA dalam format JSON valid dengan kunci:
@@ -75,7 +75,7 @@ Aturan ketat:
 - Deskripsi tambahan: ${params.description || '(tidak ada)'}
 - Status foto: ${
     hasImage
-      ? 'Pengguna melampirkan foto, namun model DeepSeek hanya memproses metadata/deskripsi teks. Cantumkan kebutuhan pemeriksaan foto manual oleh pemilik pada missingInfo.'
+      ? 'Pengguna melampirkan foto, namun analisis awal hanya memproses metadata/deskripsi teks. Cantumkan kebutuhan pemeriksaan foto manual oleh pemilik pada missingInfo.'
       : 'Tidak ada foto yang dilampirkan; cantumkan saran melampirkan foto asli pada missingInfo.'
   }`;
 
@@ -90,14 +90,14 @@ Aturan ketat:
   });
 
   if (!result.content) {
-    throw new Error('Model DeepSeek tidak mengembalikan keluaran analisis. Silakan coba lagi.');
+    throw new Error('SECOND LIFE AI belum menghasilkan keluaran analisis. Silakan coba lagi.');
   }
 
   let parsed: Partial<Omit<MaterialAnalysisOutput, 'thinkingSummary' | 'modelUsed'>>;
   try {
     parsed = JSON.parse(result.content);
   } catch {
-    throw new Error('Format hasil analisis DeepSeek tidak dapat dibaca. Silakan ulangi analisis.');
+    throw new Error('Format hasil analisis belum dapat dibaca. Silakan ulangi analisis.');
   }
 
   const missingInfo = Array.isArray(parsed.missingInfo)
@@ -105,7 +105,7 @@ Aturan ketat:
     : [];
   if (hasImage && !missingInfo.some((m) => m.toLowerCase().includes('foto') || m.toLowerCase().includes('visual'))) {
     missingInfo.unshift(
-      'Foto dilampirkan, namun analisis DeepSeek berbasis teks/metadata — harap verifikasi visual secara langsung.',
+      'Foto dilampirkan, namun analisis awal berbasis teks/metadata — harap verifikasi visual secara langsung.',
     );
   }
 
@@ -123,7 +123,7 @@ Aturan ketat:
     missingInfo,
     verificationNotes:
       parsed.verificationNotes ||
-      'Hasil ini bersifat identifikasi awal berbasis metadata menggunakan DeepSeek dan wajib dikonfirmasi oleh pemilik material.',
+      'Hasil ini bersifat identifikasi awal berbasis metadata oleh SECOND LIFE AI dan wajib dikonfirmasi oleh pemilik material.',
     thinkingSummary: result.reasoningContent,
     modelUsed: result.model || cfg.model,
   };
