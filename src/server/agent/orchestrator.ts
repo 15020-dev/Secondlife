@@ -1,8 +1,9 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import { approvalRequests, materialRequests, materials, serviceLocations, users } from '../../db/schema.ts';
 import type { AppUser } from '../../middleware/auth.ts';
-import { getRegionDirectoryCache, parseKalimantanLocationsFromText } from '../locationService.ts';
+import { getRegionDirectoryCache, parseIndonesianLocationsFromText } from '../locationService.ts';
+import { computeStraightLineDistanceKm, formatStraightLineDistanceNote } from '../../shared/locationUtils.ts';
 import { writeAuditLog } from '../productionHelpers.ts';
 import {
   clearAgentSessionState,
@@ -125,7 +126,7 @@ export async function runOrchestratedAgent(params: {
       });
       baseResult.executedSteps.push({
         stepNumber: baseResult.executedSteps.length + 1,
-        label: 'Menghitung skor kecocokan material di Pulau Kalimantan',
+        label: 'Menghitung skor kecocokan material di seluruh Indonesia',
         toolName: 'match_materials',
         status: 'done',
         detail: `${matchRes.compatibleResults.length + matchRes.rejectedResults.length} listing dievaluasi secara deterministik (${matchRes.compatibleResults.length} cocok).`,
@@ -136,27 +137,36 @@ export async function runOrchestratedAgent(params: {
     }
   }
 
-  // Real DB-backed Pulau Kalimantan 5-province regional query & comparison handler
+  // Real DB-backed Indonesia 38-province regional query & comparison handler
   try {
-    const kalIntent = await parseKalimantanLocationsFromText(params.message);
-    if (kalIntent.scope !== 'unspecified') {
+    const idIntent = await parseIndonesianLocationsFromText(params.message);
+    if (idIntent.scope !== 'unspecified') {
       const regStart = Date.now();
       const cache = await getRegionDirectoryCache();
-      const provMap = new Map(cache.provinces.map((p) => [p.id, p.name]));
-      const regMap = new Map(cache.regencies.map((r) => [r.id, r.name]));
+      const provMap = new Map(cache.provinces.map((p) => [p.id, p]));
+      const regMap = new Map(cache.regencies.map((r) => [r.id, r]));
 
       const matConds = [eq(materials.isDemo, false), eq(materials.isDraft, false), eq(materials.availabilityStatus, 'available')];
       const reqConds = [eq(materialRequests.isDemo, false), eq(materialRequests.status, 'open')];
       const svcConds = [eq(serviceLocations.verificationStatus, 'verified'), eq(serviceLocations.isActive, true)];
 
-      if (kalIntent.regencyIds.length > 0) {
-        matConds.push(inArray(materials.regencyId, kalIntent.regencyIds));
-        reqConds.push(inArray(materialRequests.regencyId, kalIntent.regencyIds));
-        svcConds.push(inArray(serviceLocations.regencyId, kalIntent.regencyIds));
-      } else if (kalIntent.scope === 'province' && kalIntent.provinceIds.length > 0) {
-        matConds.push(inArray(materials.provinceId, kalIntent.provinceIds));
-        reqConds.push(inArray(materialRequests.provinceId, kalIntent.provinceIds));
-        svcConds.push(inArray(serviceLocations.provinceId, kalIntent.provinceIds));
+      const coveredProvIds = new Set(
+        idIntent.regencyIds.map((rid) => regMap.get(rid)?.provinceId).filter((x): x is string => Boolean(x)),
+      );
+      const extraProvIds = idIntent.provinceIds.filter((pid) => !coveredProvIds.has(pid));
+
+      if (idIntent.regencyIds.length > 0 && extraProvIds.length > 0) {
+        matConds.push(or(inArray(materials.regencyId, idIntent.regencyIds), inArray(materials.provinceId, extraProvIds))!);
+        reqConds.push(or(inArray(materialRequests.regencyId, idIntent.regencyIds), inArray(materialRequests.provinceId, extraProvIds))!);
+        svcConds.push(or(inArray(serviceLocations.regencyId, idIntent.regencyIds), inArray(serviceLocations.provinceId, extraProvIds))!);
+      } else if (idIntent.regencyIds.length > 0) {
+        matConds.push(inArray(materials.regencyId, idIntent.regencyIds));
+        reqConds.push(inArray(materialRequests.regencyId, idIntent.regencyIds));
+        svcConds.push(inArray(serviceLocations.regencyId, idIntent.regencyIds));
+      } else if ((idIntent.scope === 'province' || idIntent.scope === 'all_kalimantan') && idIntent.provinceIds.length > 0) {
+        matConds.push(inArray(materials.provinceId, idIntent.provinceIds));
+        reqConds.push(inArray(materialRequests.provinceId, idIntent.provinceIds));
+        svcConds.push(inArray(serviceLocations.provinceId, idIntent.provinceIds));
       }
 
       const [matchedMats, matchedReqs, matchedSvcs] = await Promise.all([
@@ -173,26 +183,60 @@ export async function runOrchestratedAgent(params: {
         : matchedMats;
 
       let regionalNote = '';
-      if (kalIntent.scope === 'multi_regency' && kalIntent.isComparisonQuery) {
-        const lines = kalIntent.regencyIds.map((rid) => {
-          const name = regMap.get(rid) || rid;
+      if (idIntent.scope === 'multi_regency' && (idIntent.isComparisonQuery || idIntent.regencyIds.length + extraProvIds.length >= 2)) {
+        const regLines = idIntent.regencyIds.map((rid) => {
+          const rObj = regMap.get(rid);
+          const name = rObj?.name || rid;
           const mats = kwMats.filter((m) => m.regencyId === rid);
           const reqs = matchedReqs.filter((r) => r.regencyId === rid);
           const svcs = matchedSvcs.filter((s) => s.regencyId === rid);
           const topList = mats.slice(0, 3).map((m) => `${m.name} (${m.quantity} ${m.unit})`).join(', ');
-          return `• **${name}**: ${mats.length} material tersedia${topList ? ` [${topList}]` : ''}, ${reqs.length} kebutuhan terbuka, ${svcs.length} fasilitas terverifikasi.`;
+          return {
+            name,
+            coord: rObj ? { latitude: rObj.latitude, longitude: rObj.longitude } : null,
+            line: `• **${name}**: ${mats.length} material tersedia${topList ? ` [${topList}]` : ''}, ${reqs.length} kebutuhan terbuka, ${svcs.length} fasilitas terverifikasi.`,
+          };
         });
-        regionalNote = `\n\n**Perbandingan Wilayah Kalimantan (Data Asli Database):**\n${lines.join('\n')}`;
-      } else if (kalIntent.scope === 'province' || kalIntent.scope === 'regency' || kalIntent.scope === 'all_kalimantan') {
-        const areaLabel = kalIntent.matchedLabels.join(', ');
-        const sample = kwMats.slice(0, 4).map((m) => `${m.name} (${m.quantity} ${m.unit}, ${regMap.get(m.regencyId || '') || m.location})`).join('; ');
+        const provLines = extraProvIds.map((pid) => {
+          const pObj = provMap.get(pid);
+          const name = pObj?.name || pid;
+          const mats = kwMats.filter((m) => m.provinceId === pid);
+          const reqs = matchedReqs.filter((r) => r.provinceId === pid);
+          const svcs = matchedSvcs.filter((s) => s.provinceId === pid);
+          const topList = mats.slice(0, 3).map((m) => `${m.name} (${m.quantity} ${m.unit})`).join(', ');
+          return {
+            name,
+            coord: pObj ? { latitude: pObj.latitude, longitude: pObj.longitude } : null,
+            line: `• **${name}**: ${mats.length} material tersedia${topList ? ` [${topList}]` : ''}, ${reqs.length} kebutuhan terbuka, ${svcs.length} fasilitas terverifikasi.`,
+          };
+        });
+        const allRegionPoints = [...regLines, ...provLines];
+        let distNote = '';
+        if (allRegionPoints.length >= 2) {
+          const km = computeStraightLineDistanceKm(allRegionPoints[0].coord, allRegionPoints[1].coord);
+          if (km !== null) {
+            distNote = `\n• Estimasi jarak antar pusat wilayah (${allRegionPoints[0].name} ↔ ${allRegionPoints[1].name}): **${formatStraightLineDistanceNote(km)}**.`;
+          }
+        }
+        regionalNote = `\n\n**Perbandingan Wilayah Indonesia (Data Asli Database):**\n${allRegionPoints.map((x) => x.line).join('\n')}${distNote}`;
+      } else if (
+        idIntent.scope === 'province' ||
+        idIntent.scope === 'regency' ||
+        idIntent.scope === 'all_kalimantan' ||
+        idIntent.scope === 'all_indonesia'
+      ) {
+        const areaLabel = idIntent.matchedLabels.join(', ');
+        const sample = kwMats
+          .slice(0, 4)
+          .map((m) => `${m.name} (${m.quantity} ${m.unit}, ${regMap.get(m.regencyId || '')?.name || m.location})`)
+          .join('; ');
         const provLabel =
-          kalIntent.scope === 'regency' && kalIntent.provinceIds[0]
-            ? ` (${provMap.get(kalIntent.provinceIds[0]) || ''})`
+          idIntent.scope === 'regency' && idIntent.provinceIds[0]
+            ? ` (${provMap.get(idIntent.provinceIds[0])?.name || ''})`
             : '';
         regionalNote = `\n\n**Ringkasan Wilayah ${areaLabel}${provLabel} (Data Asli Database):**\n• Material tersedia: **${kwMats.length}**${sample ? ` — ${sample}` : ' (belum ada listing aktif di wilayah ini)'}.\n• Kebutuhan komunitas terbuka: **${matchedReqs.length}**.\n• Fasilitas pengolahan/jasa terverifikasi: **${matchedSvcs.length}**.`;
-        if (kwMats.length === 0 && kalIntent.scope !== 'all_kalimantan') {
-          regionalNote += `\n• Saran: Kamu dapat memperluas pencarian ke **Seluruh Pulau Kalimantan** atau menambahkan listing/kebutuhan pertama di ${areaLabel}.`;
+        if (kwMats.length === 0 && idIntent.scope !== 'all_indonesia') {
+          regionalNote += `\n• Saran: Kamu dapat memperluas pencarian ke **Seluruh Indonesia** atau menambahkan listing/kebutuhan pertama di ${areaLabel}.`;
         }
       }
 
@@ -208,9 +252,9 @@ export async function runOrchestratedAgent(params: {
         providerMode: providerStatus.mode,
         toolName: 'filter_by_location',
         inputSummary: {
-          scope: kalIntent.scope,
-          regions: kalIntent.matchedLabels,
-          isComparisonQuery: kalIntent.isComparisonQuery,
+          scope: idIntent.scope,
+          regions: idIntent.matchedLabels,
+          isComparisonQuery: idIntent.isComparisonQuery,
         },
         outputSummary: {
           materialsFound: kwMats.length,
@@ -222,7 +266,7 @@ export async function runOrchestratedAgent(params: {
       });
       baseResult.executedSteps.push({
         stepNumber: stepNo,
-        label: `Memeriksa data wilayah ${kalIntent.matchedLabels.join(', ')}`,
+        label: `Memeriksa data wilayah ${idIntent.matchedLabels.join(', ')}`,
         toolName: 'filter_by_location',
         status: 'done',
         detail: `${kwMats.length} material, ${matchedReqs.length} kebutuhan terbuka, ${matchedSvcs.length} fasilitas terverifikasi.`,
@@ -230,7 +274,7 @@ export async function runOrchestratedAgent(params: {
       });
     }
   } catch (err) {
-    console.warn('Kalimantan regional agent lookup skipped:', err);
+    console.warn('Indonesian regional agent lookup skipped:', err);
   }
 
   // Smart Material Sorting multi-step plan when user describes material(s) to classify/repurpose
@@ -246,7 +290,7 @@ export async function runOrchestratedAgent(params: {
       const smartResult = await analyze_material({
         method: 'text',
         text: params.message,
-        location: params.user.regencyId || params.user.location || 'samarinda',
+        location: params.user.regencyId || params.user.location || 'semua',
       });
       const matchRes = smartResult.specialHandlingFlag
         ? null

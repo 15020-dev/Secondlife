@@ -25,7 +25,9 @@ import {
   type DeepSeekChatMessage,
 } from './agent/adapter.ts';
 import type { AppUser } from '../middleware/auth.ts';
-import { formatLocationLabel, normalizeLocation, type SupportedLocation } from '../shared/constants.ts';
+import { formatLocationLabel, normalizeLocation } from '../shared/constants.ts';
+import { computeStraightLineDistanceKm, formatStraightLineDistanceNote } from '../shared/locationUtils.ts';
+import { getRegionDirectoryCache, parseIndonesianLocationsFromText } from './locationService.ts';
 
 export interface AgentStreamEvent {
   type:
@@ -45,7 +47,7 @@ const AGENT_TOOLS_DECLARATIONS = [
     type: 'function' as const,
     name: 'search_material_inventory',
     description:
-      'Mencari barang, material sisa (ITEMS), makanan layak/organik (FOOD), atau jasa daur ulang (SERVICE) yang tersedia di basis data SECOND LIFE. Mendukung filter grup, kategori, jenis bahan, kata kunci, jumlah minimum, kondisi, kebersihan, dan lokasi umum.',
+      'Mencari barang, material sisa (ITEMS), makanan layak/organik (FOOD), atau jasa daur ulang (SERVICE) yang tersedia di seluruh Indonesia pada basis data SECOND LIFE. Mendukung filter grup, kategori, jenis bahan, kata kunci, jumlah minimum, kondisi, kebersihan, dan wilayah (kota/kabupaten atau provinsi di Indonesia).',
     parameters: {
       type: 'object',
       properties: {
@@ -55,7 +57,7 @@ const AGENT_TOOLS_DECLARATIONS = [
         material_type: { type: 'string', description: 'Jenis bahan (opsional, misal: Katun, Denim, Kardus).' },
         min_quantity: { type: 'number', description: 'Jumlah minimum (opsional).' },
         cleanliness: { type: 'string', description: 'Filter kebersihan (opsional, misal: Bersih & Siap Pakai).' },
-        location: { type: 'string', description: 'Filter wilayah yang didukung saja: samarinda atau balikpapan (opsional).' },
+        location: { type: 'string', description: 'Filter kota/kabupaten atau provinsi di Indonesia (opsional, misal: Surabaya, Bandung, Bali, Jakarta, Samarinda, atau "semua").' },
       },
     },
   },
@@ -231,6 +233,8 @@ async function fetchScopedMaterials(isDemo: boolean) {
       cleanliness: materials.cleanliness,
       qualityGrade: materials.qualityGrade,
       location: materials.location,
+      provinceId: materials.provinceId,
+      regencyId: materials.regencyId,
       availabilityStatus: materials.availabilityStatus,
       verificationStatus: materials.verificationStatus,
       imageUrl: materials.imageUrl,
@@ -293,37 +297,40 @@ export async function executeAgentTool(
     switch (toolName) {
       case 'search_material_inventory': {
         const all = await fetchScopedMaterials(ctx.isDemo);
+        const regionCache = await getRegionDirectoryCache();
+        const regCoordMap = new Map(regionCache.regencies.map((r) => [r.id, r]));
+        const provCoordMap = new Map(regionCache.provinces.map((p) => [p.id, p]));
+
         const groupFilter = String(args['listing_group'] || '').trim().toUpperCase();
         const keywordFilter = String(args['keyword'] || '').trim().toLowerCase();
         const catFilter = String(args['category'] || '').trim().toLowerCase();
         const typeFilter = String(args['material_type'] || '').trim().toLowerCase();
         const cleanFilter = String(args['cleanliness'] || '').trim().toLowerCase();
-        const rawLocFilter = String(args['location'] || '').trim().toLowerCase();
-        const isAllLoc = !rawLocFilter || rawLocFilter === 'semua' || rawLocFilter === 'semua lokasi';
-        const locFilter: SupportedLocation | null = isAllLoc ? null : normalizeLocation(rawLocFilter);
+        const rawLocFilter = String(args['location'] || '').trim();
+        const rawLocLower = rawLocFilter.toLowerCase();
+        const isAllLoc =
+          !rawLocLower ||
+          rawLocLower === 'semua' ||
+          rawLocLower === 'semua lokasi' ||
+          rawLocLower === 'indonesia' ||
+          rawLocLower === 'all_indonesia' ||
+          rawLocLower === 'seluruh indonesia';
         const minQty = Number(args['min_quantity'] || 0);
 
-        if (!isAllLoc && !locFilter) {
-          const out = {
-            total_ditemukan: 0,
-            total_berat_tersedia: 0,
-            wilayah_tidak_didukung: true,
-            wilayah_tersedia: ['Samarinda', 'Balikpapan'],
-            materials: [],
-            catatan:
-              `Saat ini SECOND LIFE hanya melayani wilayah Samarinda dan Balikpapan, Kalimantan Timur. Wilayah "${args['location']}" belum tersedia. Tawarkan untuk mencari barang di Samarinda atau Balikpapan.`,
-          };
-          await logToolActivity({
-            userId: ctx.user.id,
-            sessionId: ctx.sessionId,
-            stepOrder: ctx.stepOrder,
-            toolName,
-            action: 'Menolak pencarian di luar wilayah Samarinda & Balikpapan',
-            argsSummary: args,
-            resultSummary: { total_ditemukan: 0, wilayah_tidak_didukung: true },
-            status: 'completed',
-          });
-          return { output: out, status: 'completed' };
+        const parsedLocIntent = isAllLoc
+          ? null
+          : await parseIndonesianLocationsFromText(rawLocFilter);
+        const normFallbackLoc = isAllLoc ? null : normalizeLocation(rawLocFilter);
+
+        let originPoint: { latitude: number | null; longitude: number | null } | null = null;
+        if (parsedLocIntent?.regencyIds[0]) {
+          originPoint = regCoordMap.get(parsedLocIntent.regencyIds[0]) ?? null;
+        } else if (parsedLocIntent?.provinceIds[0]) {
+          originPoint = provCoordMap.get(parsedLocIntent.provinceIds[0]) ?? null;
+        } else if (rawLocLower && /^\d{2}\.\d{2}$/.test(rawLocLower)) {
+          originPoint = regCoordMap.get(rawLocLower) ?? null;
+        } else if (rawLocLower && /^\d{2}$/.test(rawLocLower)) {
+          originPoint = provCoordMap.get(rawLocLower) ?? null;
         }
 
         const matchesNonLocationFilters = (m: (typeof all)[number]) => {
@@ -344,68 +351,92 @@ export async function executeAgentTool(
           return true;
         };
 
-        const toSummary = (m: (typeof all)[number]) => ({
-          material_id: m.id,
-          name: m.name,
-          listing_group: m.listingGroup,
-          item_status: m.itemStatus,
-          owner: m.ownerOrg || m.ownerName,
-          category: m.category,
-          material_type: m.materialType,
-          quantity: m.quantity,
-          unit: m.unit,
-          is_free: m.isFree,
-          price_amount: m.priceAmount,
-          distance_label: m.distanceLabel,
-          handling_rule: m.handlingRule,
-          condition: m.condition,
-          cleanliness: m.cleanliness,
-          quality_grade: m.qualityGrade,
-          location: formatLocationLabel(m.location),
-          availability_status: m.availabilityStatus,
-        });
+        const matchesRequestedLocation = (m: (typeof all)[number]) => {
+          if (isAllLoc) return true;
+          if (parsedLocIntent && parsedLocIntent.scope === 'all_indonesia') return true;
+          if (parsedLocIntent && parsedLocIntent.regencyIds.length > 0) {
+            if (m.regencyId && parsedLocIntent.regencyIds.includes(m.regencyId)) return true;
+          }
+          if (parsedLocIntent && parsedLocIntent.provinceIds.length > 0 && parsedLocIntent.regencyIds.length === 0) {
+            if (m.provinceId && parsedLocIntent.provinceIds.includes(m.provinceId)) return true;
+          }
+          if (/^\d{2}\.\d{2}$/.test(rawLocLower) && m.regencyId === rawLocLower) return true;
+          if (/^\d{2}$/.test(rawLocLower) && m.provinceId === rawLocLower) return true;
+          const itemLocNorm = (normalizeLocation(m.location) || m.location || '').toLowerCase();
+          const regName = (m.regencyId ? regCoordMap.get(m.regencyId)?.name : '') || '';
+          const provName = (m.provinceId ? provCoordMap.get(m.provinceId)?.name : '') || '';
+          if (normFallbackLoc && (itemLocNorm === normFallbackLoc || itemLocNorm.includes(normFallbackLoc))) return true;
+          if (rawLocLower && (`${regName} ${provName} ${m.location}`.toLowerCase().includes(rawLocLower))) return true;
+          return false;
+        };
 
-        const baseMatches = all.filter((m) => {
-          const itemLoc = normalizeLocation(m.location);
-          if (!itemLoc) return false;
-          return matchesNonLocationFilters(m);
-        });
+        const toSummary = (m: (typeof all)[number]) => {
+          const itemReg = m.regencyId ? regCoordMap.get(m.regencyId) : undefined;
+          const itemProv = m.provinceId ? provCoordMap.get(m.provinceId) : undefined;
+          const targetPt = itemReg ?? itemProv ?? null;
+          const distKm = originPoint ? computeStraightLineDistanceKm(originPoint, targetPt) : null;
+          return {
+            material_id: m.id,
+            name: m.name,
+            listing_group: m.listingGroup,
+            item_status: m.itemStatus,
+            owner: m.ownerOrg || m.ownerName,
+            category: m.category,
+            material_type: m.materialType,
+            quantity: m.quantity,
+            unit: m.unit,
+            is_free: m.isFree,
+            price_amount: m.priceAmount,
+            distance_label: m.distanceLabel,
+            jarak_garis_lurus_km: distKm,
+            catatan_jarak: distKm !== null ? formatStraightLineDistanceNote(distKm) : null,
+            handling_rule: m.handlingRule,
+            condition: m.condition,
+            cleanliness: m.cleanliness,
+            quality_grade: m.qualityGrade,
+            location: itemReg
+              ? `${itemReg.name}${itemProv ? `, ${itemProv.name}` : ''}`
+              : formatLocationLabel(m.location),
+            availability_status: m.availabilityStatus,
+          };
+        };
 
-        const filtered = locFilter
-          ? baseMatches.filter((m) => normalizeLocation(m.location) === locFilter)
-          : baseMatches;
-
+        const baseMatches = all.filter(matchesNonLocationFilters);
+        const filtered = isAllLoc ? baseMatches : baseMatches.filter(matchesRequestedLocation);
         const summaryItems = filtered.map(toSummary);
 
-        // Jika di kota yang diminta kosong, cek kota satunya (Samarinda <-> Balikpapan) sebagai saran jujur
-        let saranKotaLain: {
-          kota: string;
-          total_ditemukan: number;
+        const requestedLabel = isAllLoc
+          ? 'Seluruh Indonesia'
+          : parsedLocIntent?.matchedLabels.join(', ') || formatLocationLabel(rawLocFilter);
+
+        // Jika di kota/provinsi yang diminta kosong, tampilkan alternatif lintas wilayah Indonesia (diurutkan berdasarkan jarak garis lurus jika koordinat tersedia)
+        let alternatifWilayahLain: {
+          jumlah_ditemukan: number;
           materials: ReturnType<typeof toSummary>[];
         } | null = null;
 
-        if (locFilter && summaryItems.length === 0) {
-          const altCity: SupportedLocation = locFilter === 'samarinda' ? 'balikpapan' : 'samarinda';
-          const altMatches = baseMatches.filter((m) => normalizeLocation(m.location) === altCity);
-          saranKotaLain = {
-            kota: formatLocationLabel(altCity),
-            total_ditemukan: altMatches.length,
-            materials: altMatches.slice(0, 5).map(toSummary),
+        if (!isAllLoc && summaryItems.length === 0 && baseMatches.length > 0) {
+          const sortedAlt = baseMatches
+            .map(toSummary)
+            .sort((a, b) => (a.jarak_garis_lurus_km ?? Number.MAX_SAFE_INTEGER) - (b.jarak_garis_lurus_km ?? Number.MAX_SAFE_INTEGER));
+          alternatifWilayahLain = {
+            jumlah_ditemukan: sortedAlt.length,
+            materials: sortedAlt.slice(0, 6),
           };
         }
 
         const out = {
-          wilayah_dicari: locFilter ? formatLocationLabel(locFilter) : 'Samarinda & Balikpapan',
+          wilayah_dicari: requestedLabel,
           total_ditemukan: summaryItems.length,
           total_berat_tersedia: Number(summaryItems.reduce((acc, i) => acc + i.quantity, 0).toFixed(2)),
           materials: summaryItems,
-          ...(saranKotaLain ? { saran_kota_lain: saranKotaLain } : {}),
+          ...(alternatifWilayahLain ? { alternatif_wilayah_indonesia: alternatifWilayahLain } : {}),
           catatan:
             summaryItems.length === 0
-              ? saranKotaLain && saranKotaLain.total_ditemukan > 0
-                ? `Belum ditemukan di ${formatLocationLabel(locFilter)}, namun ditemukan ${saranKotaLain.total_ditemukan} pilihan di ${saranKotaLain.kota}. Sampaikan secara jujur dan sarankan pengguna mengecek ${saranKotaLain.kota}.`
-                : `Belum ada barang yang cocok di ${locFilter ? formatLocationLabel(locFilter) : 'Samarinda maupun Balikpapan'} saat ini. Sampaikan dengan jujur dan sarankan mencoba kata kunci lain.`
-              : 'Data diambil langsung dari daftar barang SECOND LIFE (Samarinda & Balikpapan).',
+              ? alternatifWilayahLain && alternatifWilayahLain.jumlah_ditemukan > 0
+                ? `Belum ditemukan di ${requestedLabel}, namun ditemukan ${alternatifWilayahLain.jumlah_ditemukan} pilihan nyata di wilayah Indonesia lainnya. Sampaikan dengan jujur disertai jarak garis lurus (bila tersedia) dan tawarkan koordinasi pengiriman antarwilayah.`
+                : `Belum ada barang yang cocok di ${requestedLabel} saat ini. Sampaikan dengan jujur dan sarankan memperluas pencarian atau menambahkan kebutuhan.`
+              : `Data diambil langsung dari daftar barang SECOND LIFE (${requestedLabel}).`,
         };
 
         await logToolActivity({
@@ -413,12 +444,12 @@ export async function executeAgentTool(
           sessionId: ctx.sessionId,
           stepOrder: ctx.stepOrder,
           toolName,
-          action: `Mencari barang di ${locFilter ? formatLocationLabel(locFilter) : 'Samarinda & Balikpapan'}`,
+          action: `Mencari barang di ${requestedLabel}`,
           argsSummary: args,
           resultSummary: {
             total_ditemukan: out.total_ditemukan,
             total_berat_tersedia: out.total_berat_tersedia,
-            ...(saranKotaLain ? { saran_kota_lain: saranKotaLain.kota, jumlah_di_kota_lain: saranKotaLain.total_ditemukan } : {}),
+            ...(alternatifWilayahLain ? { alternatif_indonesia: alternatifWilayahLain.jumlah_ditemukan } : {}),
           },
           status: 'completed',
         });
@@ -995,9 +1026,9 @@ export async function runRescueAgentLoop(params: {
 
   const systemInstruction = `Kamu adalah **Asisten Pencari & Penyelamat SECOND LIFE** — teman komunitas ramah yang membantu warga dan UMKM menemukan barang, sisa kain, makanan layak, sisa organik kompos, atau jasa pendukung. Gunakan Bahasa Indonesia sehari-hari yang santai, sopan, dan jelas.
 
-WILAYAH FOKUS MVP:
-SECOND LIFE saat ini berfokus pada operasional MVP di **Samarinda, Kalimantan Timur** (terutama sisa kain dari UMKM tenun & kerajinan), sambil mendukung perluasan data ke seluruh Pulau Kalimantan.
-- Selalu jujur tentang wilayah dan hasil nyata di database.
+CAKUPAN WILAYAH NASIONAL:
+SECOND LIFE melayani seluruh Indonesia (38 provinsi dan 514 kabupaten/kota). Bantu pengguna di kota mana pun di Indonesia tanpa membatasi wilayah tertentu.
+- Selalu jujur tentang wilayah, jarak garis lurus (Haversine) bila koordinat tersedia, dan hasil nyata di database.
 
 PRINSIP UTAMA:
 "AI membantu mencari dan menyusun rencana. Sistem mengecek kecocokan. Manusia yang memutuskan."

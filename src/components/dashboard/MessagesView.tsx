@@ -43,6 +43,7 @@ export function MessagesView({
 }: MessagesViewProps) {
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [loadingList, setLoadingList] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<ActiveChatTarget | null>(null);
   const [messages, setMessages] = useState<ChatMessageRecord[]>([]);
@@ -51,23 +52,39 @@ export function MessagesView({
   const [sending, setSending] = useState(false);
 
   const endRef = useRef<HTMLDivElement | null>(null);
+  const listAbortRef = useRef<AbortController | null>(null);
+  const threadAbortRef = useRef<AbortController | null>(null);
 
   const loadConversations = useCallback(async () => {
+    listAbortRef.current?.abort();
+    const controller = new AbortController();
+    listAbortRef.current = controller;
     try {
       const res = await apiRequest<{ conversations: ChatConversation[] }>(
         session,
         '/api/messages/conversations',
+        { signal: controller.signal },
       );
+      if (controller.signal.aborted) return;
       setConversations(res.conversations);
-    } catch {
-      // Abaikan sementara jika offline saat polling
+      setListError(null);
+    } catch (err) {
+      if ((err instanceof Error && err.name === 'AbortError') || controller.signal.aborted) {
+        return;
+      }
+      setListError(err instanceof Error ? err.message : 'Belum bisa memuat daftar percakapan.');
     } finally {
-      setLoadingList(false);
+      if (!controller.signal.aborted) {
+        setLoadingList(false);
+      }
     }
   }, [session]);
 
   const loadThread = useCallback(
     async (target: ActiveChatTarget, silent = false) => {
+      threadAbortRef.current?.abort();
+      const controller = new AbortController();
+      threadAbortRef.current = controller;
       if (!silent) setLoadingThread(true);
       try {
         const qs = target.materialId ? `?materialId=${target.materialId}` : '';
@@ -75,7 +92,10 @@ export function MessagesView({
           messages: ChatMessageRecord[];
           otherUser: { id: number; name: string } | null;
           material: { id: number; name: string } | null;
-        }>(session, `/api/messages/thread/${target.otherUserId}${qs}`);
+        }>(session, `/api/messages/thread/${target.otherUserId}${qs}`, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
         setMessages(res.messages);
         if (res.otherUser?.name || res.material?.name) {
           setSelected((prev) =>
@@ -90,11 +110,16 @@ export function MessagesView({
         }
         onMessagesRead?.();
       } catch (err) {
+        if ((err instanceof Error && err.name === 'AbortError') || controller.signal.aborted) {
+          return;
+        }
         if (!silent) {
           onNotify(err instanceof Error ? err.message : 'Belum bisa memuat pesan.', 'error');
         }
       } finally {
-        if (!silent) setLoadingThread(false);
+        if (!silent && !controller.signal.aborted) {
+          setLoadingThread(false);
+        }
       }
     },
     [session, onMessagesRead, onNotify],
@@ -103,7 +128,10 @@ export function MessagesView({
   useEffect(() => {
     loadConversations();
     const timer = window.setInterval(loadConversations, 15_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      listAbortRef.current?.abort();
+    };
   }, [loadConversations]);
 
   useEffect(() => {
@@ -117,7 +145,10 @@ export function MessagesView({
   useEffect(() => {
     if (!selected) return;
     const timer = window.setInterval(() => loadThread(selected, true), 10_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      threadAbortRef.current?.abort();
+    };
   }, [selected, loadThread]);
 
   useEffect(() => {
@@ -195,6 +226,20 @@ export function MessagesView({
           {loadingList ? (
             <div className="p-4">
               <ContextualSkeleton variant="list" count={4} />
+            </div>
+          ) : listError && conversations.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+              <p className="text-xs font-semibold text-[#B81D3B] dark:text-[#FDA4AF]">{listError}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoadingList(true);
+                  void loadConversations();
+                }}
+                className="sl-btn-secondary min-h-[38px] rounded-xl px-4 text-xs font-bold"
+              >
+                Coba Lagi
+              </button>
             </div>
           ) : conversations.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">

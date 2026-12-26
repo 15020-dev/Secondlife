@@ -1,4 +1,5 @@
 export const GENERATED_IMAGES = {
+  authSanctuary: '/src/assets/images/auth_kalimantan_sanctuary_1798279595907.jpg',
   kalimantanHero: '/src/assets/images/kalimantan_hero_landscape_1798270838392.jpg',
   storyNature: '/src/assets/images/story_nature_editorial_1798270837823.jpg',
   categoryTextile: '/src/assets/images/category_textile_editorial_1798270840740.jpg',
@@ -117,10 +118,14 @@ export const ITEM_STATUS_LABELS: Record<string, string> = {
   bahan_daur_ulang: 'Bahan Daur Ulang',
 };
 
-export const ALLOWED_LOCATIONS = ['samarinda', 'balikpapan'] as const;
+import { INDONESIA_PROVINCES } from './locationUtils.ts';
+
 export type SupportedLocation = string;
 
 export const LOCATION_LABELS: Record<string, string> = {
+  // Provinsi (38 Provinsi Indonesia)
+  ...Object.fromEntries(INDONESIA_PROVINCES.map((p) => [p.id, p.name])),
+  // Kota / Hub utama seluruh Indonesia
   samarinda: 'Kota Samarinda',
   balikpapan: 'Kota Balikpapan',
   bontang: 'Kota Bontang',
@@ -131,16 +136,53 @@ export const LOCATION_LABELS: Record<string, string> = {
   banjarmasin: 'Kota Banjarmasin',
   banjarbaru: 'Kota Banjarbaru',
   tarakan: 'Kota Tarakan',
-  '61': 'Kalimantan Barat',
-  '62': 'Kalimantan Tengah',
-  '63': 'Kalimantan Selatan',
-  '64': 'Kalimantan Timur',
-  '65': 'Kalimantan Utara',
-  semua: 'Semua Kalimantan',
+  jakarta: 'DKI Jakarta',
+  'jakarta selatan': 'Jakarta Selatan',
+  'jakarta pusat': 'Jakarta Pusat',
+  'jakarta barat': 'Jakarta Barat',
+  'jakarta timur': 'Jakarta Timur',
+  'jakarta utara': 'Jakarta Utara',
+  bogor: 'Kota Bogor',
+  depok: 'Kota Depok',
+  tangerang: 'Kota Tangerang',
+  bekasi: 'Kota Bekasi',
+  bandung: 'Kota Bandung',
+  cirebon: 'Kota Cirebon',
+  semarang: 'Kota Semarang',
+  solo: 'Kota Surakarta',
+  surakarta: 'Kota Surakarta',
+  yogyakarta: 'Kota Yogyakarta',
+  jogja: 'Kota Yogyakarta',
+  surabaya: 'Kota Surabaya',
+  malang: 'Kota Malang',
+  sidoarjo: 'Kabupaten Sidoarjo',
+  denpasar: 'Kota Denpasar',
+  badung: 'Kabupaten Badung',
+  gianyar: 'Kabupaten Gianyar',
+  mataram: 'Kota Mataram',
+  kupang: 'Kota Kupang',
+  medan: 'Kota Medan',
+  padang: 'Kota Padang',
+  pekanbaru: 'Kota Pekanbaru',
+  batam: 'Kota Batam',
+  palembang: 'Kota Palembang',
+  'bandar lampung': 'Kota Bandar Lampung',
+  makassar: 'Kota Makassar',
+  manado: 'Kota Manado',
+  palu: 'Kota Palu',
+  kendari: 'Kota Kendari',
+  ambon: 'Kota Ambon',
+  ternate: 'Kota Ternate',
+  jayapura: 'Kota Jayapura',
+  sorong: 'Kota Sorong',
+  semua: 'Seluruh Indonesia',
+  indonesia: 'Seluruh Indonesia',
+  all_indonesia: 'Seluruh Indonesia',
   all_kalimantan: 'Seluruh Pulau Kalimantan',
 };
 
 export const LOCATION_FULL_LABELS: Record<string, string> = {
+  ...Object.fromEntries(INDONESIA_PROVINCES.map((p) => [p.id, p.name])),
   samarinda: 'Kota Samarinda, Kalimantan Timur',
   balikpapan: 'Kota Balikpapan, Kalimantan Timur',
   bontang: 'Kota Bontang, Kalimantan Timur',
@@ -151,40 +193,83 @@ export const LOCATION_FULL_LABELS: Record<string, string> = {
   banjarmasin: 'Kota Banjarmasin, Kalimantan Selatan',
   banjarbaru: 'Kota Banjarbaru, Kalimantan Selatan',
   tarakan: 'Kota Tarakan, Kalimantan Utara',
-  '61': 'Kalimantan Barat',
-  '62': 'Kalimantan Tengah',
-  '63': 'Kalimantan Selatan',
-  '64': 'Kalimantan Timur',
-  '65': 'Kalimantan Utara',
-  semua: 'Seluruh Pulau Kalimantan',
+  jakarta: 'DKI Jakarta',
+  bandung: 'Kota Bandung, Jawa Barat',
+  bogor: 'Kota Bogor, Jawa Barat',
+  depok: 'Kota Depok, Jawa Barat',
+  bekasi: 'Kota Bekasi, Jawa Barat',
+  tangerang: 'Kota Tangerang, Banten',
+  semarang: 'Kota Semarang, Jawa Tengah',
+  surakarta: 'Kota Surakarta, Jawa Tengah',
+  yogyakarta: 'Kota Yogyakarta, Daerah Istimewa Yogyakarta',
+  surabaya: 'Kota Surabaya, Jawa Timur',
+  malang: 'Kota Malang, Jawa Timur',
+  denpasar: 'Kota Denpasar, Bali',
+  mataram: 'Kota Mataram, Nusa Tenggara Barat',
+  kupang: 'Kota Kupang, Nusa Tenggara Timur',
+  medan: 'Kota Medan, Sumatera Utara',
+  padang: 'Kota Padang, Sumatera Barat',
+  pekanbaru: 'Kota Pekanbaru, Riau',
+  batam: 'Kota Batam, Kepulauan Riau',
+  palembang: 'Kota Palembang, Sumatera Selatan',
+  makassar: 'Kota Makassar, Sulawesi Selatan',
+  manado: 'Kota Manado, Sulawesi Utara',
+  ambon: 'Kota Ambon, Maluku',
+  jayapura: 'Kota Jayapura, Papua',
+  semua: 'Seluruh Indonesia',
+  indonesia: 'Seluruh Indonesia',
+  all_indonesia: 'Seluruh Indonesia',
 };
 
-export const LOCATION_OPTIONS: Array<{ value: string; label: string; fullLabel: string; provinceId?: string; regencyId?: string }> = [
-  { value: '64.72', label: 'Kota Samarinda', fullLabel: 'Kota Samarinda, Kalimantan Timur', provinceId: '64', regencyId: '64.72' },
-  { value: '64.71', label: 'Kota Balikpapan', fullLabel: 'Kota Balikpapan, Kalimantan Timur', provinceId: '64', regencyId: '64.71' },
-  { value: '64.74', label: 'Kota Bontang', fullLabel: 'Kota Bontang, Kalimantan Timur', provinceId: '64', regencyId: '64.74' },
+export const LOCATION_OPTIONS: Array<{
+  value: string;
+  label: string;
+  fullLabel: string;
+  provinceId?: string;
+  regencyId?: string;
+}> = [
+  { value: '31.71', label: 'Jakarta Pusat', fullLabel: 'Kota Jakarta Pusat, DKI Jakarta', provinceId: '31', regencyId: '31.71' },
+  { value: '31.74', label: 'Jakarta Selatan', fullLabel: 'Kota Jakarta Selatan, DKI Jakarta', provinceId: '31', regencyId: '31.74' },
+  { value: '32.73', label: 'Kota Bandung', fullLabel: 'Kota Bandung, Jawa Barat', provinceId: '32', regencyId: '32.73' },
+  { value: '33.74', label: 'Kota Semarang', fullLabel: 'Kota Semarang, Jawa Tengah', provinceId: '33', regencyId: '33.74' },
+  { value: '34.71', label: 'Kota Yogyakarta', fullLabel: 'Kota Yogyakarta, DI Yogyakarta', provinceId: '34', regencyId: '34.71' },
+  { value: '35.78', label: 'Kota Surabaya', fullLabel: 'Kota Surabaya, Jawa Timur', provinceId: '35', regencyId: '35.78' },
+  { value: '35.73', label: 'Kota Malang', fullLabel: 'Kota Malang, Jawa Timur', provinceId: '35', regencyId: '35.73' },
+  { value: '51.71', label: 'Kota Denpasar', fullLabel: 'Kota Denpasar, Bali', provinceId: '51', regencyId: '51.71' },
+  { value: '12.71', label: 'Kota Medan', fullLabel: 'Kota Medan, Sumatera Utara', provinceId: '12', regencyId: '12.71' },
+  { value: '16.71', label: 'Kota Palembang', fullLabel: 'Kota Palembang, Sumatera Selatan', provinceId: '16', regencyId: '16.71' },
   { value: '61.71', label: 'Kota Pontianak', fullLabel: 'Kota Pontianak, Kalimantan Barat', provinceId: '61', regencyId: '61.71' },
-  { value: '61.72', label: 'Kota Singkawang', fullLabel: 'Kota Singkawang, Kalimantan Barat', provinceId: '61', regencyId: '61.72' },
   { value: '62.71', label: 'Kota Palangka Raya', fullLabel: 'Kota Palangka Raya, Kalimantan Tengah', provinceId: '62', regencyId: '62.71' },
   { value: '63.71', label: 'Kota Banjarmasin', fullLabel: 'Kota Banjarmasin, Kalimantan Selatan', provinceId: '63', regencyId: '63.71' },
-  { value: '63.72', label: 'Kota Banjarbaru', fullLabel: 'Kota Banjarbaru, Kalimantan Selatan', provinceId: '63', regencyId: '63.72' },
+  { value: '64.72', label: 'Kota Samarinda', fullLabel: 'Kota Samarinda, Kalimantan Timur', provinceId: '64', regencyId: '64.72' },
+  { value: '64.71', label: 'Kota Balikpapan', fullLabel: 'Kota Balikpapan, Kalimantan Timur', provinceId: '64', regencyId: '64.71' },
   { value: '65.71', label: 'Kota Tarakan', fullLabel: 'Kota Tarakan, Kalimantan Utara', provinceId: '65', regencyId: '65.71' },
+  { value: '73.71', label: 'Kota Makassar', fullLabel: 'Kota Makassar, Sulawesi Selatan', provinceId: '73', regencyId: '73.71' },
+  { value: '71.71', label: 'Kota Manado', fullLabel: 'Kota Manado, Sulawesi Utara', provinceId: '71', regencyId: '71.71' },
+  { value: '52.71', label: 'Kota Mataram', fullLabel: 'Kota Mataram, NTB', provinceId: '52', regencyId: '52.71' },
+  { value: '81.71', label: 'Kota Ambon', fullLabel: 'Kota Ambon, Maluku', provinceId: '81', regencyId: '81.71' },
+  { value: '91.71', label: 'Kota Jayapura', fullLabel: 'Kota Jayapura, Papua', provinceId: '91', regencyId: '91.71' },
 ];
 
 export const LOCATION_FILTER_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: 'semua', label: 'Semua Kalimantan' },
-  { value: '61', label: 'Kalimantan Barat' },
-  { value: '62', label: 'Kalimantan Tengah' },
-  { value: '63', label: 'Kalimantan Selatan' },
-  { value: '64', label: 'Kalimantan Timur' },
-  { value: '65', label: 'Kalimantan Utara' },
+  { value: 'semua', label: 'Seluruh Indonesia' },
+  ...INDONESIA_PROVINCES.map((p) => ({ value: p.id, label: p.name })),
 ];
 
 export function normalizeLocation(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const clean = raw.trim().toLowerCase();
-  if (!clean || clean === 'semua' || clean === 'all_kalimantan') return null;
-  if (/^6[1-5](\.\d{2}){0,3}$/.test(clean)) return clean;
+  if (
+    !clean ||
+    clean === 'semua' ||
+    clean === 'indonesia' ||
+    clean === 'all_indonesia' ||
+    clean === 'seluruh indonesia' ||
+    clean === 'all_kalimantan'
+  ) {
+    return null;
+  }
+  if (/^\d{2}(\.\d{2}){0,3}$/.test(clean)) return clean;
   if (clean.includes('samarinda')) return 'samarinda';
   if (clean.includes('balikpapan')) return 'balikpapan';
   if (clean.includes('palangka raya') || clean.includes('palangkaraya')) return 'palangkaraya';
@@ -194,24 +279,33 @@ export function normalizeLocation(raw: string | null | undefined): string | null
 }
 
 export function formatLocationLabel(raw: string | null | undefined, full = false): string {
-  if (!raw) return 'Pulau Kalimantan';
+  if (!raw) return 'Seluruh Indonesia';
   const clean = raw.trim();
   const lower = clean.toLowerCase();
-  if (lower === 'semua' || lower === 'all_kalimantan') return 'Seluruh Pulau Kalimantan';
+  if (
+    lower === 'semua' ||
+    lower === 'indonesia' ||
+    lower === 'all_indonesia' ||
+    lower === 'seluruh indonesia'
+  ) {
+    return 'Seluruh Indonesia';
+  }
+  if (lower === 'all_kalimantan') return 'Seluruh Pulau Kalimantan';
   const opt = LOCATION_OPTIONS.find((o) => o.value === clean || o.regencyId === clean);
   if (opt) return full ? opt.fullLabel : opt.label;
   const provFilter = LOCATION_FILTER_OPTIONS.find((o) => o.value === clean);
   if (provFilter) return provFilter.label;
   if (full && LOCATION_FULL_LABELS[lower]) return LOCATION_FULL_LABELS[lower];
   if (LOCATION_LABELS[lower]) return LOCATION_LABELS[lower];
-  const bpsPrefixMatch = clean.match(/^(6[1-5])(?:\.\d{2}){0,3}$/);
+  const bpsPrefixMatch = clean.match(/^(\d{2})(?:\.\d{2}){0,3}$/);
   if (bpsPrefixMatch) {
-    return LOCATION_LABELS[bpsPrefixMatch[1]] || 'Pulau Kalimantan';
+    return LOCATION_LABELS[bpsPrefixMatch[1]] || 'Indonesia';
   }
   return clean
     .replace(/\bPalangkaraya\b/gi, 'Palangka Raya')
     .replace(/\bBanjar Baru\b/gi, 'Banjarbaru')
-    .replace(/\bKota Baru\b/gi, 'Kotabaru');
+    .replace(/\bKota Baru\b/gi, 'Kotabaru')
+    .replace(/(^\w|\s+\w)/g, (m) => m.toUpperCase());
 }
 
 export const MATERIAL_CATEGORIES = [

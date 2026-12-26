@@ -94,7 +94,9 @@ export function HomepageHero({
   }, [items, searchQuery]);
 
   const activeLocationDisplay =
-    location === 'semua' ? 'Kalimantan' : formatLocationLabel(location);
+    !location || location === 'semua' || location === 'indonesia' || location === 'all_indonesia'
+      ? 'Seluruh Indonesia'
+      : formatLocationLabel(location);
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,7 +110,7 @@ export function HomepageHero({
       aria-label="Pembuka Second Life"
       className="relative w-full overflow-x-clip bg-[#F4F8F5] dark:bg-[#081A15]"
     >
-      {/* Full-Bleed Cinematic Kalimantan Landscape Stage */}
+      {/* Full-Bleed Cinematic Nusantara Landscape Stage */}
       <div className="relative flex min-h-[min(88vh,820px)] w-full flex-col justify-between overflow-hidden">
         {/* Background Landscape with Subtle Parallax */}
         <motion.div
@@ -117,7 +119,7 @@ export function HomepageHero({
         >
           <img
             src={GENERATED_IMAGES.kalimantanHero}
-            alt="Pegunungan hijau berkabut, hutan tropis rimbun, dan danau jernih di Kalimantan di bawah cahaya matahari pagi"
+            alt="Pegunungan hijau berkabut, hutan tropis rimbun, dan danau jernih Indonesia di bawah cahaya matahari pagi"
             fetchPriority="high"
             decoding="async"
             referrerPolicy="no-referrer"
@@ -170,11 +172,11 @@ export function HomepageHero({
               initial={prefersReduced ? false : { opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.85, ease: SL_EASE, delay: 0.14 }}
-              className="font-serif text-[clamp(2.65rem,5.7vw,4.9rem)] leading-[1.04] font-medium tracking-[-0.02em] text-white drop-shadow-[0_4px_24px_rgba(6,24,18,0.34)] [text-wrap:balance]"
+              className="font-serif text-[clamp(2.55rem,5.4vw,4.6rem)] leading-[1.04] font-medium tracking-[-0.02em] text-white drop-shadow-[0_4px_24px_rgba(6,24,18,0.34)] [text-wrap:balance]"
             >
-              Setiap Potensi Memiliki{' '}
+              Connecting Resources.{' '}
               <span className="italic font-normal text-[#E1F5EB]">
-                Peluang Baru.
+                Creating Opportunities.
               </span>
             </motion.h1>
 
@@ -184,7 +186,7 @@ export function HomepageHero({
               transition={{ duration: 0.78, ease: SL_EASE, delay: 0.28 }}
               className="mt-6 max-w-xl text-[15.5px] leading-[1.72] font-normal text-[#F2F7F4]/95 drop-shadow-[0_2px_12px_rgba(6,24,18,0.26)] sm:text-[17px]"
             >
-              SECOND LIFE menghubungkan kebutuhan usaha dengan material, produk, dan layanan melalui teknologi AI. Temukan kecocokan yang relevan dan jelajahi peluang baru dalam satu ekosistem.
+              Platform berbasis AI yang menghubungkan kebutuhan usaha dengan material, produk, dan layanan dari berbagai wilayah Indonesia.
             </motion.p>
 
             <motion.div
@@ -318,12 +320,12 @@ export function HomepageHero({
             </div>
 
             {/* Region Selector */}
-            <div className="relative flex items-center md:w-[216px]">
+            <div className="relative flex items-center md:w-[236px]">
               <MapPin className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#0C6A50] dark:text-[#6EE7B7]" />
               <select
                 value={location}
                 onChange={(e) => onChangeLocation(e.target.value as SupportedLocation | 'semua')}
-                aria-label="Filter wilayah Kalimantan"
+                aria-label="Filter wilayah Indonesia"
                 className="w-full appearance-none rounded-2xl bg-[#F3F7F4]/85 py-2.5 pr-9 pl-10 text-[13.5px] font-medium text-[#153128] focus:outline-none dark:bg-[#112D24]/90 dark:text-[#EAF5F1]"
               >
                 {LOCATION_FILTER_OPTIONS.map((opt) => (

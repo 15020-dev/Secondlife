@@ -39,6 +39,7 @@ import {
 import { FirstEntryIntro, hasSeenFirstIntro } from './components/FirstEntryIntro.tsx';
 import { MotionRoot } from './components/MotionPrimitives.tsx';
 import { PageTransition } from './components/PageTransition.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 
 // Lazy-load secondary routes & heavy modals to keep initial critical rendering path lean
 const ExploreEcosystemView = lazy(() =>
@@ -302,8 +303,7 @@ export default function App() {
         const mapped = getRouteTargetFromPath(nextPath);
         setActiveTab(mapped.tab);
         if (mapped.group) setSelectedGroup(mapped.group);
-        const parsedSup = parseSupplierIdFromPath(nextPath);
-        if (parsedSup) setActiveSupplierId(parsedSup);
+        setActiveSupplierId(parseSupplierIdFromPath(nextPath));
       }
     };
     window.addEventListener('popstate', handlePopState);
@@ -478,8 +478,8 @@ export default function App() {
     async (activeSession: SessionConfig, activeUser: ApiUser) => {
       if (activeUser.provinceId) {
         setLocation((prev) => (prev === 'semua' ? activeUser.provinceId! : prev));
-      } else if (activeUser.location === 'samarinda' || activeUser.location === 'balikpapan') {
-        setLocation((prev) => (prev === 'semua' ? '64' : prev));
+      } else if (activeUser.regencyId) {
+        setLocation((prev) => (prev === 'semua' ? activeUser.regencyId! : prev));
       }
       try {
         const [savedRes, ovRes, notifRes, msgRes] = await Promise.all([
@@ -861,8 +861,15 @@ export default function App() {
   //    Juga tetap tampilkan AuthPage bila sedang proses sinkronisasi akun di rute auth agar tidak berkedip ke layar loading.
   if (!firebaseUser || (!user && isAuthPath(pathname) && !needsEmailVerification)) {
     const modeFromUrl = getAuthModeFromPath(pathname);
-    const activeAuthMode: AuthRouteMode =
-      modeFromUrl && modeFromUrl !== 'verify' ? modeFromUrl : 'login';
+    const searchParams =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const isResetLink =
+      searchParams?.get('mode') === 'resetPassword' && Boolean(searchParams.get('oobCode'));
+    const activeAuthMode: AuthRouteMode = isResetLink
+      ? 'reset'
+      : modeFromUrl && modeFromUrl !== 'verify'
+        ? modeFromUrl
+        : 'login';
     return (
       <MotionRoot>
         <PageTransition pageKey={`auth-${activeAuthMode}`}>
@@ -968,6 +975,10 @@ export default function App() {
         unreadMessagesCount={unreadMessagesCount}
         pendingCount={pendingCount}
       >
+        <ErrorBoundary
+          resetKey={`${activeTab}-${selectedGroup}-${activeSupplierId ?? 'none'}`}
+          onGoHome={() => handleChangeTab('home')}
+        >
         <PageTransition
           pageKey={activeTab === 'category' ? `category-${selectedGroup}` : activeTab}
         >
@@ -1256,7 +1267,7 @@ export default function App() {
         )}
 
         {activeTab === 'map' && (
-          <Suspense fallback={<ContextualSkeleton variant="map" label="Memuat peta wilayah Kalimantan..." />}>
+          <Suspense fallback={<ContextualSkeleton variant="map" label="Memuat peta wilayah Indonesia..." />}>
             <KalimantanMapDirectoryView
               session={session}
               user={user}
@@ -1294,6 +1305,7 @@ export default function App() {
           </Suspense>
         )}
         </PageTransition>
+        </ErrorBoundary>
 
         {/* Modal Detail Barang (Lazy) */}
         {detailItem && (

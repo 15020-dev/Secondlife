@@ -257,7 +257,7 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
       });
     } catch (err) {
       console.error('[locations/provinces] error:', err);
-      res.status(500).json({ error: 'Gagal memuat daftar provinsi Kalimantan.' });
+      res.status(500).json({ error: 'Gagal memuat daftar provinsi Indonesia.' });
     }
   });
 
@@ -361,7 +361,7 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
       res.json({ results });
     } catch (err) {
       console.error('[locations/search] error:', err);
-      res.status(500).json({ error: 'Gagal mencari lokasi Kalimantan.' });
+      res.status(500).json({ error: 'Gagal mencari lokasi Indonesia.' });
     }
   });
 
@@ -495,9 +495,13 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
       const ensureCluster = (rId: string | null, fallbackLoc?: string) => {
         let reg = rId ? regMap.get(rId) : undefined;
         if (!reg && fallbackLoc) {
-          const clean = fallbackLoc.toLowerCase();
-          if (clean.includes('balikpapan')) reg = regMap.get('64.71');
-          else if (clean.includes('samarinda')) reg = regMap.get('64.72');
+          const clean = fallbackLoc.toLowerCase().replace(/^(kota|kabupaten|kab\.)\s+/i, '').trim();
+          reg = cache.regencies.find(
+            (r) =>
+              r.name.toLowerCase() === fallbackLoc.toLowerCase() ||
+              r.name.toLowerCase().replace(/^(kota|kabupaten)\s+/i, '').trim() === clean ||
+              (r.capital && r.capital.toLowerCase() === clean),
+          );
         }
         if (!reg || reg.latitude === null || reg.longitude === null) return null;
         if (!clusterMap.has(reg.id)) {
@@ -601,69 +605,84 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
       });
     } catch (err) {
       console.error('[locations/map-markers] error:', err);
-      res.status(500).json({ error: 'Gagal memuat titik peta Kalimantan.' });
+      res.status(500).json({ error: 'Gagal memuat titik peta Indonesia.' });
     }
   });
 
   // 7. Optional user device geolocation (explicit consent required, stored privately)
   router.get('/locations/my-coordinates', async (req: Request, res: Response) => {
-    const authUser = await resolveAuthUser(req);
-    if (!authUser) return res.status(401).json({ error: 'Silakan masuk terlebih dahulu.' });
-    const coords = await getUserPrivateCoordinates(authUser.id);
-    res.json({ hasCoordinates: Boolean(coords), coordinates: coords });
+    try {
+      const authUser = await resolveAuthUser(req);
+      if (!authUser) return res.status(401).json({ error: 'Silakan masuk terlebih dahulu.' });
+      const coords = await getUserPrivateCoordinates(authUser.id);
+      res.json({ hasCoordinates: Boolean(coords), coordinates: coords });
+    } catch (err) {
+      console.error('[locations/my-coordinates GET] error:', err);
+      res.status(500).json({ error: 'Gagal memuat koordinat tersimpan.' });
+    }
   });
 
   router.post('/locations/my-coordinates', async (req: Request, res: Response) => {
-    const authUser = await resolveAuthUser(req);
-    if (!authUser) return res.status(401).json({ error: 'Silakan masuk terlebih dahulu.' });
-    const parsed = coordsSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({
-        error: 'Koordinat tidak valid atau persetujuan lokasi belum diberikan.',
-      });
-    }
-    await db
-      .insert(locationCoordinates)
-      .values({
-        entityType: 'user',
-        entityId: String(authUser.id),
-        latitude: parsed.data.latitude,
-        longitude: parsed.data.longitude,
-        accuracyMeters: parsed.data.accuracyMeters ?? null,
-        precisionLevel: 'exact_private',
-        isPublic: false, // STRICTLY private
-        consentGranted: true,
-        source: 'user_geolocation',
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: [locationCoordinates.entityType, locationCoordinates.entityId],
-        set: {
+    try {
+      const authUser = await resolveAuthUser(req);
+      if (!authUser) return res.status(401).json({ error: 'Silakan masuk terlebih dahulu.' });
+      const parsed = coordsSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: 'Koordinat tidak valid atau persetujuan lokasi belum diberikan.',
+        });
+      }
+      await db
+        .insert(locationCoordinates)
+        .values({
+          entityType: 'user',
+          entityId: String(authUser.id),
           latitude: parsed.data.latitude,
           longitude: parsed.data.longitude,
           accuracyMeters: parsed.data.accuracyMeters ?? null,
           precisionLevel: 'exact_private',
-          isPublic: false,
+          isPublic: false, // STRICTLY private
           consentGranted: true,
           source: 'user_geolocation',
           updatedAt: new Date(),
-        },
-      });
-    res.json({ saved: true, isPublic: false });
+        })
+        .onConflictDoUpdate({
+          target: [locationCoordinates.entityType, locationCoordinates.entityId],
+          set: {
+            latitude: parsed.data.latitude,
+            longitude: parsed.data.longitude,
+            accuracyMeters: parsed.data.accuracyMeters ?? null,
+            precisionLevel: 'exact_private',
+            isPublic: false,
+            consentGranted: true,
+            source: 'user_geolocation',
+            updatedAt: new Date(),
+          },
+        });
+      res.json({ saved: true, isPublic: false });
+    } catch (err) {
+      console.error('[locations/my-coordinates POST] error:', err);
+      res.status(500).json({ error: 'Gagal menyimpan koordinat lokasi.' });
+    }
   });
 
   router.delete('/locations/my-coordinates', async (req: Request, res: Response) => {
-    const authUser = await resolveAuthUser(req);
-    if (!authUser) return res.status(401).json({ error: 'Silakan masuk terlebih dahulu.' });
-    await db
-      .delete(locationCoordinates)
-      .where(
-        and(
-          eq(locationCoordinates.entityType, 'user'),
-          eq(locationCoordinates.entityId, String(authUser.id)),
-        ),
-      );
-    res.json({ deleted: true });
+    try {
+      const authUser = await resolveAuthUser(req);
+      if (!authUser) return res.status(401).json({ error: 'Silakan masuk terlebih dahulu.' });
+      await db
+        .delete(locationCoordinates)
+        .where(
+          and(
+            eq(locationCoordinates.entityType, 'user'),
+            eq(locationCoordinates.entityId, String(authUser.id)),
+          ),
+        );
+      res.json({ deleted: true });
+    } catch (err) {
+      console.error('[locations/my-coordinates DELETE] error:', err);
+      res.status(500).json({ error: 'Gagal menghapus koordinat lokasi.' });
+    }
   });
 
   // 8. Processing & Recycling Services Directory (REAL verified entries only for public!)
@@ -864,7 +883,7 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
     const parsed = serviceSubmitSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
-        error: 'Mohon lengkapi nama fasilitas, jenis layanan, wilayah resmi Kalimantan, dan alamat publik.',
+        error: 'Mohon lengkapi nama fasilitas, jenis layanan, wilayah resmi Indonesia, dan alamat publik.',
       });
     }
 
@@ -911,8 +930,13 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
           : 'Usulan lokasi fasilitas berhasil dikirim dan menunggu verifikasi admin sebelum tampil publik.',
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal menyimpan usulan lokasi fasilitas.';
-      res.status(400).json({ error: msg });
+      console.error('[services/directory POST] error:', err);
+      const raw = err instanceof Error ? err.message : '';
+      const isValidation =
+        /wilayah|provinsi|kabupaten|kota|kecamatan|desa|kelurahan|pilih|tidak valid/i.test(raw);
+      res.status(isValidation ? 400 : 500).json({
+        error: isValidation ? raw : 'Gagal menyimpan usulan lokasi fasilitas.',
+      });
     }
   });
 
@@ -947,12 +971,14 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
     }
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     try {
-      const scope = String(req.query.scope || 'samarinda').trim().toLowerCase();
+      const scope = String(req.query.scope || 'indonesia').trim().toLowerCase();
       const provinceId = typeof req.query.provinceId === 'string' ? req.query.provinceId.trim() : '';
       const regencyId = typeof req.query.regencyId === 'string' ? req.query.regencyId.trim() : '';
 
       const effectiveRegencyId = regencyId || (scope === 'samarinda' && !provinceId ? '64.72' : '');
       const effectiveProvinceId = provinceId || (scope === 'samarinda' && !regencyId ? '64' : '');
+      const kalimantanProvIds = ['61', '62', '63', '64', '65'];
+      const isKalimantanOnly = scope === 'kalimantan' && !effectiveProvinceId && !effectiveRegencyId;
 
       const matConds = [eq(materials.isDemo, false), eq(materials.isDraft, false)];
       const reqConds = [eq(materialRequests.isDemo, false)];
@@ -968,6 +994,10 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
         matConds.push(eq(materials.provinceId, effectiveProvinceId));
         reqConds.push(eq(materialRequests.provinceId, effectiveProvinceId));
         svcConds.push(eq(serviceLocations.provinceId, effectiveProvinceId));
+      } else if (isKalimantanOnly) {
+        matConds.push(inArray(materials.provinceId, kalimantanProvIds));
+        reqConds.push(inArray(materialRequests.provinceId, kalimantanProvIds));
+        svcConds.push(inArray(serviceLocations.provinceId, kalimantanProvIds));
       }
 
       const [matRows, reqRows, propRows, itemReqRows, svcRows] = await Promise.all([
@@ -1010,7 +1040,9 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
                 ? [eq(materialRequests.regencyId, effectiveRegencyId)]
                 : effectiveProvinceId
                   ? [eq(materialRequests.provinceId, effectiveProvinceId)]
-                  : []),
+                  : isKalimantanOnly
+                    ? [inArray(materialRequests.provinceId, kalimantanProvIds)]
+                    : []),
             ),
           ),
         db
@@ -1030,7 +1062,9 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
                 ? [eq(materials.regencyId, effectiveRegencyId)]
                 : effectiveProvinceId
                   ? [eq(materials.provinceId, effectiveProvinceId)]
-                  : []),
+                  : isKalimantanOnly
+                    ? [inArray(materials.provinceId, kalimantanProvIds)]
+                    : []),
             ),
           ),
         db
@@ -1083,17 +1117,35 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
         propRows.filter((p) => ['utilization_confirmed', 'completed'].includes(p.status)).length +
         itemReqRows.filter((ir) => Boolean(ir.utilizationConfirmedAt)).length;
 
+      const cache = await getRegionDirectoryCache();
+      const focusRegName = effectiveRegencyId
+        ? cache.regencies.find((r) => r.id === effectiveRegencyId)?.name || effectiveRegencyId
+        : '';
+      const focusProvName = effectiveProvinceId
+        ? cache.provinces.find((p) => p.id === effectiveProvinceId)?.name || effectiveProvinceId
+        : '';
+      const resolvedLabel = focusRegName
+        ? focusProvName
+          ? `${focusRegName}, ${focusProvName}`
+          : focusRegName
+        : focusProvName
+          ? focusProvName
+          : isKalimantanOnly
+            ? 'Pulau Kalimantan'
+            : 'Seluruh Indonesia';
+
       res.json({
         regionFocus: {
-          scope: effectiveRegencyId === '64.72' ? 'samarinda' : effectiveProvinceId ? 'province' : 'kalimantan',
+          scope: effectiveRegencyId
+            ? 'regency'
+            : effectiveProvinceId
+              ? 'province'
+              : isKalimantanOnly
+                ? 'kalimantan'
+                : 'indonesia',
           provinceId: effectiveProvinceId || null,
           regencyId: effectiveRegencyId || null,
-          label:
-            effectiveRegencyId === '64.72'
-              ? 'Kota Samarinda, Kalimantan Timur'
-              : effectiveProvinceId === '64'
-                ? 'Kalimantan Timur'
-                : 'Seluruh Pulau Kalimantan',
+          label: resolvedLabel,
         },
         stats: {
           materialTerdaftar: matRows.length,
@@ -1183,9 +1235,9 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
           const regName = r.regencyId ? cleanRegionName(regMap.get(r.regencyId) || '') : '';
           const publicAreaLabel = regName
             ? `${regName}${provName ? `, ${provName}` : ''}`
-            : r.locationPreference
+            : r.locationPreference && !['all_kalimantan', 'all_indonesia', 'semua'].includes(r.locationPreference.toLowerCase())
               ? cleanRegionName(r.locationPreference)
-              : 'Samarinda, Kalimantan Timur';
+              : 'Seluruh Indonesia';
           return {
             id: r.id,
             // Only expose organization label when available to protect personal identity

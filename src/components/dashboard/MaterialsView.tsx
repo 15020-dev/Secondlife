@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ContextualSkeleton, SecondLifeInlineLoader } from '../SecondLifeLoader.tsx';
 import {
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   Package,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
   Upload,
@@ -118,6 +119,7 @@ export function MaterialsView({
 }: MaterialsViewProps) {
   const [materials, setMaterials] = useState<MaterialRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [scope, setScope] = useState<'all' | 'mine'>(user.role === 'owner' ? 'mine' : 'all');
   const [search, setSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState<'ALL' | ListingGroup>('ALL');
@@ -126,9 +128,13 @@ export function MaterialsView({
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState(makeEmptyForm('ITEMS'));
+  const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
+  const loadAbortRef = useRef<AbortController | null>(null);
+  const formBodyRef = useRef<HTMLDivElement | null>(null);
 
   // Scan / Analisis AI (opsional)
   const [analyzing, setAnalyzing] = useState(false);
@@ -137,8 +143,12 @@ export function MaterialsView({
   const [savedAnalysis, setSavedAnalysis] = useState<MaterialAnalysisRecord | null>(null);
   const [showThinking, setShowThinking] = useState(false);
 
-  const loadMaterials = async () => {
+  const loadMaterials = useCallback(async () => {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
     setLoading(true);
+    setLoadError(null);
     try {
       const qs = new URLSearchParams({
         scope,
@@ -149,24 +159,44 @@ export function MaterialsView({
       const res = await apiRequest<{ materials: MaterialRecord[] }>(
         session,
         `/api/materials?${qs.toString()}`,
+        { signal: controller.signal },
       );
-      setMaterials(res.materials);
+      if (!controller.signal.aborted) {
+        setMaterials(Array.isArray(res.materials) ? res.materials : []);
+      }
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal memuat daftar barang.', 'error');
+      if (err instanceof Error && err.name === 'AbortError') return;
+      const msg = err instanceof Error ? err.message : 'Gagal memuat daftar barang.';
+      setLoadError(msg);
+      onNotify(msg, 'error');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  };
+  }, [session, scope, search, groupFilter, sortBy, onNotify]);
 
   useEffect(() => {
     loadMaterials();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.mode, scope, groupFilter, sortBy, refreshTick]);
+    return () => {
+      loadAbortRef.current?.abort();
+    };
+  }, [loadMaterials, refreshTick]);
+
+  useEffect(() => {
+    if (!formOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) {
+        setFormOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [formOpen, saving]);
 
   useEffect(() => {
     if (autoOpenForm) {
       setEditingId(null);
       setForm(makeEmptyForm(initialGroup || 'ITEMS'));
+      setFormError(null);
       setAiResult(null);
       setSavedAnalysis(null);
       setAiError('');
@@ -179,6 +209,7 @@ export function MaterialsView({
   const openAddModal = (group: ListingGroup = 'ITEMS') => {
     setEditingId(null);
     setForm(makeEmptyForm(group));
+    setFormError(null);
     setAiResult(null);
     setSavedAnalysis(null);
     setAiError('');
@@ -214,6 +245,7 @@ export function MaterialsView({
       description: m.description,
       isDraft: Boolean(m.isDraft),
     });
+    setFormError(null);
     setAiResult(null);
     setSavedAnalysis(m.latestAnalysis ?? null);
     setAiError('');
@@ -298,23 +330,48 @@ export function MaterialsView({
 
   const handleSave = async (e: React.FormEvent, saveAsDraft = false) => {
     e.preventDefault();
-    const chosenLocation = normalizeLocation(form.location);
-    if (!form.provinceId || !form.regencyId) {
-      onNotify('Pilih provinsi dan kabupaten/kota lokasi material di Pulau Kalimantan.', 'error');
+    if (saving) return;
+    setFormError(null);
+
+    if (form.name.trim().length < 2) {
+      const msg = 'Tuliskan nama barang atau jasa minimal 2 karakter.';
+      setFormError(msg);
+      onNotify(msg, 'error');
+      formBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+
+    const qtyNum = Number(form.quantity);
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+      const msg = 'Jumlah stok harus lebih besar dari 0.';
+      setFormError(msg);
+      onNotify(msg, 'error');
+      formBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const chosenLocation = normalizeLocation(form.location);
+    if (!form.provinceId || !form.regencyId) {
+      const msg = 'Pilih provinsi dan kabupaten/kota lokasi material di Indonesia.';
+      setFormError(msg);
+      onNotify(msg, 'error');
+      formBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
         ...form,
+        name: form.name.trim(),
         isDraft: saveAsDraft,
-        location: chosenLocation || 'samarinda',
+        location: chosenLocation || form.regencyId || form.provinceId || 'indonesia',
         provinceId: form.provinceId || null,
         regencyId: form.regencyId || null,
         districtId: form.districtId || null,
         villageId: form.villageId || null,
         privateAddressNote: form.pickupAddressPrivate.trim() || undefined,
-        quantity: Number(form.quantity),
+        quantity: qtyNum,
         priceAmount: form.isFree
           ? null
           : form.priceAmount.trim()
@@ -347,13 +404,16 @@ export function MaterialsView({
       await loadMaterials();
       onDataChanged();
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal menyimpan barang.', 'error');
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan barang.';
+      setFormError(msg);
+      onNotify(msg, 'error');
     } finally {
       setSaving(false);
     }
   };
 
   const handleToggleAvailability = async (m: MaterialRecord) => {
+    if (togglingId === m.id) return;
     setTogglingId(m.id);
     const nextStatus = m.availabilityStatus === 'available' ? 'unavailable' : 'available';
     try {
@@ -377,6 +437,8 @@ export function MaterialsView({
   };
 
   const handleDelete = async (m: MaterialRecord) => {
+    if (deletingId !== null) return;
+    setDeletingId(m.id);
     try {
       await apiRequest(session, `/api/materials/${m.id}`, { method: 'DELETE' });
       onNotify(`"${m.name}" sudah dihapus.`, 'success');
@@ -385,6 +447,8 @@ export function MaterialsView({
       onDataChanged();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal menghapus barang.', 'error');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -485,6 +549,18 @@ export function MaterialsView({
           count={6}
           label={search.trim() ? 'Mencari material yang cocok...' : 'Memuat inventaris material...'}
         />
+      ) : loadError ? (
+        <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl border border-[#D12C4A]/25 bg-white p-8 text-center dark:border-[#FDA4AF]/20 dark:bg-[#0E2720]">
+          <p className="text-sm font-semibold text-[#A11D38] dark:text-[#FECDD3]">{loadError}</p>
+          <button
+            type="button"
+            onClick={loadMaterials}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#064E3B] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857] dark:bg-[#047857]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Muat Ulang
+          </button>
+        </div>
       ) : materials.length === 0 ? (
         <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl border border-[#064E3B]/12 bg-white p-10 text-center dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]">
@@ -566,15 +642,17 @@ export function MaterialsView({
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
+                            disabled={deletingId === m.id}
                             onClick={() => handleDelete(m)}
-                            className="rounded-lg bg-[#D12C4A] px-2.5 py-1 text-[11px] font-bold text-white"
+                            className="rounded-lg bg-[#D12C4A] px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-60"
                           >
-                            Ya, Hapus
+                            {deletingId === m.id ? 'Menghapus...' : 'Ya, Hapus'}
                           </button>
                           <button
                             type="button"
+                            disabled={deletingId === m.id}
                             onClick={() => setConfirmDeleteId(null)}
-                            className="rounded-lg border border-[#064E3B]/14 bg-white px-2 py-1 text-[11px] font-bold text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#ECFDF5]"
+                            className="rounded-lg border border-[#064E3B]/14 bg-white px-2 py-1 text-[11px] font-bold text-[#172B25] disabled:opacity-50 dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#ECFDF5]"
                           >
                             Batal
                           </button>
@@ -609,28 +687,46 @@ export function MaterialsView({
       {/* Modal Tambah / Scan Barang */}
       {formOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#022C22]/55 p-3 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#022C22]/55 p-2 backdrop-blur-sm sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
+          onClick={() => {
+            if (!saving) setFormOpen(false);
+          }}
         >
-          <div className="sl-bento-card my-6 w-full max-w-3xl overflow-hidden rounded-3xl border border-[#064E3B]/15 bg-white shadow-[0_24px_64px_rgba(2,44,34,0.3)] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
-            <div className="flex items-center justify-between border-b border-[#064E3B]/10 bg-white px-5 py-4 dark:border-[#A7F3D0]/12 dark:bg-[#0E2720]">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="sl-modal-surface flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-[#064E3B]/15 bg-white shadow-[0_24px_64px_rgba(2,44,34,0.3)] sm:rounded-3xl dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]"
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-[#064E3B]/10 bg-white px-5 py-4 dark:border-[#A7F3D0]/12 dark:bg-[#0E2720]">
               <h2 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">
                 {editingId ? 'Ubah Data Barang' : 'Tambah / Scan Barang Baru'}
               </h2>
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => setFormOpen(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#ECFDF5] text-[#064E3B] transition-colors hover:bg-[#D1FAE5] dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184035]"
+                aria-label="Tutup modal barang"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#ECFDF5] text-[#064E3B] transition-colors hover:bg-[#D1FAE5] disabled:opacity-50 dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184035]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <form
-              onSubmit={handleSave}
-              className="max-h-[82vh] space-y-5 overflow-y-auto bg-white p-5 dark:bg-[#0E2720]"
+              noValidate
+              onSubmit={(e) => handleSave(e, false)}
+              className="flex min-h-0 flex-1 flex-col bg-white dark:bg-[#0E2720]"
             >
+              <div
+                ref={formBodyRef}
+                className="flex-1 space-y-5 overflow-y-auto overscroll-contain p-5"
+              >
+                {formError && (
+                  <div className="rounded-xl border border-[#D12C4A]/30 bg-[#FDE8EC] px-3.5 py-2.5 text-xs font-bold text-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#3A161F] dark:text-[#FECDD3]">
+                    {formError}
+                  </div>
+                )}
               {/* Foto + Scan AI */}
               <div className="grid items-start gap-4 sm:grid-cols-12">
                 <div className="aspect-[4/3] overflow-hidden rounded-xl border border-[#064E3B]/12 bg-[#ECFDF5] sm:col-span-5 dark:border-[#A7F3D0]/14 dark:bg-[#092019]">
@@ -836,6 +932,18 @@ export function MaterialsView({
                       className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
                     />
                   </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
+                      Jangkauan Layanan / Pengiriman (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={form.pickupMethod}
+                      onChange={(e) => setForm({ ...form, pickupMethod: e.target.value })}
+                      placeholder="Contoh: Ambil langsung, antar dalam kota, atau siap kirim ekspedisi se-Indonesia"
+                      className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -1008,12 +1116,14 @@ export function MaterialsView({
               {saving && (
                 <SecondLifeInlineLoader variant="save" compact />
               )}
+              </div>
 
-              <div className="flex flex-wrap justify-end gap-2.5 border-t border-[#064E3B]/10 pt-3 dark:border-[#A7F3D0]/12">
+              <div className="flex shrink-0 flex-wrap justify-end gap-2.5 border-t border-[#064E3B]/10 bg-white/95 px-5 pt-3 pb-[max(0.9rem,env(safe-area-inset-bottom,0px))] dark:border-[#A7F3D0]/12 dark:bg-[#0E2720]">
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={() => setFormOpen(false)}
-                  className="sl-btn-secondary rounded-full px-4 py-2 text-sm font-bold"
+                  className="sl-btn-secondary min-h-[40px] rounded-full px-4 py-2 text-sm font-bold disabled:opacity-50"
                 >
                   Batal
                 </button>
@@ -1021,14 +1131,14 @@ export function MaterialsView({
                   type="button"
                   disabled={saving}
                   onClick={(e) => handleSave(e, true)}
-                  className="rounded-full border border-[#064E3B]/14 bg-[#FAF8F2] px-4 py-2 text-sm font-bold text-[#064E3B] transition-colors hover:bg-[#D1FAE5] disabled:opacity-60 dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184035]"
+                  className="min-h-[40px] rounded-full border border-[#064E3B]/14 bg-[#FAF8F2] px-4 py-2 text-sm font-bold text-[#064E3B] transition-colors hover:bg-[#D1FAE5] disabled:opacity-60 dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184035]"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan sebagai Draft'}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-full bg-[#064E3B] px-6 py-2 text-sm font-bold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857] dark:hover:bg-[#059669]"
+                  className="min-h-[40px] rounded-full bg-[#064E3B] px-6 py-2 text-sm font-bold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857] dark:hover:bg-[#059669]"
                 >
                   {saving ? 'Menyimpan...' : editingId ? 'Simpan & Tayangkan' : 'Publikasikan'}
                 </button>

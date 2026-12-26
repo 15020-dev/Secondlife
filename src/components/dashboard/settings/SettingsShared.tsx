@@ -29,7 +29,7 @@ export const SETTINGS_CHAPTERS: SettingsChapterMeta[] = [
     label: 'My Identity',
     kicker: 'Identitas & Kehadiran',
     headline: 'Wajah dirimu di ekosistem.',
-    lead: 'Kelola bagaimana komunitas Kalimantan mengenalimu tanpa mengorbankan privasi kontak pribadimu.',
+    lead: 'Kelola bagaimana komunitas Indonesia mengenalimu tanpa mengorbankan privasi kontak pribadimu.',
   },
   {
     id: 'personalization',
@@ -67,9 +67,9 @@ export const SETTINGS_CHAPTERS: SettingsChapterMeta[] = [
     id: 'location',
     num: '06',
     label: 'My Location',
-    kicker: 'Geografi Kalimantan',
+    kicker: 'Geografi Nusantara',
     headline: 'Jangkauan lokal yang tepat.',
-    lead: 'Tetapkan wilayah administratif resmi Kalimantan dan kendalikan koordinat perangkat secara privat.',
+    lead: 'Tetapkan wilayah administratif resmi Indonesia (38 provinsi) dan kendalikan koordinat perangkat secara privat.',
   },
   {
     id: 'accessibility',

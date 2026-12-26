@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -34,6 +34,7 @@ import {
   type CompatibilitySortMode,
   type ParameterScoreDetail,
 } from '../shared/compatibilityEngine.ts';
+import { INDONESIA_PROVINCES } from '../shared/locationUtils.ts';
 import { ImageWithFallback } from './ImageWithFallback.tsx';
 import { SecondLifeInlineLoader } from './SecondLifeLoader.tsx';
 
@@ -57,9 +58,8 @@ const SORT_OPTIONS: Array<{ value: CompatibilitySortMode; label: string }> = [
 ];
 
 const LOCATION_OPTIONS = [
-  { value: 'semua', label: 'Semua Kalimantan' },
-  { value: 'samarinda', label: 'Samarinda' },
-  { value: 'balikpapan', label: 'Balikpapan' },
+  { value: 'semua', label: 'Seluruh Indonesia (38 Provinsi)' },
+  ...INDONESIA_PROVINCES.map((prov) => ({ value: prov.id, label: prov.name })),
 ];
 
 function ScoreRing({
@@ -196,6 +196,13 @@ export function CompatibilityScoreView({
   const [savingNeed, setSavingNeed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CompatibilityMatchApiResponse | null>(null);
+  const matchAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      matchAbortRef.current?.abort();
+    };
+  }, []);
 
   const activeWeights = result?.weights ?? DEFAULT_COMPATIBILITY_WEIGHTS;
 
@@ -215,23 +222,35 @@ export function CompatibilityScoreView({
       return;
     }
 
+    matchAbortRef.current?.abort();
+    const controller = new AbortController();
+    matchAbortRef.current = controller;
+
     setError(null);
     setLoading(true);
     try {
-      const data = await runCompatibilityMatch({
-        materialType,
-        customMaterialType: materialType === 'Other' ? customMaterialType.trim() : undefined,
-        preferredColor,
-        colorQuery: colorQuery.trim() || undefined,
-        condition,
-        requiredQuantity: qtyNum,
-        unit: 'meter',
-        additionalRequirements: additionalRequirements.trim() || undefined,
-        location,
-        sortBy: nextSort,
-      });
-      setResult(data);
+      const data = await runCompatibilityMatch(
+        {
+          materialType,
+          customMaterialType: materialType === 'Other' ? customMaterialType.trim() : undefined,
+          preferredColor,
+          colorQuery: colorQuery.trim() || undefined,
+          condition,
+          requiredQuantity: qtyNum,
+          unit: 'meter',
+          additionalRequirements: additionalRequirements.trim() || undefined,
+          location,
+          sortBy: nextSort,
+        },
+        controller.signal,
+      );
+      if (!controller.signal.aborted) {
+        setResult(data);
+      }
     } catch (err) {
+      if ((err instanceof Error && err.name === 'AbortError') || controller.signal.aborted) {
+        return;
+      }
       const msg =
         err instanceof Error
           ? err.message
@@ -239,7 +258,9 @@ export function CompatibilityScoreView({
       setError(msg);
       onNotify(msg, 'error');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
   };
 
@@ -323,8 +344,9 @@ export function CompatibilityScoreView({
           preferredColor: effectiveColor,
           requiredCondition: condition,
           minimumQuality: condition === 'Excellent' ? 'A' : 'B',
-          locationPreference: location === 'semua' ? 'samarinda' : location,
-          locationScope: location === 'semua' ? 'all_kalimantan' : 'regency',
+          locationPreference: location === 'semua' ? 'indonesia' : location,
+          locationScope: location === 'semua' ? 'all_indonesia' : 'province',
+          provinceId: location === 'semua' ? null : location,
           additionalRequirements: additionalRequirements.trim(),
         },
       });
@@ -402,6 +424,7 @@ export function CompatibilityScoreView({
       <div className="grid gap-6 lg:grid-cols-12">
         <form
           onSubmit={handleSubmit}
+          noValidate
           className="sl-bento-card space-y-5 rounded-[26px] border border-[#064E3B]/12 bg-white/95 p-5 shadow-[0_14px_38px_rgba(6,78,59,0.06)] backdrop-blur-md sm:p-7 lg:col-span-8 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]/95"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#064E3B]/10 pb-4 dark:border-[#A7F3D0]/12">
@@ -471,7 +494,7 @@ export function CompatibilityScoreView({
                 type="text"
                 value={customMaterialType}
                 onChange={(e) => setCustomMaterialType(e.target.value)}
-                placeholder="Contoh: Kanvas, Tenun Samarinda, Batik, Drill"
+                placeholder="Contoh: Kanvas, Tenun Nusantara, Batik, Drill"
                 className="min-h-[44px] w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3.5 text-sm text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
               />
             </label>

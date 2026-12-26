@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp, type FirebaseOptions } from 'firebase/a
 import {
   browserLocalPersistence,
   browserSessionPersistence,
+  confirmPasswordReset,
   createUserWithEmailAndPassword,
   EmailAuthProvider,
   getAuth,
@@ -17,6 +18,7 @@ import {
   signOut,
   updatePassword,
   updateProfile,
+  verifyPasswordResetCode,
   type User,
 } from 'firebase/auth';
 import bundledFirebaseConfig from '../../firebase-applet-config.json';
@@ -171,6 +173,16 @@ export async function loginWithEmail(email: string, password: string, remember =
 export async function requestPasswordReset(email: string) {
   assertFirebaseReady();
   await sendPasswordResetEmail(auth, email);
+}
+
+export async function verifyResetCode(oobCode: string): Promise<string> {
+  assertFirebaseReady();
+  return verifyPasswordResetCode(auth, oobCode);
+}
+
+export async function confirmResetPassword(oobCode: string, newPassword: string): Promise<void> {
+  assertFirebaseReady();
+  await confirmPasswordReset(auth, oobCode, newPassword);
 }
 
 export async function resendVerificationEmail() {

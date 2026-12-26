@@ -22,6 +22,7 @@ import {
   type SupportedLocation,
   type UserRole,
 } from '../shared/constants.ts';
+import { INDONESIA_PROVINCES } from '../shared/locationUtils.ts';
 import { BrandLogo } from './BrandLogo.tsx';
 
 interface AuthModalProps {
@@ -94,14 +95,14 @@ export function AuthModal({
   const [regPhone, setRegPhone] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
-  const [regLocation, setRegLocation] = useState<SupportedLocation | ''>('samarinda');
+  const [regLocation, setRegLocation] = useState<SupportedLocation | ''>('31.71');
   const [regRole, setRegRole] = useState<UserRole>('both');
 
   // Forgot password
   const [forgotEmail, setForgotEmail] = useState('');
 
   // Google location picker
-  const [googleLocation, setGoogleLocation] = useState<SupportedLocation | ''>('samarinda');
+  const [googleLocation, setGoogleLocation] = useState<SupportedLocation | ''>('31.71');
 
   if (!open) return null;
 
@@ -136,7 +137,7 @@ export function AuthModal({
       return;
     }
     if (!regLocation) {
-      setLocalError('Pilih wilayahmu dulu: Samarinda atau Balikpapan.');
+      setLocalError('Pilih wilayah domisili Anda di Indonesia terlebih dahulu.');
       return;
     }
     if (regPassword.length < 6) {
@@ -188,7 +189,7 @@ export function AuthModal({
 
   const handleGoogleClick = () => {
     if (!googleLocation) {
-      setLocalError('Pilih wilayahmu dulu ya: Samarinda atau Balikpapan.');
+      setLocalError('Pilih wilayah domisili Anda di Indonesia terlebih dahulu.');
       return;
     }
     setLocalError(null);
@@ -240,7 +241,7 @@ export function AuthModal({
                     : 'Atur ulang kata sandi'}
               </h2>
               <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-                Berbagi &amp; menemukan peluang berkelanjutan di Samarinda dan Kalimantan.
+                Berbagi &amp; menemukan peluang berkelanjutan di seluruh Indonesia.
               </p>
             </div>
           </div>
@@ -449,31 +450,36 @@ export function AuthModal({
               </div>
 
               <div>
-                <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
+                <label
+                  htmlFor="sl-modal-reg-loc"
+                  className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
+                >
                   <MapPin className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
-                  Kota <span className="text-[#D12C4A]">*</span>
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {LOCATION_OPTIONS.map((loc) => (
-                    <button
-                      key={loc.value}
-                      type="button"
-                      onClick={() => setRegLocation(loc.value)}
-                      className={`rounded-xl border px-3 py-2 text-left transition-all ${
-                        regLocation === loc.value
-                          ? 'border-[#064E3B] bg-[#D1FAE5]/70 dark:border-[#6EE7B7] dark:bg-[#123128]'
-                          : 'border-[#064E3B]/15 bg-white hover:bg-[#F8FAF8] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:hover:bg-[#123128]'
-                      }`}
-                    >
-                      <span className="font-heading block text-sm font-bold text-[#064E3B] dark:text-[#EAF4F1]">
-                        {loc.label}
-                      </span>
-                      <span className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-                        Kalimantan Timur
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                  Wilayah Domisili (Indonesia) <span className="text-[#D12C4A]">*</span>
+                </label>
+                <select
+                  id="sl-modal-reg-loc"
+                  required
+                  value={regLocation}
+                  onChange={(e) => setRegLocation(e.target.value as SupportedLocation)}
+                  className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2.5 text-sm font-medium text-[#172B25] outline-none focus:border-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1] dark:focus:border-[#6EE7B7]"
+                >
+                  <option value="">Pilih kota atau provinsi di Indonesia...</option>
+                  <optgroup label="Kota & Hub Utama Indonesia">
+                    {LOCATION_OPTIONS.map((loc) => (
+                      <option key={loc.value} value={loc.value}>
+                        {loc.fullLabel}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="38 Provinsi Indonesia">
+                    {INDONESIA_PROVINCES.map((prov) => (
+                      <option key={prov.id} value={prov.id}>
+                        {prov.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
               </div>
 
               <div>
@@ -563,11 +569,20 @@ export function AuthModal({
                   aria-label="Wilayah akun Google"
                   className="rounded-lg border border-[#064E3B]/20 bg-white px-2.5 py-1 text-xs font-semibold text-[#064E3B] outline-none dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
                 >
-                  {LOCATION_OPTIONS.map((loc) => (
-                    <option key={loc.value} value={loc.value}>
-                      {loc.label}
-                    </option>
-                  ))}
+                  <optgroup label="Kota & Hub Utama Indonesia">
+                    {LOCATION_OPTIONS.map((loc) => (
+                      <option key={loc.value} value={loc.value}>
+                        {loc.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="38 Provinsi Indonesia">
+                    {INDONESIA_PROVINCES.map((prov) => (
+                      <option key={prov.id} value={prov.id}>
+                        {prov.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
               </div>
               <button

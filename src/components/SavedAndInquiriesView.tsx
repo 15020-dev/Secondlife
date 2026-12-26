@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bell,
   CheckCheck,
@@ -37,7 +37,7 @@ interface SavedAndInquiriesViewProps {
 const FAQ_LIST = [
   {
     q: 'Wilayah mana saja yang dilayani SECOND LIFE saat ini?',
-    a: 'Saat ini SECOND LIFE khusus melayani wilayah Samarinda dan Balikpapan, Kalimantan Timur. Kamu bisa mengganti lokasi aktif kapan saja dari menu lokasi di bagian atas Beranda.',
+    a: 'SECOND LIFE melayani seluruh wilayah Indonesia — mencakup 38 provinsi dan 514 kabupaten/kota. Kamu bisa mengganti lokasi aktif kapan saja dari menu lokasi di bagian atas Beranda.',
   },
   {
     q: 'Apa bedanya filter SEMUA, ITEMS, FOOD, dan SERVICE?',
@@ -75,44 +75,64 @@ export function SavedAndInquiriesView({
   const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
   const [notifications, setNotifications] = useState<DbNotificationRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
   const [openFaq, setOpenFaq] = useState<number>(0);
+  const notifAbortRef = useRef<AbortController | null>(null);
 
   const loadNotifications = useCallback(async () => {
     if (!session) return;
+    notifAbortRef.current?.abort();
+    const controller = new AbortController();
+    notifAbortRef.current = controller;
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await apiRequest<{ notifications: DbNotificationRecord[] }>(
         session,
         '/api/notifications/v2',
+        { signal: controller.signal },
       );
-      setNotifications(res.notifications);
-    } catch {
-      // Abaikan jika gagal sementara
+      if (!controller.signal.aborted) {
+        setNotifications(res.notifications);
+      }
+    } catch (err) {
+      if ((err instanceof Error && err.name === 'AbortError') || controller.signal.aborted) {
+        return;
+      }
+      setLoadError(err instanceof Error ? err.message : 'Belum bisa memuat notifikasi.');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, [session]);
 
   useEffect(() => {
     if (!session) return;
     if (mode === 'saved') {
-      let active = true;
+      const controller = new AbortController();
       setLoading(true);
-      apiRequest<{ inquiries: InquiryRecord[] }>(session, '/api/inquiries')
+      setLoadError(null);
+      apiRequest<{ inquiries: InquiryRecord[] }>(session, '/api/inquiries', {
+        signal: controller.signal,
+      })
         .then((res) => {
-          if (active) setInquiries(res.inquiries);
+          if (!controller.signal.aborted) setInquiries(res.inquiries);
         })
         .catch(() => undefined)
         .finally(() => {
-          if (active) setLoading(false);
+          if (!controller.signal.aborted) setLoading(false);
         });
       return () => {
-        active = false;
+        controller.abort();
       };
     }
     if (mode === 'notifications') {
       loadNotifications();
+      return () => {
+        notifAbortRef.current?.abort();
+      };
     }
   }, [mode, session, loadNotifications]);
 
@@ -314,6 +334,17 @@ export function SavedAndInquiriesView({
 
         {loading && notifications.length === 0 ? (
           <ContextualSkeleton variant="list" count={4} label="Memuat notifikasi..." />
+        ) : loadError && notifications.length === 0 ? (
+          <div className="sl-bento-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center dark:bg-[#0E2720]">
+            <p className="text-sm font-semibold text-[#B81D3B] dark:text-[#FDA4AF]">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadNotifications()}
+              className="sl-btn-secondary min-h-[40px] rounded-xl px-4 text-xs font-bold"
+            >
+              Coba Lagi
+            </button>
+          </div>
         ) : notifications.length === 0 ? (
           <div className="sl-bento-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center dark:bg-[#0E2720]">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#6EE7B7]">

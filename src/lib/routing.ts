@@ -1,12 +1,13 @@
 import type { ListingGroup } from '../shared/constants.ts';
 import type { NavTab } from '../components/DashboardShell.tsx';
 
-export type AuthRouteMode = 'login' | 'register' | 'forgot' | 'verify';
+export type AuthRouteMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify';
 
 export const PUBLIC_AUTH_PATHS = [
   '/login',
   '/register',
   '/forgot-password',
+  '/reset-password',
   '/verify-email',
 ] as const;
 
@@ -63,6 +64,7 @@ export function getAuthModeFromPath(rawPathname: string): AuthRouteMode | null {
   if (path === '/login') return 'login';
   if (path === '/register') return 'register';
   if (path === '/forgot-password') return 'forgot';
+  if (path === '/reset-password') return 'reset';
   if (path === '/verify-email') return 'verify';
   return null;
 }
@@ -73,6 +75,8 @@ export function getPathFromAuthMode(mode: AuthRouteMode): string {
       return '/register';
     case 'forgot':
       return '/forgot-password';
+    case 'reset':
+      return '/reset-password';
     case 'verify':
       return '/verify-email';
     case 'login':
@@ -160,7 +164,7 @@ export function sanitizeRedirectPath(raw: string | null | undefined): string {
     const normalizedPath = normalizePathname(parsed.pathname);
     if (isAuthPath(normalizedPath)) return '/';
     // Pastikan tujuan redirect hanya mengarah ke path aplikasi yang valid
-    const known = normalizedPath in ROUTE_TO_TARGET;
+    const known = normalizedPath in ROUTE_TO_TARGET || /^\/suppliers\/\d+$/.test(normalizedPath);
     if (!known) return '/';
     return `${normalizedPath}${parsed.search}${parsed.hash}`;
   } catch {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Loader2, ShieldCheck, X } from 'lucide-react';
 import { apiRequest, type ApiUser, type SessionConfig } from '../../lib/api.ts';
 import {
@@ -42,15 +42,25 @@ export function ExplorePartnerModal({
   const [operatingHours, setOperatingHours] = useState('');
   const [sourceNote, setSourceNote] = useState('');
   const [location, setLocation] = useState<LocationHierarchyValue>({
-    provinceId: '64',
-    provinceName: 'Kalimantan Timur',
-    regencyId: '64.72',
-    regencyName: 'Kota Samarinda',
-    districtId: '',
-    villageId: '',
+    provinceId: user.provinceId || '',
+    regencyId: user.regencyId || '',
+    districtId: user.districtId || '',
+    villageId: user.villageId || '',
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, submitting, onClose]);
 
   if (!open) return null;
 
@@ -120,13 +130,15 @@ export function ExplorePartnerModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="propose-partner-title"
-      onClick={onClose}
+      onClick={() => {
+        if (!submitting) onClose();
+      }}
     >
       <div
-        className="sl-glass-card sl-drawer-in max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-white p-5 sm:rounded-3xl sm:p-6 dark:bg-[#0E2720]"
+        className="sl-modal-surface sl-drawer-in flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[#064E3B]/10 pb-3.5 dark:border-[#A7F3D0]/12">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#064E3B]/10 p-5 pb-3.5 sm:p-6 sm:pb-4 dark:border-[#A7F3D0]/12">
           <div>
             <h2 id="propose-partner-title" className="text-xl font-bold text-[#064E3B] dark:text-[#ECFDF5]">
               Usulkan Mitra Jasa Pendukung
@@ -139,15 +151,16 @@ export function ExplorePartnerModal({
           </div>
           <button
             type="button"
+            disabled={submitting}
             onClick={onClose}
             aria-label="Tutup formulir"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#064E3B]/14 bg-[#F8FAF8] text-[#172B25] transition-colors hover:bg-[#D1FAE5] hover:text-[#064E3B] dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#ECFDF5] dark:hover:bg-[#184035]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#064E3B]/14 bg-[#F8FAF8] text-[#172B25] transition-colors hover:bg-[#D1FAE5] hover:text-[#064E3B] disabled:opacity-50 dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#ECFDF5] dark:hover:bg-[#184035]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-6">
           {error && (
             <div className="rounded-xl border border-[#D12C4A]/30 bg-[#FDE8EC] px-3.5 py-2.5 text-xs font-bold text-[#B81D3B] dark:bg-[#3A1620] dark:text-[#FDA4AF]">
               {error}
@@ -212,7 +225,7 @@ export function ExplorePartnerModal({
               required={false}
               showDistrict
               showVillage={false}
-              label="Lokasi Umum Mitra (Default: Samarinda)"
+              label="Lokasi Umum Mitra (38 Provinsi Indonesia)"
             />
           </div>
 
@@ -223,7 +236,7 @@ export function ExplorePartnerModal({
               required
               value={publicAddress}
               onChange={(e) => setPublicAddress(e.target.value)}
-              placeholder="Contoh: Kawasan Jl. Antasari, Kec. Samarinda Ulu (area usaha publik)"
+              placeholder="Contoh: Kawasan Jl. Sudirman, Kecamatan pusat usaha (area publik)"
               className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-medium text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
             />
           </label>
@@ -285,8 +298,9 @@ export function ExplorePartnerModal({
           <div className="flex flex-wrap justify-end gap-2 pt-2">
             <button
               type="button"
+              disabled={submitting}
               onClick={onClose}
-              className="sl-btn-secondary min-h-[44px] rounded-xl px-4 text-sm font-semibold"
+              className="sl-btn-secondary min-h-[44px] rounded-xl px-4 text-sm font-semibold disabled:opacity-50"
             >
               Batal
             </button>

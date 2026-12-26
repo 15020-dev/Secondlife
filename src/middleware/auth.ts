@@ -58,7 +58,7 @@ export const DEFAULT_APP_PREFS: AppPreferences = {
   dateFormat: 'id_long',
   interfaceDensity: 'comfortable',
   preferredCategories: ['ITEMS', 'FOOD', 'SERVICE'],
-  preferredLocation: 'samarinda',
+  preferredLocation: 'semua',
   profilePrivacy: 'public',
   accessibility: {
     reducedMotion: false,
@@ -163,7 +163,7 @@ export async function resolveUserContext(
           email: decoded.email ?? email,
           role: 'both',
           organization: '',
-          location: 'samarinda',
+          location: 'indonesia',
           contactPhone: '',
           isActive: true,
           isAdmin: isAllowlistedAdmin,
@@ -207,7 +207,7 @@ export async function resolveUserContext(
       return;
     }
 
-    const normalizedLoc = normalizeLocation(dbUser.location) || dbUser.location || 'samarinda';
+    const normalizedLoc = normalizeLocation(dbUser.location) || dbUser.location || 'indonesia';
     const safeNotifPrefs: NotificationPreferences = {
       ...DEFAULT_NOTIFICATION_PREFS,
       ...(dbUser.notificationPrefs ?? {}),
@@ -215,7 +215,7 @@ export async function resolveUserContext(
     const safeAppPrefs: AppPreferences = {
       ...DEFAULT_APP_PREFS,
       ...(dbUser.appPrefs ?? {}),
-      preferredLocation: dbUser.appPrefs?.preferredLocation || dbUser.regencyId || normalizedLoc,
+      preferredLocation: dbUser.appPrefs?.preferredLocation || dbUser.regencyId || 'semua',
     };
 
     req.appUser = {

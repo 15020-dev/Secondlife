@@ -670,7 +670,7 @@ export function recommend_recycling_method(input: {
       {
         title: 'Konsultasi Jasa Pengolahan Lokal',
         method: 'Cek Kategori SERVICE',
-        description: 'Tanyakan kepada penyedia jasa pengolahan atau bank sampah di Samarinda/Balikpapan terkait penerimaannya.',
+        description: 'Tanyakan kepada penyedia jasa pengolahan atau bank sampah terdekat di wilayah Anda terkait penerimaannya.',
         reason: 'Penerimaan daur ulang bergantung pada fasilitas dan spesifikasi lokal yang tersedia.',
         channel: 'SERVICE',
       },
@@ -689,7 +689,7 @@ export function recommend_recycling_method(input: {
       {
         title: 'Salurkan ke Komunitas Jahit / UMKM',
         method: 'Distribusi Ulang',
-        description: 'Tawarkan kepada penjahit, pengrajin, atau komunitas lokal di Samarinda & Balikpapan.',
+        description: 'Tawarkan kepada penjahit, pengrajin, atau komunitas lokal di seluruh Indonesia.',
         reason: 'Menghemat bahan baku baru sekaligus menjaga nilai pakai tekstil.',
         channel: 'ITEMS',
       },
@@ -774,7 +774,7 @@ export function recommend_recycling_method(input: {
       description:
         input.sortingClass === 'REPAIRABLE'
           ? 'Koordinasikan perbaikan melalui kategori SERVICE sebelum digunakan kembali.'
-          : 'Tawarkan melalui kategori ITEMS agar dapat dimanfaatkan warga Samarinda atau Balikpapan.',
+          : 'Tawarkan melalui kategori ITEMS agar dapat dimanfaatkan oleh pelaku UMKM dan komunitas di seluruh Indonesia.',
       reason: `Disesuaikan dengan klasifikasi ${getSortingClassDefinition(input.sortingClass).shortLabel} dan kondisi ${input.condition.toLowerCase()}.`,
       channel: input.sortingClass === 'REPAIRABLE' ? 'SERVICE' : 'ITEMS',
     },
@@ -931,9 +931,11 @@ export async function search_material_needs(params: {
     const locOk =
       !rawLoc ||
       rawLoc === 'semua' ||
+      rawLoc === 'indonesia' ||
+      rawLoc === 'all_indonesia' ||
       rawLoc === 'all_kalimantan' ||
-      (/^6[1-5]$/.test(rawLoc) && r.provinceId === rawLoc) ||
-      (/^6[1-5]\.\d{2}$/.test(rawLoc) && r.regencyId === rawLoc) ||
+      (/^\d{2}$/.test(rawLoc) && r.provinceId === rawLoc) ||
+      (/^\d{2}\.\d{2}$/.test(rawLoc) && r.regencyId === rawLoc) ||
       normalizeLocation(r.locationPreference) === normalizeLocation(rawLoc);
     if (!locOk) return false;
     const text = `${r.requiredMaterial} ${r.category} ${r.materialType}`.toLowerCase();
@@ -970,9 +972,11 @@ export async function search_available_materials(params: {
     const locOk =
       !rawLoc ||
       rawLoc === 'semua' ||
+      rawLoc === 'indonesia' ||
+      rawLoc === 'all_indonesia' ||
       rawLoc === 'all_kalimantan' ||
-      (/^6[1-5]$/.test(rawLoc) && m.provinceId === rawLoc) ||
-      (/^6[1-5]\.\d{2}$/.test(rawLoc) && m.regencyId === rawLoc) ||
+      (/^\d{2}$/.test(rawLoc) && m.provinceId === rawLoc) ||
+      (/^\d{2}\.\d{2}$/.test(rawLoc) && m.regencyId === rawLoc) ||
       normalizeLocation(m.location) === normalizeLocation(rawLoc);
     if (!locOk) return false;
     const text = `${m.name} ${m.category} ${m.materialType}`.toLowerCase();
@@ -1089,7 +1093,7 @@ export async function smart_match_materials(params: {
         title: n.requiredMaterial,
         quantity: n.requiredQuantity,
         unit: n.unit,
-        location: normalizeLocation(n.locationPreference) || 'samarinda',
+        location: normalizeLocation(n.locationPreference) || 'indonesia',
         conditionRequired: n.requiredCondition,
         compatibility: compat,
       });
@@ -1122,7 +1126,7 @@ export async function smart_match_materials(params: {
         name: m.name,
         quantity: m.quantity,
         unit: m.unit,
-        location: normalizeLocation(m.location) || 'samarinda',
+        location: normalizeLocation(m.location) || 'indonesia',
         condition: m.condition,
         isFree: m.isFree,
         priceAmount: m.priceAmount,
@@ -1319,7 +1323,7 @@ export async function analyze_material(input: AnalyzeMaterialInput): Promise<Sma
   const extracted = extractQuantityAndUnit(rawText);
   const quantity = input.quantity && input.quantity > 0 ? input.quantity : extracted.quantity || 1;
   const unit = input.unit?.trim() || extracted.unit || 'unit';
-  const location: SupportedLocation = normalizeLocation(input.location) || 'samarinda';
+  const location: SupportedLocation = normalizeLocation(input.location) || 'semua';
 
   let providerUsed: 'deepseek' | 'rule-based-local' = 'rule-based-local';
   let observed: Awaited<ReturnType<typeof tryDeepSeekMaterialObserve>> = null;

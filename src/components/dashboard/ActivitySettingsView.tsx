@@ -6,6 +6,7 @@ import {
   apiRequest,
   cancelDeletionRequest,
   fetchDeletionRequest,
+  resolveApiUrl,
   revokeOtherSessions,
   submitDeletionRequest,
   updateMyPreferences,
@@ -81,7 +82,7 @@ const DEFAULT_APP: AppPreferences = {
   dateFormat: 'id_long',
   interfaceDensity: 'comfortable',
   preferredCategories: ['ITEMS', 'FOOD', 'SERVICE'],
-  preferredLocation: 'samarinda',
+  preferredLocation: 'indonesia',
   profilePrivacy: 'public',
   accessibility: {
     reducedMotion: false,
@@ -114,7 +115,7 @@ export function ActivitySettingsView({
     name: user.name,
     username: user.username || '',
     organization: user.organization,
-    location: (normalizeLocation(user.location) || 'samarinda') as SupportedLocation,
+    location: (user.regencyId || user.provinceId || normalizeLocation(user.location) || 'indonesia') as SupportedLocation,
     provinceId: user.provinceId || '',
     regencyId: user.regencyId || '',
     districtId: user.districtId || '',
@@ -176,7 +177,7 @@ export function ActivitySettingsView({
       name: user.name,
       username: user.username || '',
       organization: user.organization,
-      location: (normalizeLocation(user.location) || 'samarinda') as SupportedLocation,
+      location: (user.regencyId || user.provinceId || normalizeLocation(user.location) || 'indonesia') as SupportedLocation,
       provinceId: user.provinceId || '',
       regencyId: user.regencyId || '',
       districtId: user.districtId || '',
@@ -199,20 +200,49 @@ export function ActivitySettingsView({
 
   useEffect(() => {
     if (mode !== 'activity') return;
+    const controller = new AbortController();
     setLoading(true);
-    apiRequest<{ logs: ActivityLogRecord[] }>(session, '/api/activity-logs')
-      .then((res) => setLogs(res.logs))
-      .catch((err) => onNotify(err instanceof Error ? err.message : 'Gagal memuat riwayat.', 'error'))
-      .finally(() => setLoading(false));
+    apiRequest<{ logs: ActivityLogRecord[] }>(session, '/api/activity-logs', {
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (!controller.signal.aborted) setLogs(res.logs);
+      })
+      .catch((err) => {
+        if ((err instanceof Error && err.name === 'AbortError') || controller.signal.aborted) {
+          return;
+        }
+        onNotify(err instanceof Error ? err.message : 'Gagal memuat riwayat.', 'error');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, session.mode, refreshTick]);
 
   useEffect(() => {
     if (mode !== 'settings') return;
+    const controller = new AbortController();
     fetchDeletionRequest(session)
-      .then((res) => setDeletionRequest(res.request))
+      .then((res) => {
+        if (!controller.signal.aborted) setDeletionRequest(res.request);
+      })
       .catch(() => undefined);
+    return () => controller.abort();
   }, [mode, session]);
+
+  useEffect(() => {
+    if (!logoutConfirmOpen && !deletionModalOpen && !infoModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || deletionBusy) return;
+      if (infoModal) setInfoModal(null);
+      else if (deletionModalOpen) setDeletionModalOpen(false);
+      else if (logoutConfirmOpen) setLogoutConfirmOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [logoutConfirmOpen, deletionModalOpen, infoModal, deletionBusy]);
 
   const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -357,15 +387,19 @@ export function ActivitySettingsView({
 
   const handleSendContact = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sendingContact) return;
     if (contactForm.message.trim().length < 10) {
       onNotify('Tulis pesan minimal 10 karakter ya.', 'error');
       return;
     }
     setSendingContact(true);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
     try {
-      const res = await fetch('/api/public/contact', {
+      const res = await fetch(resolveApiUrl('/api/public/contact'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify(contactForm),
       });
       const data = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
@@ -373,8 +407,13 @@ export function ActivitySettingsView({
       setContactForm((prev) => ({ ...prev, message: '' }));
       onNotify(data.message || 'Pesanmu sudah diterima tim SECOND LIFE.', 'success');
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal mengirim pesan.', 'error');
+      if (err instanceof Error && err.name === 'AbortError') {
+        onNotify('Pengiriman pesan melebihi batas waktu. Silakan coba lagi.', 'error');
+      } else {
+        onNotify(err instanceof Error ? err.message : 'Gagal mengirim pesan.', 'error');
+      }
     } finally {
+      window.clearTimeout(timer);
       setSendingContact(false);
     }
   };
@@ -723,8 +762,12 @@ export function ActivitySettingsView({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
+          onClick={() => setLogoutConfirmOpen(false)}
         >
-          <div className="w-full max-w-sm space-y-4 rounded-[24px] border border-[#064E3B]/15 bg-white p-6 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]">
+          <div
+            className="sl-modal-surface max-h-[92dvh] w-full max-w-sm space-y-4 overflow-y-auto overscroll-contain rounded-[24px] p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <h3 className="font-serif-editorial text-2xl font-semibold text-[#064E3B] dark:text-[#ECFDF5]">
               Yakin ingin keluar?
             </h3>
@@ -760,8 +803,14 @@ export function ActivitySettingsView({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
+          onClick={() => {
+            if (!deletionBusy) setDeletionModalOpen(false);
+          }}
         >
-          <div className="w-full max-w-md space-y-4 rounded-[24px] border border-[#D12C4A]/25 bg-white p-6 dark:border-[#D12C4A]/35 dark:bg-[#0E2720]">
+          <div
+            className="sl-modal-surface max-h-[92dvh] w-full max-w-md space-y-4 overflow-y-auto overscroll-contain rounded-[24px] border border-[#D12C4A]/25 p-6 dark:border-[#D12C4A]/35"
+            onClick={(e) => e.stopPropagation()}
+          >
             <h3 className="font-serif-editorial text-2xl font-semibold text-[#A11D38] dark:text-[#FECDD3]">
               Konfirmasi Pengajuan Hapus Akun
             </h3>
@@ -779,8 +828,9 @@ export function ActivitySettingsView({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={deletionBusy}
                 onClick={() => setDeletionModalOpen(false)}
-                className="rounded-full border border-[#064E3B]/20 px-4 py-2 text-xs font-semibold text-[#172B25] dark:border-[#A7F3D0]/20 dark:text-[#EAF4F1]"
+                className="rounded-full border border-[#064E3B]/20 px-4 py-2 text-xs font-semibold text-[#172B25] disabled:opacity-50 dark:border-[#A7F3D0]/20 dark:text-[#EAF4F1]"
               >
                 Batal
               </button>
@@ -803,8 +853,12 @@ export function ActivitySettingsView({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
+          onClick={() => setInfoModal(null)}
         >
-          <div className="w-full max-w-lg space-y-4 rounded-[24px] border border-[#064E3B]/15 bg-white p-6 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]">
+          <div
+            className="sl-modal-surface max-h-[92dvh] w-full max-w-lg space-y-4 overflow-y-auto overscroll-contain rounded-[24px] p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <h3 className="font-serif-editorial text-2xl font-semibold text-[#064E3B] dark:text-[#ECFDF5]">
               {infoModal === 'privacy'
                 ? 'Kebijakan Privasi'
@@ -816,8 +870,8 @@ export function ActivitySettingsView({
               {infoModal === 'privacy'
                 ? 'SECOND LIFE menjaga kerahasiaan email, nomor telepon, dan koordinat perangkatmu. Kontak pribadi hanya dibuka setelah kedua pihak menyetujui permintaan. Kamu dapat mengatur visibilitas profil publik pada Bab 05 — Privacy & Security.'
                 : infoModal === 'terms'
-                  ? 'Pengguna wajib membagikan informasi barang, bahan pangan, atau jasa secara jujur, aman, dan berlokasi di Kalimantan (5 provinsi, 56 kabupaten/kota). Makanan layak konsumsi harus dipisahkan jelas dari bahan kompos/organik.'
-                  : 'SECOND LIFE v1.0.0 adalah platform komunitas penyelamatan material tekstil, bahan organik, pangan berlebih, dan jasa perbaikan untuk ekosistem Kalimantan.'}
+                  ? 'Pengguna wajib membagikan informasi barang, bahan pangan, atau jasa secara jujur, aman, dan berlokasi di Indonesia (38 provinsi, 514 kabupaten/kota). Makanan layak konsumsi harus dipisahkan jelas dari bahan kompos/organik.'
+                  : 'SECOND LIFE v1.0.0 adalah platform komunitas penyelamatan material tekstil, bahan organik, pangan berlebih, dan jasa perbaikan untuk ekosistem berkelanjutan seluruh Indonesia.'}
             </p>
             <div className="flex justify-end pt-2">
               <button

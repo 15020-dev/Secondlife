@@ -276,7 +276,7 @@ export function SecurityPrivacySection({
           }
         : {
             title: 'Pengguna SECOND LIFE',
-            sub: 'Lokasi umum Kalimantan',
+            sub: 'Lokasi umum wilayah',
             detail: 'Identitas lengkap dan bio dirahasiakan.',
           };
 

@@ -46,6 +46,7 @@ import {
   formatLocationLabel,
   getFriendlyAgentStepLabel,
   LOCATION_OPTIONS,
+  normalizeLocation,
   toFriendlyErrorMessage,
   type SupportedLocation,
 } from '../../shared/constants.ts';
@@ -78,7 +79,7 @@ type IntelligenceTab = 'analyze' | 'dashboard' | 'history';
 
 const SAMPLE_PROMPTS = [
   'Saya punya 15 kilogram kain sisa jahitan, sebagian masih bagus dan sebagian sudah rusak.',
-  'Ada 20 kg kardus bekas kering dan bersih di Samarinda, tidak sobek.',
+  'Ada 20 kg kardus bekas kering dan bersih di Surabaya, tidak sobek.',
   'Aku punya banyak botol plastik PET dan kardus, tolong pilahkan.',
   'Baterai bekas dan kaleng cat sisa rumah tangga, apakah aman dibagikan?',
 ];
@@ -108,7 +109,7 @@ export function MaterialIntelligenceView({
   const [contaminationLevel, setContaminationLevel] = useState<ContaminationLevel>('unknown');
   const [sizeNote, setSizeNote] = useState('');
   const [location, setLocation] = useState<SupportedLocation>(
-    user.location === 'balikpapan' ? 'balikpapan' : 'samarinda',
+    user.regencyId || user.provinceId || normalizeLocation(user.location) || 'indonesia',
   );
 
   // Active result & operations
@@ -417,7 +418,7 @@ export function MaterialIntelligenceView({
               Kenali, Pilah &amp; Cocokkan Materialmu
             </h1>
             <p className="mt-0.5 text-xs font-medium text-[#3F5951] sm:text-sm dark:text-[#A7D3C5]">
-              12 kelompok material universal, pengecekan keamanan khusus, dan pencocokan nyata khusus Samarinda &amp; Balikpapan.
+              12 kelompok material universal, pengecekan keamanan khusus, dan pencocokan nyata di seluruh Indonesia.
             </p>
           </div>
         </div>
@@ -647,12 +648,13 @@ export function MaterialIntelligenceView({
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-bold text-[#172B25] dark:text-[#EAF4F1]">Kota</label>
+                <label className="mb-1 block text-[11px] font-bold text-[#172B25] dark:text-[#EAF4F1]">Wilayah</label>
                 <select
                   value={location}
                   onChange={(e) => setLocation(e.target.value as SupportedLocation)}
                   className="sl-input-focus w-full rounded-xl border border-[#064E3B]/15 bg-white px-2 py-2 text-xs font-bold text-[#172B25] outline-none dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                 >
+                  <option value="indonesia">Seluruh Indonesia</option>
                   {LOCATION_OPTIONS.map((loc) => (
                     <option key={loc.value} value={loc.value}>
                       {loc.label}

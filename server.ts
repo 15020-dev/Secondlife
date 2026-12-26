@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -38,6 +38,7 @@ import { intelligenceRouter } from './src/server/intelligenceRoutes.ts';
 import { createLocationRouter } from './src/server/locationRoutes.ts';
 import {
   getRegionDirectoryCache,
+  parseIndonesianLocationsFromText,
   resolveAndValidateHierarchy,
   upsertMaterialLocationRecord,
   upsertUserLocationRecord,
@@ -67,7 +68,7 @@ import {
 } from './src/server/agent/adapter.ts';
 import { AGENT_TOOL_REGISTRY } from './src/server/agent/tools.ts';
 import type { AgentConversationState } from './src/server/ruleBasedAgent.ts';
-import { TRACKING_STAGES, normalizeLocation } from './src/shared/constants.ts';
+import { TRACKING_STAGES, formatLocationLabel, normalizeLocation } from './src/shared/constants.ts';
 import {
   DEFAULT_COMPATIBILITY_WEIGHTS,
   SCORE_TIERS,
@@ -176,7 +177,7 @@ const contactSchema = z.object({
 });
 
 const SUPPORTED_LOCATION_ERROR =
-  'Pilih wilayah resmi di Pulau Kalimantan (Kalbar, Kalteng, Kalsel, Kaltim, atau Kaltara).';
+  'Pilih wilayah resmi di Indonesia (provinsi atau kabupaten/kota).';
 
 function parseStrictSupportedLocation(raw: string): string | null {
   const clean = normalizeRegionSearchTerm(raw);
@@ -203,7 +204,7 @@ const materialSchema = z.object({
   condition: z.string().trim().min(2).max(60),
   cleanliness: z.string().trim().min(2).max(60),
   qualityGrade: z.enum(['A', 'B', 'C']).default('A'),
-  location: supportedLocationSchema.optional().default('samarinda'),
+  location: supportedLocationSchema.optional().default('indonesia'),
   provinceId: z.string().trim().max(4).optional().nullable(),
   regencyId: z.string().trim().max(12).optional().nullable(),
   districtId: z.string().trim().max(16).optional().nullable(),
@@ -231,8 +232,8 @@ const requestSchema = z.object({
   preferredColor: z.string().trim().max(120).optional().default('Bebas'),
   requiredCondition: z.string().trim().min(2).max(60).default('Baik'),
   minimumQuality: z.enum(['A', 'B', 'C']).default('B'),
-  locationPreference: supportedLocationSchema.optional().default('samarinda'),
-  locationScope: z.enum(['all_kalimantan', 'province', 'regency', 'district']).optional().default('regency'),
+  locationPreference: supportedLocationSchema.optional().default('indonesia'),
+  locationScope: z.enum(['all_indonesia', 'all_kalimantan', 'province', 'regency', 'district']).optional().default('regency'),
   provinceId: z.string().trim().max(4).optional().nullable(),
   regencyId: z.string().trim().max(12).optional().nullable(),
   districtId: z.string().trim().max(16).optional().nullable(),
@@ -387,14 +388,17 @@ async function loadPublicScoringMaterials(locationFilter?: string): Promise<Scor
     locRaw &&
     locRaw !== 'semua' &&
     locRaw !== 'semua lokasi' &&
-    locRaw !== 'all_kalimantan' &&
-    locRaw !== 'kalimantan';
+    locRaw !== 'all_indonesia' &&
+    locRaw !== 'indonesia';
 
   return rows
     .filter((r) => {
       if (!filterByLoc) return true;
-      if (/^6[1-5]$/.test(locRaw)) return r.provinceId === locRaw;
-      if (/^6[1-5]\.\d{2}$/.test(locRaw)) return r.regencyId === locRaw;
+      if (locRaw === 'all_kalimantan' || locRaw === 'kalimantan') {
+        return Boolean(r.provinceId && ['61', '62', '63', '64', '65'].includes(r.provinceId));
+      }
+      if (/^\d{2}$/.test(locRaw)) return r.provinceId === locRaw;
+      if (/^\d{2}\.\d{2}$/.test(locRaw)) return r.regencyId === locRaw;
       const regName = r.regencyId ? regInfoMap.get(r.regencyId)?.name.toLowerCase() || '' : '';
       const provName = r.provinceId ? provNameMap.get(r.provinceId)?.toLowerCase() || '' : '';
       const normReq = normalizeLocation(locRaw) || locRaw;
@@ -487,7 +491,9 @@ app.post('/api/public/compatibility/match', resolveUserContext, requireVerifiedE
     const deterministicOverview = (() => {
       if (evaluation.totalEvaluated === 0) {
         return `Saat ini belum ada material aktif di database publik Second Life untuk wilayah ${
-          input.location && input.location !== 'semua' ? input.location : 'Kalimantan'
+          input.location && !['semua', 'all_indonesia', 'indonesia'].includes(input.location.toLowerCase())
+            ? formatLocationLabel(input.location)
+            : 'Indonesia'
         }. Kami tidak membuat rekomendasi palsu — tambahkan listing material pertama atau simpan kebutuhan "${effectiveType}" (${input.requiredQuantity} meter) agar langsung terhubung saat supplier tersedia.`;
       }
       const top = evaluation.matches[0];
@@ -592,26 +598,37 @@ app.post('/api/public/agent/chat', resolveUserContext, requireVerifiedEmail, pub
       SERVICE: 'SERVICE',
     };
 
-    // Deteksi lokasi
+    // Deteksi lokasi Indonesia dari pesan dan parameter (38 provinsi & 514 kab/kota)
+    const idIntent = await parseIndonesianLocationsFromText(rawMsg);
     const rawLoc = (parsed.data.location || '').trim().toLowerCase();
-    let detectedLocationLabel = 'Samarinda & Kalimantan';
+    let detectedLocationLabel = 'Seluruh Indonesia';
     let locNeedle = '';
-    if (msgLower.includes('balikpapan')) {
-      detectedLocationLabel = 'Balikpapan';
-      locNeedle = 'balikpapan';
-    } else if (msgLower.includes('samarinda')) {
-      detectedLocationLabel = 'Samarinda';
-      locNeedle = 'samarinda';
-    } else if (msgLower.includes('kalimantan') || msgLower.includes('kaltim')) {
-      detectedLocationLabel = 'Kalimantan';
-      locNeedle = '';
-    } else if (rawLoc && rawLoc !== 'semua' && rawLoc !== 'all_kalimantan') {
-      if (rawLoc === '64.72' || rawLoc === 'samarinda') {
-        detectedLocationLabel = 'Samarinda';
-        locNeedle = 'samarinda';
-      } else if (rawLoc === '64.71' || rawLoc === 'balikpapan') {
-        detectedLocationLabel = 'Balikpapan';
-        locNeedle = 'balikpapan';
+    const filterRegSet = new Set<string>();
+    const filterProvSet = new Set<string>();
+
+    if (idIntent.scope !== 'unspecified' && idIntent.scope !== 'all_indonesia') {
+      detectedLocationLabel = idIntent.matchedLabels.join(', ');
+      idIntent.regencyIds.forEach((id: string) => filterRegSet.add(id));
+      if (idIntent.regencyIds.length === 0) {
+        idIntent.provinceIds.forEach((id: string) => filterProvSet.add(id));
+      }
+      if (idIntent.regencyIds[0]) locNeedle = idIntent.regencyIds[0];
+      else if (idIntent.provinceIds[0]) locNeedle = idIntent.provinceIds[0];
+    } else if (rawLoc && !['semua', 'semua lokasi', 'indonesia', 'all_indonesia'].includes(rawLoc)) {
+      if (rawLoc === 'all_kalimantan' || rawLoc === 'kalimantan') {
+        detectedLocationLabel = 'Pulau Kalimantan';
+        ['61', '62', '63', '64', '65'].forEach((id: string) => filterProvSet.add(id));
+      } else if (/^\d{2}\.\d{2}$/.test(rawLoc)) {
+        filterRegSet.add(rawLoc);
+        detectedLocationLabel = formatLocationLabel(rawLoc);
+        locNeedle = rawLoc;
+      } else if (/^\d{2}$/.test(rawLoc)) {
+        filterProvSet.add(rawLoc);
+        detectedLocationLabel = formatLocationLabel(rawLoc);
+        locNeedle = rawLoc;
+      } else {
+        detectedLocationLabel = formatLocationLabel(rawLoc);
+        locNeedle = normalizeLocation(rawLoc) || rawLoc;
       }
     }
 
@@ -627,6 +644,8 @@ app.post('/api/public/agent/chat', resolveUserContext, requireVerifiedEmail, pub
         unit: materials.unit,
         condition: materials.condition,
         location: materials.location,
+        provinceId: materials.provinceId,
+        regencyId: materials.regencyId,
         isFree: materials.isFree,
         priceAmount: materials.priceAmount,
         imageUrl: materials.imageUrl,
@@ -645,7 +664,7 @@ app.post('/api/public/agent/chat', resolveUserContext, requireVerifiedEmail, pub
         ),
       )
       .orderBy(desc(materials.createdAt))
-      .limit(80);
+      .limit(120);
 
     const stopWords = new Set([
       'find', 'show', 'help', 'best', 'near', 'me', 'the', 'for', 'and', 'with',
@@ -664,7 +683,11 @@ app.post('/api/public/agent/chat', resolveUserContext, requireVerifiedEmail, pub
         if (detectedCategory !== 'ALL' && row.listingGroup !== categoryGroupMap[detectedCategory]) {
           return false;
         }
-        if (locNeedle && !row.location.toLowerCase().includes(locNeedle)) {
+        if (filterRegSet.size > 0 || filterProvSet.size > 0) {
+          const hitReg = Boolean(row.regencyId && filterRegSet.has(row.regencyId));
+          const hitProv = Boolean(row.provinceId && filterProvSet.has(row.provinceId));
+          if (!hitReg && !hitProv) return false;
+        } else if (locNeedle && !row.location.toLowerCase().includes(locNeedle)) {
           return false;
         }
         return true;
@@ -738,11 +761,11 @@ app.post('/api/public/agent/chat', resolveUserContext, requireVerifiedEmail, pub
           return `Saat ini belum ada listing Organic aktif di database publik Second Life untuk wilayah ${detectedLocationLabel}. Kamu dapat membantu memulai ekosistem dengan menambahkan produk pangan/bahan organik terpisah atau memantau kategori Organic di halaman Explore.`;
         }
         if (detectedCategory === 'SERVICE') {
-          return `Saat ini belum ada mitra Service aktif yang terpublikasi di database Second Life untuk wilayah ${detectedLocationLabel}. Kamu bisa mendaftarkan layanan jahit, upcycling, atau pengiriman agar mudah ditemukan pengguna lain di Samarinda & Kalimantan.`;
+          return `Saat ini belum ada mitra Service aktif yang terpublikasi di database Second Life untuk wilayah ${detectedLocationLabel}. Kamu bisa mendaftarkan layanan jahit, upcycling, atau pengiriman agar mudah ditemukan pengguna lain di seluruh Indonesia.`;
         }
         return `Saat ini belum ada listing aktif yang dipublikasikan di database komunitas Second Life (${detectedLocationLabel}). Saya tetap jujur hanya menampilkan data nyata — tidak membuat produk fiktif. Kamu dapat mulai menjelajahi ekosistem di halaman Explore, mendaftarkan material/layanan pertama, atau masuk untuk menggunakan AI Material Analysis.`;
       }
-      return `Belum ada listing ${categoryLabel} yang cocok dengan pencarianmu di ${detectedLocationLabel}. Saat ini tersedia ${liveRows.length} listing nyata di kategori lain — coba perluas wilayah ke seluruh Kalimantan atau telusuri halaman Explore.`;
+      return `Belum ada listing ${categoryLabel} yang cocok dengan pencarianmu di ${detectedLocationLabel}. Saat ini tersedia ${liveRows.length} listing nyata di kategori atau wilayah lain Indonesia — coba perluas wilayah ke Seluruh Indonesia atau telusuri halaman Explore.`;
     })();
 
     const llmCfg = getDeepSeekConfig();
@@ -765,14 +788,14 @@ app.post('/api/public/agent/chat', resolveUserContext, requireVerifiedEmail, pub
           ? compatSnapshot
           : matchedItems.length > 0
             ? matchedItems.map((m) => `- ${m.name} | ${m.listingGroup} | ${m.category} | ${m.quantity} ${m.unit} | ${m.location} | ${m.isFree ? 'Gratis' : `Rp ${m.priceAmount ?? 0}`}`).join('\n')
-            : `(Tidak ada listing publik cocok. Total listing aktif di DB: ${liveRows.length}. Kebutuhan terbuka: ${openNeedsCount}.)`;
+            : `(Tidak ada listing publik cocok di wilayah ${detectedLocationLabel}. Total listing aktif di DB nasional: ${liveRows.length}. Kebutuhan terbuka: ${openNeedsCount}.)`;
 
         const llmRes = await callDeepSeekChat({
           messages: [
             {
               role: 'system',
               content:
-                'Kamu adalah Second Life AI Agent, asisten ekosistem keberlanjutan (Textile, Organic, Service) di Samarinda & Kalimantan. Jawab hangat, ringkas (maksimal 3 kalimat), dalam bahasa yang dipakai pengguna (Bahasa Indonesia atau Inggris). WAJIB hanya merujuk data database dan skor Compatibility Score deterministik yang diberikan. JANGAN pernah mengarang produk, skor, harga, rating, atau ketersediaan palsu.',
+                'Kamu adalah Second Life AI Agent, asisten ekosistem keberlanjutan nasional Indonesia (Textile, Organic, Service) yang mencakup seluruh 38 provinsi dan 514 kabupaten/kota Indonesia. Jawab hangat, ringkas (maksimal 3 kalimat), dalam bahasa yang dipakai pengguna (Bahasa Indonesia atau Inggris). WAJIB hanya merujuk data database dan skor Compatibility Score deterministik yang diberikan. JANGAN pernah mengarang produk, skor, harga, rating, jarak tempuh fiktif, atau ketersediaan palsu.',
             },
             {
               role: 'user',
@@ -813,9 +836,9 @@ app.post('/api/public/agent/chat', resolveUserContext, requireVerifiedEmail, pub
 
     const rawFollowUps =
       detectedCategory === 'TEXTILE'
-        ? ['Saya membutuhkan 5 meter kain katun berwarna biru dengan kondisi baik.', 'Temukan produk organik.', 'Rekomendasikan layanan di Samarinda.']
+        ? ['Saya membutuhkan 5 meter kain katun berwarna biru dengan kondisi baik.', 'Temukan produk organik.', 'Rekomendasikan layanan penjahit terdekat.']
         : detectedCategory === 'ORGANIC'
-          ? ['Carikan produk tekstil lokal.', 'Rekomendasikan layanan di Samarinda.']
+          ? ['Carikan produk tekstil lokal.', 'Rekomendasikan layanan pengolahan terdekat.']
           : ['Carikan produk tekstil lokal.', 'Saya membutuhkan 5 meter kain katun berwarna biru dengan kondisi baik.', 'Bantu saya menemukan peluang usaha.'];
     const normalizedUserMsg = rawMsg.trim().toLowerCase();
     const followUpSuggestions = rawFollowUps
@@ -930,7 +953,8 @@ app.get('/api/public/catalog', resolveUserContext, requireVerifiedEmail, async (
       (!rawLocation ||
         rawLocation === 'semua' ||
         rawLocation === 'semua lokasi' ||
-        rawLocation === 'all_kalimantan');
+        rawLocation === 'all_indonesia' ||
+        rawLocation === 'indonesia');
 
     const enriched = rows.map((r) => {
       const reg = r.regencyId ? regInfoMap.get(r.regencyId) : undefined;
@@ -977,9 +1001,11 @@ app.get('/api/public/catalog', resolveUserContext, requireVerifiedEmail, async (
       if (regencyFilter && r.regencyId !== regencyFilter) return false;
       if (provinceFilter && r.provinceId !== provinceFilter) return false;
       if (!isAllLocations && !provinceFilter && !regencyFilter && !districtFilter) {
-        if (/^6[1-5]$/.test(rawLocation)) {
+        if (rawLocation === 'all_kalimantan' || rawLocation === 'kalimantan') {
+          if (!r.provinceId || !['61', '62', '63', '64', '65'].includes(r.provinceId)) return false;
+        } else if (/^\d{2}$/.test(rawLocation)) {
           if (r.provinceId !== rawLocation) return false;
-        } else if (/^6[1-5]\.\d{2}$/.test(rawLocation)) {
+        } else if (/^\d{2}\.\d{2}$/.test(rawLocation)) {
           if (r.regencyId !== rawLocation) return false;
         } else {
           const reqLoc = normalizeLocation(rawLocation) || rawLocation.trim().toLowerCase();
@@ -1247,7 +1273,7 @@ app.patch('/api/me/profile', resolveUserContext, async (req: AuthRequest, res: R
         });
       } catch (err) {
         res.status(400).json({
-          error: err instanceof Error ? err.message : 'Hierarki wilayah Kalimantan tidak valid.',
+          error: err instanceof Error ? err.message : 'Hierarki wilayah Indonesia tidak valid.',
         });
         return;
       }
@@ -1395,6 +1421,10 @@ app.get('/api/materials', resolveUserContext, requireVerifiedEmail, async (req: 
         cleanliness: materials.cleanliness,
         qualityGrade: materials.qualityGrade,
         location: materials.location,
+        provinceId: materials.provinceId,
+        regencyId: materials.regencyId,
+        districtId: materials.districtId,
+        villageId: materials.villageId,
         imageUrl: materials.imageUrl,
         verificationStatus: materials.verificationStatus,
         availabilityStatus: materials.availabilityStatus,
@@ -1465,11 +1495,14 @@ app.get('/api/materials', resolveUserContext, requireVerifiedEmail, async (req: 
     }
 
     res.json({
-      materials: filtered.map((m) => ({
-        ...m,
-        isSaved: savedSet.has(m.id),
-        latestAnalysis: latestAnalysisByMat.get(m.id) ?? null,
-      })),
+      materials: filtered.map((m) => {
+        const latest = latestAnalysisByMat.get(m.id);
+        return {
+          ...m,
+          isSaved: savedSet.has(m.id),
+          latestAnalysis: latest ? { ...latest, modelUsed: 'SECOND LIFE AI' } : null,
+        };
+      }),
     });
   } catch (error) {
     console.error('Gagal memuat inventaris material:', error);
@@ -2085,11 +2118,27 @@ app.post('/api/ai/analyze-material', resolveUserContext, requireVerifiedEmail, a
       }
     }
 
-    res.json({ analysis, savedRecord });
+    res.json({
+      analysis: { ...analysis, modelUsed: 'SECOND LIFE AI' },
+      savedRecord: savedRecord ? { ...savedRecord, modelUsed: 'SECOND LIFE AI' } : null,
+    });
   } catch (error) {
     console.error('Gagal menjalankan analisis AI material:', error);
-    const message = error instanceof Error ? error.message : 'Layanan analisis AI sedang tidak tersedia.';
-    res.status(502).json({ error: message });
+    const raw = error instanceof Error ? error.message : '';
+    const lower = raw.toLowerCase();
+    const friendlyMessage =
+      lower.includes('abort') || lower.includes('timeout') || lower.includes('timed out')
+        ? 'Layanan analisis SECOND LIFE AI membutuhkan waktu terlalu lama. Coba ulangi beberapa saat lagi.'
+        : lower.includes('deepseek') ||
+            lower.includes('openai') ||
+            lower.includes('gemini') ||
+            lower.includes('anthropic') ||
+            lower.includes('claude') ||
+            lower.includes('fetch') ||
+            !raw
+          ? 'Layanan analisis AI sedang tidak tersedia. Coba ulangi beberapa saat lagi.'
+          : raw;
+    res.status(502).json({ error: friendlyMessage });
   }
 });
 
@@ -2178,7 +2227,12 @@ app.get('/api/requests', resolveUserContext, requireVerifiedEmail, async (req: A
         preferredColor: materialRequests.preferredColor,
         requiredCondition: materialRequests.requiredCondition,
         minimumQuality: materialRequests.minimumQuality,
+        locationScope: materialRequests.locationScope,
         locationPreference: materialRequests.locationPreference,
+        provinceId: materialRequests.provinceId,
+        regencyId: materialRequests.regencyId,
+        districtId: materialRequests.districtId,
+        villageId: materialRequests.villageId,
         deadline: materialRequests.deadline,
         additionalRequirements: materialRequests.additionalRequirements,
         status: materialRequests.status,
@@ -2207,8 +2261,10 @@ app.post('/api/requests', resolveUserContext, requireVerifiedEmail, async (req: 
       return;
     }
 
+    const isBroadScope =
+      parsed.data.locationScope === 'all_indonesia' || parsed.data.locationScope === 'all_kalimantan';
     let reqLoc = null;
-    if (parsed.data.locationScope !== 'all_kalimantan') {
+    if (!isBroadScope) {
       try {
         reqLoc = await resolveAndValidateHierarchy({
           provinceId: parsed.data.provinceId,
@@ -2230,14 +2286,13 @@ app.post('/api/requests', resolveUserContext, requireVerifiedEmail, async (req: 
       .values({
         seekerId: u.id,
         ...parsed.data,
-        locationPreference:
-          parsed.data.locationScope === 'all_kalimantan'
-            ? 'all_kalimantan'
-            : reqLoc?.legacyLocationKey || parsed.data.locationPreference,
-        provinceId: reqLoc?.provinceId || parsed.data.provinceId || null,
-        regencyId: reqLoc?.regencyId || parsed.data.regencyId || null,
-        districtId: reqLoc?.districtId || parsed.data.districtId || null,
-        villageId: reqLoc?.villageId || parsed.data.villageId || null,
+        locationPreference: isBroadScope
+          ? parsed.data.locationScope
+          : reqLoc?.legacyLocationKey || parsed.data.locationPreference,
+        provinceId: isBroadScope ? null : reqLoc?.provinceId || parsed.data.provinceId || null,
+        regencyId: isBroadScope ? null : reqLoc?.regencyId || parsed.data.regencyId || null,
+        districtId: isBroadScope ? null : reqLoc?.districtId || parsed.data.districtId || null,
+        villageId: isBroadScope ? null : reqLoc?.villageId || parsed.data.villageId || null,
         status: 'open',
         isDemo: u.isDemo,
       })
@@ -2284,6 +2339,7 @@ app.patch('/api/requests/:id', resolveUserContext, requireVerifiedEmail, async (
     }
 
     const nextScope = parsed.data.locationScope ?? existing.locationScope;
+    const isNextBroadScope = nextScope === 'all_indonesia' || nextScope === 'all_kalimantan';
     const hasLocationUpdate =
       parsed.data.locationScope !== undefined ||
       parsed.data.locationPreference !== undefined ||
@@ -2293,7 +2349,7 @@ app.patch('/api/requests/:id', resolveUserContext, requireVerifiedEmail, async (
       parsed.data.villageId !== undefined;
 
     let reqLoc: Awaited<ReturnType<typeof resolveAndValidateHierarchy>> | null = null;
-    if (hasLocationUpdate && nextScope !== 'all_kalimantan') {
+    if (hasLocationUpdate && !isNextBroadScope) {
       try {
         reqLoc = await resolveAndValidateHierarchy({
           provinceId: parsed.data.provinceId ?? existing.provinceId,
@@ -2319,8 +2375,8 @@ app.patch('/api/requests/:id', resolveUserContext, requireVerifiedEmail, async (
       updatedAt: new Date(),
     };
     if (hasLocationUpdate) {
-      if (nextScope === 'all_kalimantan') {
-        updateValues.locationPreference = 'all_kalimantan';
+      if (isNextBroadScope) {
+        updateValues.locationPreference = nextScope;
         updateValues.provinceId = null;
         updateValues.regencyId = null;
         updateValues.districtId = null;
@@ -3382,6 +3438,31 @@ async function startServer() {
 
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'Endpoint API tidak ditemukan.' });
+  });
+
+  app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const errObj = err as { type?: string; status?: number; statusCode?: number };
+    const status = errObj?.statusCode || errObj?.status || 500;
+    if (errObj?.type === 'entity.parse.failed' || (err instanceof SyntaxError && status === 400)) {
+      res.status(400).json({ error: 'Format data JSON tidak valid.' });
+      return;
+    }
+    if (errObj?.type === 'entity.too.large' || status === 413) {
+      res.status(413).json({ error: 'Ukuran data yang dikirim melebihi batas maksimal.' });
+      return;
+    }
+    if (req.path.startsWith('/api/')) {
+      console.error('Unhandled API error:', err);
+      res.status(status >= 400 && status < 600 ? status : 500).json({
+        error: 'Terjadi kendala pada server. Silakan coba beberapa saat lagi.',
+      });
+      return;
+    }
+    next(err);
   });
 
   if (!isProd) {

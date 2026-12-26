@@ -264,11 +264,11 @@ export async function generateNaturalAgentReply(input: {
   }
 
   const systemPrompt =
-    'Kamu adalah SECOND LIFE AI (fokus MVP Samarinda, mendukung seluruh Kalimantan). ' +
+    'Kamu adalah SECOND LIFE AI, asisten platform sirkular nasional yang menghubungkan material, produk organik, dan mitra jasa di seluruh 38 provinsi Indonesia. ' +
     'Rapikan balasan menjadi Bahasa Indonesia yang natural, ramah, ringkas, dan tidak berlebihan. ' +
     'ATURAN KETAT: Jangan menambah barang, harga, stok, atau fakta baru di luar teks sumber. ' +
     'Jangan pernah menyebutkan nama model AI, provider, atau API eksternal apa pun. ' +
-    'Pertahankan angka, lokasi, dan nama barang persis seperti sumber.';
+    'Pertahankan angka, lokasi, jarak garis lurus, dan nama barang persis seperti sumber.';
 
   const userPrompt = [
     `Pesan pengguna: "${input.userMessage}"`,

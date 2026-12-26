@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -8,36 +7,39 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Leaf,
   Loader2,
   LogOut,
   Mail,
   MailCheck,
   RefreshCw,
-  ShieldCheck,
-  Sparkles,
   User,
   X,
 } from 'lucide-react';
 import {
+  confirmResetPassword,
   loginWithEmail,
   registerWithEmail,
   requestPasswordReset,
   setRememberMePersistence,
+  verifyResetCode,
 } from '../lib/firebase.ts';
 import { resolveApiUrl } from '../lib/api.ts';
 import { useAuth } from '../contexts/AuthContext.tsx';
 import type { AuthRouteMode } from '../lib/routing.ts';
 import {
-  GENERATED_IMAGES,
   LOCATION_OPTIONS,
   toFriendlyErrorMessage,
   type SupportedLocation,
   type UserRole,
 } from '../shared/constants.ts';
-import { BrandLogo } from './BrandLogo.tsx';
 import { LocationPicker } from './LocationPicker.tsx';
 import { cleanRegionName, type LocationHierarchyValue } from '../shared/locationUtils.ts';
+import { AuthField } from './auth/AuthField.tsx';
+import {
+  AuthInlineAlert,
+  AuthLandscapeShell,
+  AuthLoadingState,
+} from './auth/AuthLandscapeShell.tsx';
 
 export interface EmailAuthProfilePayload {
   name?: string;
@@ -73,10 +75,16 @@ interface AuthPageProps {
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_REGEX = /^[a-z0-9._-]{3,30}$/;
 
+const ACCOUNT_TYPE_OPTIONS: Array<{ value: UserRole; label: string; sub: string }> = [
+  { value: 'both', label: 'Keduanya', sub: 'Berbagi & mencari' },
+  { value: 'owner', label: 'Pemilik', sub: 'Berbagi material' },
+  { value: 'seeker', label: 'Pencari', sub: 'Temukan kebutuhan' },
+];
+
 function translateAuthError(err: unknown): string {
   return toFriendlyErrorMessage(
     err,
-    'Belum berhasil memproses permintaan akunmu. Coba lagi sebentar ya.',
+    'Belum berhasil memproses permintaan akun Anda. Silakan coba beberapa saat lagi.',
   );
 }
 
@@ -86,7 +94,14 @@ function getPasswordStrength(pass: string): {
   barColor: string;
   textColor: string;
 } {
-  if (!pass) return { score: 0, label: '', barColor: 'bg-[#D1FAE5] dark:bg-[#194035]', textColor: 'text-[#3F5951] dark:text-[#B4CDC6]' };
+  if (!pass) {
+    return {
+      score: 0,
+      label: '',
+      barColor: 'bg-[#DDF1EA] dark:bg-[#173B37]',
+      textColor: 'text-[#4D6E68] dark:text-[#A5DCD0]/75',
+    };
+  }
   let score = 0;
   if (pass.length >= 6) score += 1;
   if (pass.length >= 8) score += 1;
@@ -94,10 +109,36 @@ function getPasswordStrength(pass: string): {
   if (/[0-9]/.test(pass)) score += 1;
   if (/[^A-Za-z0-9]/.test(pass)) score += 1;
 
-  if (score <= 1) return { score: 1, label: 'Lemah', barColor: 'bg-[#D12C4A]', textColor: 'text-[#A11D38] dark:text-[#FDA4AF]' };
-  if (score <= 2) return { score: 2, label: 'Cukup', barColor: 'bg-[#C99B3B]', textColor: 'text-[#7A5B14] dark:text-[#FDE68A]' };
-  if (score <= 3) return { score: 3, label: 'Baik', barColor: 'bg-[#047857]', textColor: 'text-[#047857] dark:text-[#6EE7B7]' };
-  return { score: 4, label: 'Kuat', barColor: 'bg-[#064E3B] dark:bg-[#6EE7B7]', textColor: 'text-[#064E3B] dark:text-[#A7F3D0]' };
+  if (score <= 1) {
+    return {
+      score: 1,
+      label: 'Lemah',
+      barColor: 'bg-[#C62847]',
+      textColor: 'text-[#B4233C] dark:text-[#FDA4AF]',
+    };
+  }
+  if (score <= 2) {
+    return {
+      score: 2,
+      label: 'Cukup',
+      barColor: 'bg-[#B88B2E]',
+      textColor: 'text-[#876419] dark:text-[#FDE68A]',
+    };
+  }
+  if (score <= 3) {
+    return {
+      score: 3,
+      label: 'Baik',
+      barColor: 'bg-[#287A70]',
+      textColor: 'text-[#287A70] dark:text-[#A5DCD0]',
+    };
+  }
+  return {
+    score: 4,
+    label: 'Kuat',
+    barColor: 'bg-[#17675F] dark:bg-[#A5DCD0]',
+    textColor: 'text-[#17675F] dark:text-[#DCF1EA]',
+  };
 }
 
 function GoogleMark() {
@@ -123,6 +164,36 @@ function GoogleMark() {
   );
 }
 
+function PasswordStrengthBar({ password }: { password: string }) {
+  const strength = getPasswordStrength(password);
+  if (!password) return null;
+  return (
+    <div className="space-y-1">
+      <div className="grid grid-cols-4 gap-1.5">
+        {[1, 2, 3, 4].map((lvl) => (
+          <span
+            key={lvl}
+            className={`h-1 rounded-full transition-colors duration-200 ${
+              strength.score >= lvl
+                ? strength.barColor
+                : 'bg-[#DDF1EA] dark:bg-[#173B37]'
+            }`}
+          />
+        ))}
+      </div>
+      <p className={`text-[11px] font-medium ${strength.textColor}`}>
+        Kekuatan kata sandi: {strength.label}
+      </p>
+    </div>
+  );
+}
+
+const PRIMARY_BUTTON_CLASS =
+  'flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#17675F] via-[#1E7269] to-[#287A70] px-6 py-3 text-[14px] font-semibold tracking-[-0.005em] text-white shadow-[0_14px_30px_rgba(23,103,95,0.28)] transition-all duration-200 hover:shadow-[0_18px_36px_rgba(23,103,95,0.36)] hover:brightness-[1.04] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60';
+
+const SECONDARY_BUTTON_CLASS =
+  'flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-full border border-[#17675F]/18 bg-white/88 px-5 py-2.5 text-[13.5px] font-semibold text-[#173B37] shadow-[0_6px_18px_rgba(12,48,44,0.06)] backdrop-blur-md transition-all duration-200 hover:border-[#17675F]/32 hover:bg-[#E8F6F3] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 dark:border-[#A5DCD0]/22 dark:bg-[#0E2E2A]/85 dark:text-[#EAF7F4] dark:hover:bg-[#16423C]';
+
 export function AuthPage({
   mode,
   onModeChange,
@@ -143,7 +214,7 @@ export function AuthPage({
   const [formError, setFormError] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [termsModalOpen, setTermsModalOpen] = useState(false);
+  const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | null>(null);
 
   // Login fields
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -157,6 +228,7 @@ export function AuthPage({
   const [regUsername, setRegUsername] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [regRole, setRegRole] = useState<UserRole>('both');
   const [regLocation, setRegLocation] = useState<SupportedLocation | ''>('');
   const [regLoc, setRegLoc] = useState<Partial<LocationHierarchyValue>>({});
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -166,14 +238,58 @@ export function AuthPage({
   // Forgot password field
   const [forgotEmail, setForgotEmail] = useState('');
 
-  // Google location default
-  const [googleLocation, setGoogleLocation] = useState<SupportedLocation>('samarinda');
+  // Reset password fields (Firebase oobCode flow)
+  const resetOobCode = useMemo(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('oobCode')?.trim() || '';
+  }, [mode]);
+  const [resetVerifying, setResetVerifying] = useState(false);
+  const [resetEmail, setResetEmail] = useState<string | null>(null);
+  const [resetLinkInvalid, setResetLinkInvalid] = useState(false);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirm, setResetConfirm] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [resetSuccess, setResetSuccess] = useState(false);
+
+  // Google default region
+  const [googleLocation, setGoogleLocation] = useState<SupportedLocation>('31.71');
 
   useEffect(() => {
     setFormError(null);
     setInfoMsg(null);
     setFieldErrors({});
   }, [mode]);
+
+  useEffect(() => {
+    if (mode !== 'reset') return;
+    setResetSuccess(false);
+    setResetLinkInvalid(false);
+    setResetEmail(null);
+    if (!resetOobCode) {
+      setResetLinkInvalid(true);
+      setFormError('Tautan atur ulang kata sandi tidak lengkap atau sudah kedaluwarsa.');
+      return;
+    }
+    let active = true;
+    setResetVerifying(true);
+    verifyResetCode(resetOobCode)
+      .then((email) => {
+        if (!active) return;
+        setResetEmail(email);
+      })
+      .catch(() => {
+        if (!active) return;
+        setResetLinkInvalid(true);
+        setFormError('Tautan atur ulang kata sandi tidak valid atau sudah digunakan. Silakan minta tautan baru.');
+      })
+      .finally(() => {
+        if (active) setResetVerifying(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode, resetOobCode]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -184,18 +300,15 @@ export function AuthPage({
   }, [resendCooldown]);
 
   useEffect(() => {
-    if (!termsModalOpen) return;
+    if (!legalModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setTermsModalOpen(false);
-      }
+      if (e.key === 'Escape') setLegalModal(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [termsModalOpen]);
+  }, [legalModal]);
 
   const activeError = formError || externalError || null;
-  const passwordStrength = getPasswordStrength(regPassword);
 
   const clearFieldError = (key: string) => {
     setFieldErrors((prev) => {
@@ -211,11 +324,15 @@ export function AuthPage({
     setInfoMsg(null);
     setFieldErrors({});
     onClearExternalError?.();
+    if (next === 'login' && typeof window !== 'undefined' && window.location.search.includes('oobCode')) {
+      window.history.replaceState({}, '', '/login');
+    }
     onModeChange(next);
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy || googleBusy) return;
     setFormError(null);
     setInfoMsg(null);
     onClearExternalError?.();
@@ -224,9 +341,9 @@ export function AuthPage({
     const errs: Record<string, string> = {};
 
     if (!identifier) {
-      errs.loginIdentifier = 'Masukkan email atau username akunmu.';
+      errs.loginIdentifier = 'Masukkan alamat email atau username akun Anda.';
     } else if (identifier.includes('@') && !EMAIL_REGEX.test(identifier)) {
-      errs.loginIdentifier = 'Format email belum valid. Periksa kembali ya.';
+      errs.loginIdentifier = 'Format alamat email belum valid.';
     } else if (!identifier.includes('@') && !USERNAME_REGEX.test(identifier.toLowerCase())) {
       errs.loginIdentifier = 'Username minimal 3 karakter (huruf kecil, angka, titik, strip, atau _).';
     }
@@ -245,14 +362,27 @@ export function AuthPage({
       let emailToLogin = identifier.toLowerCase();
 
       if (!identifier.includes('@')) {
-        const res = await fetch(resolveApiUrl('/api/auth/login-username'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            username: identifier.toLowerCase(),
-            password: loginPassword,
-          }),
-        });
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 12_000);
+        let res: Response;
+        try {
+          res = await fetch(resolveApiUrl('/api/auth/login-username'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              username: identifier.toLowerCase(),
+              password: loginPassword,
+            }),
+          });
+        } catch (fetchErr) {
+          if (fetchErr instanceof Error && fetchErr.name === 'AbortError') {
+            throw new Error('Server membutuhkan waktu terlalu lama. Silakan masuk dengan email atau coba lagi.');
+          }
+          throw fetchErr;
+        } finally {
+          window.clearTimeout(timer);
+        }
         const isJson = (res.headers.get('content-type') || '').includes('application/json');
         const data = (isJson ? await res.json().catch(() => null) : null) as
           | { email?: string; error?: string }
@@ -262,8 +392,8 @@ export function AuthPage({
           const msg =
             data?.error ||
             (!isJson
-              ? 'Server API belum terhubung dengan benar pada domain ini. Gunakan email lengkap atau periksa konfigurasi deployment.'
-              : 'Username atau kata sandi belum cocok. Periksa kembali ya.');
+              ? 'Layanan server sedang tidak terhubung. Silakan masuk menggunakan email lengkap.'
+              : 'Username atau kata sandi belum cocok. Silakan periksa kembali.');
           setFormError(msg);
           onNotify?.(msg, 'error');
           return;
@@ -286,6 +416,7 @@ export function AuthPage({
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy || googleBusy) return;
     setFormError(null);
     setInfoMsg(null);
     onClearExternalError?.();
@@ -311,10 +442,10 @@ export function AuthPage({
       errs.regConfirmPassword = 'Konfirmasi kata sandi belum sama.';
     }
     if (!regLoc.provinceId || !regLoc.regencyId) {
-      errs.regLocation = 'Pilih provinsi dan kabupaten/kota domisilimu di Pulau Kalimantan.';
+      errs.regLocation = 'Pilih provinsi dan kabupaten/kota domisili Anda di Indonesia.';
     }
     if (!acceptTerms) {
-      errs.acceptTerms = 'Centang persetujuan Syarat & Ketentuan untuk melanjutkan.';
+      errs.acceptTerms = 'Setujui Syarat & Ketentuan serta Kebijakan Privasi untuk melanjutkan.';
     }
 
     if (Object.keys(errs).length > 0) {
@@ -324,11 +455,24 @@ export function AuthPage({
 
     setBusy(true);
     try {
-      const checkRes = await fetch(resolveApiUrl('/api/auth/check-username'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: cleanUsername }),
-      });
+      const checkController = new AbortController();
+      const checkTimer = window.setTimeout(() => checkController.abort(), 12_000);
+      let checkRes: Response;
+      try {
+        checkRes = await fetch(resolveApiUrl('/api/auth/check-username'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: checkController.signal,
+          body: JSON.stringify({ username: cleanUsername }),
+        });
+      } catch (fetchErr) {
+        if (fetchErr instanceof Error && fetchErr.name === 'AbortError') {
+          throw new Error('Pemeriksaan username melebihi batas waktu. Silakan coba lagi.');
+        }
+        throw fetchErr;
+      } finally {
+        window.clearTimeout(checkTimer);
+      }
       const isJson = (checkRes.headers.get('content-type') || '').includes('application/json');
       const checkData = (isJson ? await checkRes.json().catch(() => null) : null) as
         | { available?: boolean; error?: string }
@@ -338,8 +482,8 @@ export function AuthPage({
         const msg =
           checkData?.error ||
           (!isJson
-            ? 'Server API belum terhubung dengan benar pada domain ini sehingga pemeriksaan username belum tersedia.'
-            : 'Username tersebut sudah dipakai. Coba pilih yang lain ya.');
+            ? 'Pemeriksaan username belum tersedia sementara waktu. Silakan coba lagi.'
+            : 'Username tersebut sudah digunakan. Silakan pilih yang lain.');
         setFieldErrors({ regUsername: msg });
         setFormError(msg);
         return;
@@ -357,7 +501,7 @@ export function AuthPage({
         regLocation ||
         cleanRegionName(regLoc.regencyName || '') ||
         cleanRegionName(regLoc.provinceName || '') ||
-        'samarinda';
+        'indonesia';
 
       await onEmailAuthSuccess({
         name: cleanName,
@@ -367,7 +511,7 @@ export function AuthPage({
         regencyId: regLoc.regencyId || null,
         districtId: regLoc.districtId || null,
         villageId: regLoc.villageId || null,
-        role: 'both',
+        role: regRole,
         isRegister: true,
       });
     } catch (err) {
@@ -382,6 +526,7 @@ export function AuthPage({
 
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setFormError(null);
     setInfoMsg(null);
     onClearExternalError?.();
@@ -396,9 +541,42 @@ export function AuthPage({
     try {
       await requestPasswordReset(cleanEmail);
       setInfoMsg(
-        'Tautan atur ulang kata sandi telah dikirim jika email tersebut terdaftar. Cek kotak masuk atau folder spam ya.',
+        'Instruksi pemulihan akun telah dikirim apabila alamat email tersebut terdaftar. Periksa kotak masuk atau folder spam Anda.',
       );
-      onNotify?.('Tautan reset kata sandi dikirim.', 'success');
+      onNotify?.('Instruksi pemulihan akun dikirim.', 'success');
+    } catch (err) {
+      const msg = translateAuthError(err);
+      setFormError(msg);
+      onNotify?.(msg, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setFormError(null);
+    setInfoMsg(null);
+    const errs: Record<string, string> = {};
+
+    if (resetPassword.length < 6) {
+      errs.resetPassword = 'Kata sandi baru minimal 6 karakter.';
+    }
+    if (resetConfirm !== resetPassword) {
+      errs.resetConfirm = 'Konfirmasi kata sandi belum sama.';
+    }
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await confirmResetPassword(resetOobCode, resetPassword);
+      setResetSuccess(true);
+      setInfoMsg('Kata sandi Anda berhasil diperbarui. Silakan masuk menggunakan kata sandi baru.');
+      onNotify?.('Kata sandi berhasil diperbarui.', 'success');
     } catch (err) {
       const msg = translateAuthError(err);
       setFormError(msg);
@@ -409,7 +587,7 @@ export function AuthPage({
   };
 
   const handleCheckVerification = async () => {
-    if (!onVerifyCheck) return;
+    if (!onVerifyCheck || busy) return;
     setFormError(null);
     setInfoMsg(null);
     setBusy(true);
@@ -427,14 +605,14 @@ export function AuthPage({
   };
 
   const handleResendClick = async () => {
-    if (!onResendVerification || resendCooldown > 0) return;
+    if (!onResendVerification || resendCooldown > 0 || busy) return;
     setFormError(null);
     setInfoMsg(null);
     setBusy(true);
     try {
       await onResendVerification();
       setResendCooldown(45);
-      setInfoMsg('Email verifikasi baru sudah dikirim. Periksa kotak masuk dan folder spam.');
+      setInfoMsg('Email verifikasi baru telah dikirim. Periksa kotak masuk dan folder spam Anda.');
       onNotify?.('Email verifikasi dikirim ulang.', 'success');
     } catch (err) {
       const msg = translateAuthError(err);
@@ -445,854 +623,800 @@ export function AuthPage({
     }
   };
 
-  const formHeading =
+  const headingMeta =
     mode === 'login'
-      ? 'Masuk ke Akunmu'
+      ? {
+          eyebrow: 'Masuk',
+          title: 'Selamat Datang Kembali',
+          subtitle: 'Masuk ke akun Anda untuk melanjutkan eksplorasi bersama SECOND LIFE.',
+        }
       : mode === 'register'
-        ? 'Buat Akun Baru'
+        ? {
+            eyebrow: 'Pendaftaran',
+            title: 'Mulai Perjalanan Baru',
+            subtitle:
+              'Bergabunglah dengan ekosistem SECOND LIFE dan temukan peluang yang dapat berkembang bersama kebutuhan Anda.',
+          }
         : mode === 'forgot'
-          ? 'Atur Ulang Kata Sandi'
-          : 'Verifikasi Email';
+          ? {
+              eyebrow: 'Pemulihan Akun',
+              title: 'Pulihkan Akses Akun',
+              subtitle:
+                'Masukkan alamat email yang terdaftar untuk menerima instruksi pemulihan akun.',
+            }
+          : mode === 'reset'
+            ? {
+                eyebrow: 'Keamanan Akun',
+                title: 'Atur Kata Sandi Baru',
+                subtitle: resetEmail
+                  ? `Buat kata sandi baru yang kuat untuk akun ${resetEmail}.`
+                  : 'Perbarui kata sandi Anda untuk mengamankan akses akun SECOND LIFE.',
+              }
+            : {
+                eyebrow: 'Langkah Terakhir',
+                title: 'Verifikasi Alamat Email',
+                subtitle:
+                  'Periksa kotak masuk email Anda untuk menyelesaikan proses verifikasi akun.',
+              };
 
-  const formSubheading =
-    mode === 'login'
-      ? 'Gunakan email, username, atau akun Google untuk melanjutkan.'
-      : mode === 'register'
-        ? 'Bergabung dengan ekosistem berkelanjutan Second Life.'
-        : mode === 'forgot'
-          ? 'Kami akan mengirimkan tautan pemulihan aman ke email terdaftar.'
-          : 'Satu langkah lagi sebelum mengakses seluruh fitur Second Life.';
+  const isAuthSyncLoading = googleBusy && mode !== 'verify';
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#F8FAF8] dark:bg-[#071914]">
-      {/* Mobile / Global Subtle Ambient Forest-Mint Gradient */}
-      <div
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_12%_10%,rgba(167,243,208,0.34),transparent_46%),radial-gradient(circle_at_88%_85%,rgba(209,250,229,0.36),transparent_42%),linear-gradient(155deg,#F8FAF8_0%,#EEF6F2_50%,#ECFDF5_100%)] dark:bg-[radial-gradient(circle_at_12%_10%,rgba(16,185,129,0.16),transparent_46%),radial-gradient(circle_at_88%_85%,rgba(6,78,59,0.35),transparent_45%),linear-gradient(155deg,#071914_0%,#0B201A_55%,#0E2720_100%)]"
-      />
+    <>
+      <AuthLandscapeShell
+        widePanel={mode === 'register'}
+        panelKey={`panel-${mode}`}
+        brandHeadline="Every Possibility Begins Somewhere."
+        brandDescription="Temukan peluang baru dan hubungkan setiap potensi melalui ekosistem cerdas SECOND LIFE."
+      >
+        {/* Back button for Forgot / Reset */}
+        {(mode === 'forgot' || mode === 'reset') && (
+          <button
+            type="button"
+            onClick={() => switchMode('login')}
+            className="mb-4 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[#17675F] transition-colors hover:text-[#315D4D] dark:text-[#A5DCD0] dark:hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Kembali ke halaman masuk
+          </button>
+        )}
 
-      <div className="relative z-10 grid min-h-screen w-full lg:grid-cols-12">
-        {/* LEFT SPLIT: Cinematic Luxury Futuristic Nature Showcase (Desktop) */}
-        <aside className="relative hidden overflow-hidden bg-[#022C22] lg:col-span-6 lg:flex lg:flex-col lg:justify-between xl:col-span-7">
-          <img
-            src={GENERATED_IMAGES.aboutVision}
-            alt="Arsitektur paviliun ramah lingkungan Second Life berpadu alam hijau Kalimantan"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 h-full w-full object-cover opacity-88"
-          />
-          {/* Deep forest emerald scrims for editorial readability */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(2,44,34,0.68) 0%, rgba(6,78,59,0.38) 42%, rgba(2,44,34,0.94) 100%)',
-            }}
-          />
-          <div
-            className="pointer-events-none absolute -right-24 -bottom-24 h-80 w-80 rounded-full blur-3xl"
-            style={{ background: 'rgba(110,231,183,0.22)' }}
-          />
-
-          {/* Top Brand Lock */}
-          <div className="relative z-10 flex items-center justify-between px-10 pt-9 xl:px-14">
-            <div className="inline-flex items-center rounded-2xl border border-white/25 bg-white/95 px-4 py-2.5 shadow-[0_14px_34px_rgba(2,44,34,0.28)] backdrop-blur-md">
-              <BrandLogo
-                variant="horizontal"
-                sizeClass="h-8 w-8"
-                wordmarkHeightClass="h-[19px]"
-                tone="eco"
-              />
-            </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0]/30 bg-[#064E3B]/55 px-3.5 py-1.5 text-[11px] font-semibold tracking-wider text-[#D1FAE5] uppercase backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5 text-[#6EE7B7]" />
-              Live. Explore. Be Yourself.
+        {/* Heading Block */}
+        <header className="mb-6">
+          <div className="mb-2 flex items-center gap-2">
+            <span className="h-[1.5px] w-5 bg-[#17675F]/65 dark:bg-[#A5DCD0]/70" aria-hidden="true" />
+            <span className="text-[11.5px] font-medium tracking-[0.06em] text-[#17675F] dark:text-[#A5DCD0]">
+              {headingMeta.eyebrow}
             </span>
           </div>
+          <h2 className="font-heading text-[24px] leading-[1.2] font-bold tracking-[-0.02em] text-[#102A26] sm:text-[26px] dark:text-[#F0FAF7]">
+            {headingMeta.title}
+          </h2>
+          <p className="mt-1.5 text-[13.5px] leading-[1.62] text-[#456761] dark:text-[#B9DCD4]">
+            {headingMeta.subtitle}
+          </p>
+        </header>
 
-          {/* Bottom Editorial Hero Copy */}
-          <div className="relative z-10 max-w-2xl px-10 pb-12 xl:px-14 xl:pb-16">
-            <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.22em] text-[#A7F3D0] uppercase">
-              <Leaf className="h-3.5 w-3.5" />
-              Masa Depan Hidup Digital, Terinspirasi dari Alam
-            </p>
-            <h1 className="mt-4 font-display text-4xl leading-[1.08] font-bold tracking-tight text-white xl:text-[52px] [text-wrap:balance]">
-              Welcome to a Better Way of Living.
-            </h1>
-            <p className="mt-4 max-w-xl text-base leading-relaxed font-normal text-[#D1FAE5]/90 xl:text-[17px]">
-              Temukan peluang, jelajahi inovasi, dan bangun masa depan yang lebih berkelanjutan bersama Second Life.
-            </p>
+        {/* Alerts */}
+        {activeError && <AuthInlineAlert tone="error" message={activeError} />}
+        {infoMsg && <AuthInlineAlert tone="success" message={infoMsg} />}
 
-            <div className="mt-9 grid grid-cols-3 gap-5 border-t border-white/20 pt-6">
-              <div>
-                <p className="text-sm font-semibold text-white">5 Provinsi</p>
-                <p className="mt-1 text-xs text-[#D1FAE5]/75">Jaringan lintas Kalimantan</p>
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-white">AI Matching</p>
-                <p className="mt-1 text-xs text-[#D1FAE5]/75">Rekomendasi material cerdas</p>
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-white">Terproteksi</p>
-                <p className="mt-1 text-xs text-[#D1FAE5]/75">Autentikasi sesi terenkripsi</p>
+        {/* Active Google / Backend Sync Loading State */}
+        {isAuthSyncLoading ? (
+          <AuthLoadingState
+            label="Menghubungkan akun Anda..."
+            sublabel="Sedang memverifikasi identitas dan menyiapkan ruang kerja SECOND LIFE."
+          />
+        ) : null}
+
+        {/* ================= LOGIN FORM ================= */}
+        {!isAuthSyncLoading && mode === 'login' && (
+          <form onSubmit={handleLoginSubmit} noValidate className="space-y-4">
+            <AuthField
+              id="sl-login-identifier"
+              label="Alamat Email atau Username"
+              type="text"
+              autoComplete="username"
+              value={loginIdentifier}
+              onChange={(val) => {
+                setLoginIdentifier(val);
+                clearFieldError('loginIdentifier');
+              }}
+              placeholder="nama@email.com"
+              icon={<Mail className="h-4 w-4" />}
+              error={fieldErrors.loginIdentifier}
+              disabled={busy}
+            />
+
+            <AuthField
+              id="sl-login-password"
+              label="Kata Sandi"
+              type={showLoginPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={loginPassword}
+              onChange={(val) => {
+                setLoginPassword(val);
+                clearFieldError('loginPassword');
+              }}
+              placeholder="Masukkan kata sandi"
+              icon={<KeyRound className="h-4 w-4" />}
+              error={fieldErrors.loginPassword}
+              disabled={busy}
+              rightLabelSlot={
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (loginIdentifier.includes('@')) {
+                      setForgotEmail(loginIdentifier.trim());
+                    }
+                    switchMode('forgot');
+                  }}
+                  className="text-[12px] font-medium text-[#17675F] transition-colors hover:text-[#315D4D] hover:underline dark:text-[#A5DCD0] dark:hover:text-white"
+                >
+                  Lupa kata sandi?
+                </button>
+              }
+              trailing={
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPassword((prev) => !prev)}
+                  aria-label={showLoginPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-[#4D6E68] transition-colors hover:text-[#17675F] dark:text-[#A5DCD0]/80 dark:hover:text-white"
+                >
+                  {showLoginPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              }
+            />
+
+            <div className="flex items-center justify-between pt-0.5">
+              <label className="inline-flex cursor-pointer items-center gap-2.5 text-[12.5px] font-medium text-[#3D5E58] select-none dark:text-[#B9DCD4]">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 rounded border-[#17675F]/30 accent-[#17675F] dark:accent-[#287A70]"
+                />
+                <span>Ingat saya di perangkat ini</span>
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy || googleBusy}
+              className={PRIMARY_BUTTON_CLASS}
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>Memverifikasi akun...</span>
+                </>
+              ) : (
+                <>
+                  <span>Masuk ke SECOND LIFE</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </>
+              )}
+            </button>
+
+            <div className="relative flex items-center py-1.5">
+              <div className="flex-1 border-t border-[#17675F]/12 dark:border-[#A5DCD0]/14" />
+              <span className="px-3 text-[11.5px] font-medium text-[#4D6E68] dark:text-[#A5DCD0]/78">
+                Atau lanjutkan dengan
+              </span>
+              <div className="flex-1 border-t border-[#17675F]/12 dark:border-[#A5DCD0]/14" />
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                disabled={busy || googleBusy}
+                onClick={() => onGoogleLogin(googleLocation, 'both', rememberMe)}
+                className={SECONDARY_BUTTON_CLASS}
+              >
+                <GoogleMark />
+                <span>Lanjutkan dengan Google</span>
+              </button>
+
+              <div className="flex items-center justify-between gap-2 px-1 text-[11.5px] text-[#4D6E68] dark:text-[#A5DCD0]/78">
+                <span>Wilayah awal akun Google</span>
+                <select
+                  value={googleLocation}
+                  onChange={(e) => setGoogleLocation(e.target.value as SupportedLocation)}
+                  aria-label="Pilih wilayah awal untuk akun Google"
+                  className="rounded-lg border border-[#17675F]/14 bg-white/75 px-2 py-1 text-[11.5px] font-medium text-[#173B37] outline-none backdrop-blur-sm focus:border-[#17675F] dark:border-[#A5DCD0]/18 dark:bg-[#0E2E2A]/80 dark:text-[#DCF1EA]"
+                >
+                  {LOCATION_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
-          </div>
-        </aside>
 
-        {/* RIGHT SPLIT: Premium Glass Auth Surface */}
-        <main className="flex flex-col items-center justify-center px-4 py-6 sm:px-8 sm:py-10 lg:col-span-6 lg:px-10 xl:col-span-5 xl:px-14">
-          <div className="w-full max-w-[460px]">
-            {/* Mobile Brand Header */}
-            <div className="mb-5 flex flex-col items-center text-center lg:hidden">
-              <div className="inline-flex items-center rounded-2xl border border-[#064E3B]/12 bg-white/95 px-4 py-2 shadow-[0_10px_28px_rgba(2,44,34,0.1)] backdrop-blur-md dark:border-[#A7F3D0]/18 dark:bg-[#0E2720]/95">
-                <BrandLogo
-                  variant="horizontal"
-                  sizeClass="h-7 w-7"
-                  wordmarkHeightClass="h-[18px]"
-                  tone="eco"
-                />
+            <div className="border-t border-[#17675F]/10 pt-5 text-center text-[13px] text-[#456761] dark:border-[#A5DCD0]/14 dark:text-[#B9DCD4]">
+              Belum memiliki akun?{' '}
+              <button
+                type="button"
+                onClick={() => switchMode('register')}
+                className="font-semibold text-[#17675F] transition-colors hover:text-[#315D4D] hover:underline dark:text-[#A5DCD0] dark:hover:text-white"
+              >
+                Daftar sekarang.
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ================= REGISTER FORM ================= */}
+        {!isAuthSyncLoading && mode === 'register' && (
+          <form onSubmit={handleRegisterSubmit} noValidate className="space-y-3.5">
+            <AuthField
+              id="sl-reg-name"
+              label="Nama Lengkap"
+              type="text"
+              autoComplete="name"
+              value={regName}
+              onChange={(val) => {
+                setRegName(val);
+                clearFieldError('regName');
+              }}
+              placeholder="Contoh: Nadya Pratama"
+              icon={<User className="h-4 w-4" />}
+              error={fieldErrors.regName}
+              disabled={busy}
+              compact
+            />
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <AuthField
+                id="sl-reg-email"
+                label="Alamat Email"
+                type="email"
+                autoComplete="email"
+                value={regEmail}
+                onChange={(val) => {
+                  setRegEmail(val);
+                  clearFieldError('regEmail');
+                }}
+                placeholder="nama@email.com"
+                icon={<Mail className="h-4 w-4" />}
+                error={fieldErrors.regEmail}
+                disabled={busy}
+                compact
+              />
+
+              <AuthField
+                id="sl-reg-username"
+                label="Username"
+                type="text"
+                autoComplete="username"
+                value={regUsername}
+                onChange={(val) => {
+                  setRegUsername(val.toLowerCase().replace(/\s+/g, ''));
+                  clearFieldError('regUsername');
+                }}
+                placeholder="nadya.sl"
+                prefix="@"
+                error={fieldErrors.regUsername}
+                disabled={busy}
+                compact
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <AuthField
+                id="sl-reg-password"
+                label="Kata Sandi"
+                type={showRegPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={regPassword}
+                onChange={(val) => {
+                  setRegPassword(val);
+                  clearFieldError('regPassword');
+                }}
+                placeholder="Min. 6 karakter"
+                error={fieldErrors.regPassword}
+                disabled={busy}
+                compact
+                trailing={
+                  <button
+                    type="button"
+                    onClick={() => setShowRegPassword((v) => !v)}
+                    aria-label={showRegPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-[#4D6E68] hover:text-[#17675F] dark:text-[#A5DCD0]/80 dark:hover:text-white"
+                  >
+                    {showRegPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                }
+              />
+
+              <AuthField
+                id="sl-reg-confirm"
+                label="Konfirmasi Kata Sandi"
+                type={showRegConfirm ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={regConfirmPassword}
+                onChange={(val) => {
+                  setRegConfirmPassword(val);
+                  clearFieldError('regConfirmPassword');
+                }}
+                placeholder="Ulangi kata sandi"
+                error={fieldErrors.regConfirmPassword}
+                disabled={busy}
+                compact
+                trailing={
+                  <button
+                    type="button"
+                    onClick={() => setShowRegConfirm((v) => !v)}
+                    aria-label={
+                      showRegConfirm
+                        ? 'Sembunyikan konfirmasi kata sandi'
+                        : 'Tampilkan konfirmasi kata sandi'
+                    }
+                    className="flex h-6 w-6 items-center justify-center rounded-md text-[#4D6E68] hover:text-[#17675F] dark:text-[#A5DCD0]/80 dark:hover:text-white"
+                  >
+                    {showRegConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                }
+              />
+            </div>
+
+            <PasswordStrengthBar password={regPassword} />
+
+            {/* Account Type Selector */}
+            <div>
+              <p className="mb-1.5 text-[12.5px] font-medium text-[#173B37] dark:text-[#DCF1EA]">
+                Peran Akun
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {ACCOUNT_TYPE_OPTIONS.map((opt) => {
+                  const selected = regRole === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setRegRole(opt.value)}
+                      className={`rounded-xl border px-2.5 py-2 text-left transition-all duration-150 ${
+                        selected
+                          ? 'border-[#17675F] bg-[#E8F6F3] text-[#113A35] shadow-[0_0_0_1px_#17675F] dark:border-[#A5DCD0] dark:bg-[#143D37] dark:text-white dark:shadow-[0_0_0_1px_#A5DCD0]'
+                          : 'border-[#17675F]/14 bg-white/65 text-[#3D5E58] hover:border-[#17675F]/30 hover:bg-white/90 dark:border-[#A5DCD0]/16 dark:bg-[#0B2622]/60 dark:text-[#B9DCD4]'
+                      }`}
+                    >
+                      <span className="block text-[12px] font-semibold leading-tight">
+                        {opt.label}
+                      </span>
+                      <span className="mt-0.5 block text-[10.5px] leading-tight opacity-80">
+                        {opt.sub}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              <h1 className="mt-3.5 font-display text-2xl leading-tight font-bold tracking-tight text-[#064E3B] sm:text-3xl dark:text-[#EAF4F1]">
-                Welcome to a Better Way of Living.
-              </h1>
-              <p className="mt-1.5 max-w-sm text-xs leading-relaxed font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-                Temukan peluang, jelajahi inovasi, dan bangun masa depan yang lebih berkelanjutan bersama Second Life.
+            </div>
+
+            {/* Indonesia Location Picker */}
+            <div className="rounded-2xl border border-[#17675F]/12 bg-white/65 p-3 backdrop-blur-md dark:border-[#A5DCD0]/14 dark:bg-[#0B2622]/65">
+              <LocationPicker
+                value={regLoc}
+                onChange={(next) => {
+                  setRegLoc(next);
+                  if (next.regencyId) {
+                    setRegLocation(next.regencyId);
+                  } else if (next.regencyName) {
+                    setRegLocation(cleanRegionName(next.regencyName).toLowerCase());
+                  } else if (next.provinceId) {
+                    setRegLocation(next.provinceId);
+                  }
+                  clearFieldError('regLocation');
+                }}
+                required
+                compact
+                showVillage={false}
+                label="Lokasi Domisili (Seluruh Indonesia)"
+              />
+              {fieldErrors.regLocation && (
+                <p className="mt-1.5 text-[11.5px] font-medium text-[#B4233C] dark:text-[#FDA4AF]">
+                  {fieldErrors.regLocation}
+                </p>
+              )}
+            </div>
+
+            {/* Terms & Privacy */}
+            <div>
+              <label className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed font-medium text-[#3D5E58] dark:text-[#B9DCD4]">
+                <input
+                  type="checkbox"
+                  checked={acceptTerms}
+                  onChange={(e) => {
+                    setAcceptTerms(e.target.checked);
+                    clearFieldError('acceptTerms');
+                  }}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#17675F]/30 accent-[#17675F] dark:accent-[#287A70]"
+                />
+                <span>
+                  Saya menyetujui{' '}
+                  <button
+                    type="button"
+                    onClick={() => setLegalModal('terms')}
+                    className="font-semibold text-[#17675F] underline underline-offset-2 hover:text-[#315D4D] dark:text-[#A5DCD0]"
+                  >
+                    Syarat &amp; Ketentuan
+                  </button>{' '}
+                  serta{' '}
+                  <button
+                    type="button"
+                    onClick={() => setLegalModal('privacy')}
+                    className="font-semibold text-[#17675F] underline underline-offset-2 hover:text-[#315D4D] dark:text-[#A5DCD0]"
+                  >
+                    Kebijakan Privasi
+                  </button>{' '}
+                  SECOND LIFE.
+                </span>
+              </label>
+              {fieldErrors.acceptTerms && (
+                <p className="mt-1 text-[11.5px] font-medium text-[#B4233C] dark:text-[#FDA4AF]">
+                  {fieldErrors.acceptTerms}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy || googleBusy}
+              className={PRIMARY_BUTTON_CLASS}
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>Membuat akun...</span>
+                </>
+              ) : (
+                <>
+                  <span>Buat Akun</span>
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                </>
+              )}
+            </button>
+
+            <div className="relative flex items-center py-0.5">
+              <div className="flex-1 border-t border-[#17675F]/12 dark:border-[#A5DCD0]/14" />
+              <span className="px-3 text-[11.5px] font-medium text-[#4D6E68] dark:text-[#A5DCD0]/78">
+                Atau lanjutkan dengan
+              </span>
+              <div className="flex-1 border-t border-[#17675F]/12 dark:border-[#A5DCD0]/14" />
+            </div>
+
+            <button
+              type="button"
+              disabled={busy || googleBusy}
+              onClick={() =>
+                onGoogleLogin(
+                  regLocation || googleLocation,
+                  regRole,
+                  true,
+                )
+              }
+              className={SECONDARY_BUTTON_CLASS}
+            >
+              <GoogleMark />
+              <span>Daftar dengan Google</span>
+            </button>
+
+            <div className="border-t border-[#17675F]/10 pt-4 text-center text-[13px] text-[#456761] dark:border-[#A5DCD0]/14 dark:text-[#B9DCD4]">
+              Sudah memiliki akun?{' '}
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className="font-semibold text-[#17675F] transition-colors hover:text-[#315D4D] hover:underline dark:text-[#A5DCD0] dark:hover:text-white"
+              >
+                Masuk sekarang.
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ================= FORGOT PASSWORD FORM ================= */}
+        {!isAuthSyncLoading && mode === 'forgot' && (
+          <form onSubmit={handleForgotSubmit} noValidate className="space-y-4">
+            <AuthField
+              id="sl-forgot-email"
+              label="Alamat Email"
+              type="email"
+              autoComplete="email"
+              value={forgotEmail}
+              onChange={(val) => {
+                setForgotEmail(val);
+                clearFieldError('forgotEmail');
+              }}
+              placeholder="nama@email.com"
+              icon={<Mail className="h-4 w-4" />}
+              error={fieldErrors.forgotEmail}
+              disabled={busy}
+            />
+
+            <button type="submit" disabled={busy} className={PRIMARY_BUTTON_CLASS}>
+              {busy ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>Mengirim instruksi...</span>
+                </>
+              ) : (
+                <>
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <span>Kirim Instruksi Pemulihan</span>
+                </>
+              )}
+            </button>
+          </form>
+        )}
+
+        {/* ================= PASSWORD RESET FORM ================= */}
+        {!isAuthSyncLoading && mode === 'reset' && (
+          <div>
+            {resetVerifying ? (
+              <AuthLoadingState
+                label="Memvalidasi tautan pemulihan..."
+                sublabel="Mohon tunggu sebentar selagi kami memeriksa keamanan tautan Anda."
+              />
+            ) : resetSuccess ? (
+              <div className="space-y-4">
+                <div className="flex flex-col items-center rounded-2xl border border-[#17675F]/14 bg-[#E8F6F3]/80 px-5 py-6 text-center dark:border-[#A5DCD0]/18 dark:bg-[#11332E]/75">
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#17675F] to-[#287A70] text-white shadow-md">
+                    <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                  <p className="text-[14.5px] font-semibold text-[#102A26] dark:text-[#F0FAF7]">
+                    Kata Sandi Diperbarui
+                  </p>
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-[#456761] dark:text-[#B9DCD4]">
+                    Akun Anda kini dapat diakses kembali menggunakan kata sandi baru.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  className={PRIMARY_BUTTON_CLASS}
+                >
+                  <span>Masuk ke SECOND LIFE</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            ) : resetLinkInvalid ? (
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => switchMode('forgot')}
+                  className={PRIMARY_BUTTON_CLASS}
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <span>Minta Tautan Pemulihan Baru</span>
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleResetSubmit} noValidate className="space-y-4">
+                <AuthField
+                  id="sl-reset-password"
+                  label="Kata Sandi Baru"
+                  type={showResetPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={resetPassword}
+                  onChange={(val) => {
+                    setResetPassword(val);
+                    clearFieldError('resetPassword');
+                  }}
+                  placeholder="Min. 6 karakter"
+                  icon={<KeyRound className="h-4 w-4" />}
+                  error={fieldErrors.resetPassword}
+                  disabled={busy}
+                  trailing={
+                    <button
+                      type="button"
+                      onClick={() => setShowResetPassword((v) => !v)}
+                      aria-label={
+                        showResetPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'
+                      }
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#4D6E68] hover:text-[#17675F] dark:text-[#A5DCD0]/80 dark:hover:text-white"
+                    >
+                      {showResetPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  }
+                />
+
+                <AuthField
+                  id="sl-reset-confirm"
+                  label="Konfirmasi Kata Sandi Baru"
+                  type={showResetConfirm ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={resetConfirm}
+                  onChange={(val) => {
+                    setResetConfirm(val);
+                    clearFieldError('resetConfirm');
+                  }}
+                  placeholder="Ulangi kata sandi baru"
+                  icon={<KeyRound className="h-4 w-4" />}
+                  error={fieldErrors.resetConfirm}
+                  disabled={busy}
+                  trailing={
+                    <button
+                      type="button"
+                      onClick={() => setShowResetConfirm((v) => !v)}
+                      aria-label={
+                        showResetConfirm
+                          ? 'Sembunyikan konfirmasi kata sandi'
+                          : 'Tampilkan konfirmasi kata sandi'
+                      }
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-[#4D6E68] hover:text-[#17675F] dark:text-[#A5DCD0]/80 dark:hover:text-white"
+                    >
+                      {showResetConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  }
+                />
+
+                <PasswordStrengthBar password={resetPassword} />
+
+                <button type="submit" disabled={busy} className={PRIMARY_BUTTON_CLASS}>
+                  {busy ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      <span>Menyimpan kata sandi...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Simpan Kata Sandi Baru</span>
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+
+        {/* ================= EMAIL VERIFICATION VIEW ================= */}
+        {mode === 'verify' && (
+          <div className="space-y-4">
+            <div className="flex flex-col items-center rounded-2xl border border-[#17675F]/14 bg-gradient-to-br from-[#E8F6F3]/90 to-[#F6F3E9]/85 px-5 py-6 text-center dark:border-[#A5DCD0]/18 dark:from-[#123732]/85 dark:to-[#0C2622]/85">
+              <div className="mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#17675F] to-[#287A70] text-white shadow-[0_12px_28px_rgba(23,103,95,0.28)]">
+                <MailCheck className="h-7 w-7" aria-hidden="true" />
+              </div>
+              <p className="text-[14.5px] font-semibold text-[#102A26] dark:text-[#F0FAF7]">
+                Menunggu konfirmasi email Anda
+              </p>
+              <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#456761] dark:text-[#B9DCD4]">
+                Tautan verifikasi dikirim ke{' '}
+                <strong className="font-semibold text-[#17675F] dark:text-[#A5DCD0]">
+                  {verifyEmailAddress || 'email terdaftar'}
+                </strong>
+                . Buka tautan tersebut, lalu kembali ke halaman ini untuk melanjutkan.
               </p>
             </div>
 
-            {/* Glass Auth Card */}
-            <div className="overflow-hidden rounded-[28px] border border-[#064E3B]/12 bg-white/92 shadow-[0_28px_72px_rgba(2,44,34,0.14)] backdrop-blur-2xl dark:border-[#A7F3D0]/18 dark:bg-[#0E2720]/94 dark:shadow-[0_28px_72px_rgba(0,0,0,0.45)]">
-              {/* Subtle top luminous accent bar */}
-              <div className="h-1 w-full bg-gradient-to-r from-[#064E3B] via-[#047857] to-[#6EE7B7]" />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleCheckVerification}
+              className={PRIMARY_BUTTON_CLASS}
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>Memeriksa status verifikasi...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <span>Saya Sudah Verifikasi</span>
+                </>
+              )}
+            </button>
 
-              <div className="p-5 sm:p-8">
-                {/* Back button for Forgot mode */}
-                {mode === 'forgot' && (
-                  <button
-                    type="button"
-                    onClick={() => switchMode('login')}
-                    className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#047857] transition-colors hover:text-[#064E3B] dark:text-[#6EE7B7] dark:hover:text-[#A7F3D0]"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    Kembali ke halaman masuk
-                  </button>
-                )}
+            <button
+              type="button"
+              disabled={busy || resendCooldown > 0}
+              onClick={handleResendClick}
+              className={SECONDARY_BUTTON_CLASS}
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {resendCooldown > 0
+                  ? `Kirim ulang dalam ${resendCooldown} detik`
+                  : 'Resend Verification Email'}
+              </span>
+            </button>
 
-                <div className="mb-6">
-                  <h2 className="font-heading text-2xl font-bold tracking-tight text-[#172B25] dark:text-[#EAF4F1]">
-                    {formHeading}
-                  </h2>
-                  <p className="mt-1.5 text-sm font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-                    {formSubheading}
-                  </p>
-                </div>
-
-                {/* Error & Success Alerts */}
-                {activeError && (
-                  <div
-                    role="alert"
-                    className="mb-5 flex items-start gap-2.5 rounded-2xl border border-[#D12C4A]/22 bg-[#FDE8EC]/90 px-4 py-3 text-xs leading-relaxed font-semibold text-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#3A161F] dark:text-[#FECDD3]"
-                  >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{activeError}</span>
-                  </div>
-                )}
-
-                {infoMsg && (
-                  <div
-                    role="status"
-                    className="mb-5 flex items-start gap-2.5 rounded-2xl border border-[#047857]/22 bg-[#ECFDF5] px-4 py-3 text-xs leading-relaxed font-semibold text-[#172B25] dark:border-[#A7F3D0]/22 dark:bg-[#123128] dark:text-[#EAF4F1]"
-                  >
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#064E3B] dark:text-[#6EE7B7]" />
-                    <span>{infoMsg}</span>
-                  </div>
-                )}
-
-                {/* ================= LOGIN FORM ================= */}
-                {mode === 'login' && (
-                  <form onSubmit={handleLoginSubmit} noValidate className="space-y-4">
-                    <div>
-                      <label
-                        htmlFor="sl-login-identifier"
-                        className="mb-1.5 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
-                      >
-                        Email atau Username
-                      </label>
-                      <div
-                        className={`flex items-center gap-2.5 rounded-2xl border bg-[#F8FAF8]/85 px-3.5 py-3 transition-all focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
-                          fieldErrors.loginIdentifier
-                            ? 'border-[#D12C4A]/60'
-                            : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
-                        }`}
-                      >
-                        <Mail className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
-                        <input
-                          id="sl-login-identifier"
-                          type="text"
-                          autoComplete="username"
-                          value={loginIdentifier}
-                          onChange={(e) => {
-                            setLoginIdentifier(e.target.value);
-                            clearFieldError('loginIdentifier');
-                          }}
-                          placeholder="nama@email.com atau username"
-                          className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
-                        />
-                      </div>
-                      {fieldErrors.loginIdentifier && (
-                        <p className="mt-1.5 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
-                          {fieldErrors.loginIdentifier}
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <label
-                          htmlFor="sl-login-password"
-                          className="text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
-                        >
-                          Kata Sandi
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (loginIdentifier.includes('@')) {
-                              setForgotEmail(loginIdentifier.trim());
-                            }
-                            switchMode('forgot');
-                          }}
-                          className="text-xs font-semibold text-[#047857] transition-colors hover:text-[#064E3B] hover:underline dark:text-[#6EE7B7] dark:hover:text-[#A7F3D0]"
-                        >
-                          Lupa kata sandi?
-                        </button>
-                      </div>
-                      <div
-                        className={`flex items-center gap-2.5 rounded-2xl border bg-[#F8FAF8]/85 px-3.5 py-3 transition-all focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
-                          fieldErrors.loginPassword
-                            ? 'border-[#D12C4A]/60'
-                            : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
-                        }`}
-                      >
-                        <KeyRound className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
-                        <input
-                          id="sl-login-password"
-                          type={showLoginPassword ? 'text' : 'password'}
-                          autoComplete="current-password"
-                          value={loginPassword}
-                          onChange={(e) => {
-                            setLoginPassword(e.target.value);
-                            clearFieldError('loginPassword');
-                          }}
-                          placeholder="Masukkan kata sandi"
-                          className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowLoginPassword((prev) => !prev)}
-                          aria-label={showLoginPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
-                          className="text-[#3F5951] transition-colors hover:text-[#064E3B] dark:text-[#B4CDC6] dark:hover:text-[#EAF4F1]"
-                        >
-                          {showLoginPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
-                      {fieldErrors.loginPassword && (
-                        <p className="mt-1.5 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
-                          {fieldErrors.loginPassword}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between pt-0.5">
-                      <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#3F5951] select-none dark:text-[#B4CDC6]">
-                        <input
-                          type="checkbox"
-                          checked={rememberMe}
-                          onChange={(e) => setRememberMe(e.target.checked)}
-                          className="h-4 w-4 rounded border-[#064E3B]/30 text-[#064E3B] accent-[#064E3B] dark:accent-[#047857]"
-                        />
-                        Ingat saya di perangkat ini
-                      </label>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={busy || googleBusy}
-                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(2,44,34,0.28)] transition-all hover:brightness-105 active:scale-[0.99] disabled:opacity-65"
-                    >
-                      {busy ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Memverifikasi akun...
-                        </>
-                      ) : (
-                        <>
-                          Masuk ke Second Life
-                          <ArrowRight className="h-4 w-4" />
-                        </>
-                      )}
-                    </button>
-
-                    <div className="relative flex items-center py-2">
-                      <div className="flex-1 border-t border-[#064E3B]/12 dark:border-[#A7F3D0]/14" />
-                      <span className="px-3 text-[11px] font-semibold tracking-wider text-[#3F5951]/80 uppercase dark:text-[#B4CDC6]/80">
-                        atau
-                      </span>
-                      <div className="flex-1 border-t border-[#064E3B]/12 dark:border-[#A7F3D0]/14" />
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-                        <span>Wilayah awal akun Google</span>
-                        <select
-                          value={googleLocation}
-                          onChange={(e) => setGoogleLocation(e.target.value as SupportedLocation)}
-                          aria-label="Pilih wilayah awal untuk masuk dengan Google"
-                          className="rounded-lg border border-[#064E3B]/15 bg-[#F8FAF8] px-2 py-1 text-[11px] font-semibold text-[#064E3B] outline-none dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1]"
-                        >
-                          {LOCATION_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={busy || googleBusy}
-                        onClick={() => onGoogleLogin(googleLocation, 'both', rememberMe)}
-                        className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-full border border-[#064E3B]/18 bg-white px-5 py-2.5 text-sm font-semibold text-[#172B25] shadow-sm transition-colors hover:bg-[#ECFDF5] disabled:opacity-65 dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#EAF4F1] dark:hover:bg-[#194035]"
-                      >
-                        {googleBusy ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin text-[#064E3B] dark:text-[#6EE7B7]" />
-                            Membuka Google...
-                          </>
-                        ) : (
-                          <>
-                            <GoogleMark />
-                            Lanjutkan dengan Google
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    <div className="border-t border-[#064E3B]/10 pt-5 text-center dark:border-[#A7F3D0]/14">
-                      <button
-                        type="button"
-                        onClick={() => switchMode('register')}
-                        className="text-sm font-semibold text-[#064E3B] transition-colors hover:text-[#047857] hover:underline dark:text-[#A7F3D0] dark:hover:text-[#6EE7B7]"
-                      >
-                        Belum punya akun? Daftar Sekarang
-                      </button>
-                    </div>
-                  </form>
-                )}
-
-                {/* ================= REGISTER FORM ================= */}
-                {mode === 'register' && (
-                  <form onSubmit={handleRegisterSubmit} noValidate className="space-y-3.5">
-                    <div>
-                      <label
-                        htmlFor="sl-reg-name"
-                        className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
-                      >
-                        Nama Lengkap
-                      </label>
-                      <div
-                        className={`flex items-center gap-2.5 rounded-2xl border bg-[#F8FAF8]/85 px-3.5 py-2.5 focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
-                          fieldErrors.regName
-                            ? 'border-[#D12C4A]/60'
-                            : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
-                        }`}
-                      >
-                        <User className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
-                        <input
-                          id="sl-reg-name"
-                          type="text"
-                          autoComplete="name"
-                          value={regName}
-                          onChange={(e) => {
-                            setRegName(e.target.value);
-                            clearFieldError('regName');
-                          }}
-                          placeholder="Contoh: Nadya Pratama"
-                          className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
-                        />
-                      </div>
-                      {fieldErrors.regName && (
-                        <p className="mt-1 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
-                          {fieldErrors.regName}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="sl-reg-email"
-                          className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
-                        >
-                          Email
-                        </label>
-                        <div
-                          className={`flex items-center gap-2 rounded-2xl border bg-[#F8FAF8]/85 px-3 py-2.5 focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
-                            fieldErrors.regEmail
-                              ? 'border-[#D12C4A]/60'
-                              : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
-                          }`}
-                        >
-                          <Mail className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
-                          <input
-                            id="sl-reg-email"
-                            type="email"
-                            autoComplete="email"
-                            value={regEmail}
-                            onChange={(e) => {
-                              setRegEmail(e.target.value);
-                              clearFieldError('regEmail');
-                            }}
-                            placeholder="nama@email.com"
-                            className="w-full min-w-0 bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
-                          />
-                        </div>
-                        {fieldErrors.regEmail && (
-                          <p className="mt-1 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
-                            {fieldErrors.regEmail}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="sl-reg-username"
-                          className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
-                        >
-                          Username
-                        </label>
-                        <div
-                          className={`flex items-center gap-1.5 rounded-2xl border bg-[#F8FAF8]/85 px-3 py-2.5 focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
-                            fieldErrors.regUsername
-                              ? 'border-[#D12C4A]/60'
-                              : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
-                          }`}
-                        >
-                          <span className="text-sm font-semibold text-[#047857] dark:text-[#6EE7B7]">@</span>
-                          <input
-                            id="sl-reg-username"
-                            type="text"
-                            autoComplete="username"
-                            value={regUsername}
-                            onChange={(e) => {
-                              setRegUsername(e.target.value.toLowerCase().replace(/\s+/g, ''));
-                              clearFieldError('regUsername');
-                            }}
-                            placeholder="nadya.sl"
-                            className="w-full min-w-0 bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
-                          />
-                        </div>
-                        {fieldErrors.regUsername && (
-                          <p className="mt-1 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
-                            {fieldErrors.regUsername}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="sl-reg-password"
-                          className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
-                        >
-                          Password
-                        </label>
-                        <div
-                          className={`flex items-center gap-1.5 rounded-2xl border bg-[#F8FAF8]/85 px-3 py-2.5 focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
-                            fieldErrors.regPassword
-                              ? 'border-[#D12C4A]/60'
-                              : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
-                          }`}
-                        >
-                          <input
-                            id="sl-reg-password"
-                            type={showRegPassword ? 'text' : 'password'}
-                            autoComplete="new-password"
-                            value={regPassword}
-                            onChange={(e) => {
-                              setRegPassword(e.target.value);
-                              clearFieldError('regPassword');
-                            }}
-                            placeholder="Min. 6 karakter"
-                            className="w-full min-w-0 bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowRegPassword((v) => !v)}
-                            aria-label={showRegPassword ? 'Sembunyikan password' : 'Lihat password'}
-                            className="text-[#3F5951] hover:text-[#064E3B] dark:text-[#B4CDC6] dark:hover:text-[#EAF4F1]"
-                          >
-                            {showRegPassword ? (
-                              <EyeOff className="h-4 w-4" />
-                            ) : (
-                              <Eye className="h-4 w-4" />
-                            )}
-                          </button>
-                        </div>
-                        {fieldErrors.regPassword && (
-                          <p className="mt-1 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
-                            {fieldErrors.regPassword}
-                          </p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="sl-reg-confirm"
-                          className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
-                        >
-                          Konfirmasi Password
-                        </label>
-                        <div
-                          className={`flex items-center gap-1.5 rounded-2xl border bg-[#F8FAF8]/85 px-3 py-2.5 focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
-                            fieldErrors.regConfirmPassword
-                              ? 'border-[#D12C4A]/60'
-                              : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
-                          }`}
-                        >
-                          <input
-                            id="sl-reg-confirm"
-                            type={showRegConfirm ? 'text' : 'password'}
-                            autoComplete="new-password"
-                            value={regConfirmPassword}
-                            onChange={(e) => {
-                              setRegConfirmPassword(e.target.value);
-                              clearFieldError('regConfirmPassword');
-                            }}
-                            placeholder="Ulangi password"
-                            className="w-full min-w-0 bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowRegConfirm((v) => !v)}
-                            aria-label={
-                              showRegConfirm
-                                ? 'Sembunyikan konfirmasi password'
-                                : 'Lihat konfirmasi password'
-                            }
-                            className="text-[#3F5951] hover:text-[#064E3B] dark:text-[#B4CDC6] dark:hover:text-[#EAF4F1]"
-                          >
-                            {showRegConfirm ? (
-                              <EyeOff className="h-4 w-4" />
-                            ) : (
-                              <Eye className="h-4 w-4" />
-                            )}
-                          </button>
-                        </div>
-                        {fieldErrors.regConfirmPassword && (
-                          <p className="mt-1 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
-                            {fieldErrors.regConfirmPassword}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Password Strength Indicator */}
-                    {regPassword && (
-                      <div className="space-y-1">
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {[1, 2, 3, 4].map((lvl) => (
-                            <span
-                              key={lvl}
-                              className={`h-1.5 rounded-full transition-colors ${
-                                passwordStrength.score >= lvl
-                                  ? passwordStrength.barColor
-                                  : 'bg-[#D1FAE5] dark:bg-[#194035]'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                        <p className={`text-[11px] font-semibold ${passwordStrength.textColor}`}>
-                          Kekuatan kata sandi: {passwordStrength.label}
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Kalimantan Location Picker */}
-                    <div className="rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8]/75 p-3 dark:border-[#A7F3D0]/14 dark:bg-[#123128]/75">
-                      <LocationPicker
-                        value={regLoc}
-                        onChange={(next) => {
-                          setRegLoc(next);
-                          if (next.regencyName) {
-                            const normalized = cleanRegionName(next.regencyName).toLowerCase();
-                            if (normalized.includes('samarinda')) setRegLocation('samarinda');
-                            else if (normalized.includes('balikpapan')) setRegLocation('balikpapan');
-                            else setRegLocation(next.regencyId || next.provinceId || 'samarinda');
-                          } else if (next.provinceId) {
-                            setRegLocation(next.provinceId);
-                          }
-                          clearFieldError('regLocation');
-                        }}
-                        required
-                        compact
-                        showVillage={false}
-                        label="Lokasi Domisili (Kalimantan)"
-                      />
-                      {fieldErrors.regLocation && (
-                        <p className="mt-1.5 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
-                          {fieldErrors.regLocation}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Terms & Conditions */}
-                    <div>
-                      <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-                        <input
-                          type="checkbox"
-                          checked={acceptTerms}
-                          onChange={(e) => {
-                            setAcceptTerms(e.target.checked);
-                            clearFieldError('acceptTerms');
-                          }}
-                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#064E3B]/30 accent-[#064E3B] dark:accent-[#047857]"
-                        />
-                        <span>
-                          Saya menyetujui{' '}
-                          <button
-                            type="button"
-                            onClick={() => setTermsModalOpen(true)}
-                            className="font-semibold text-[#064E3B] underline hover:text-[#047857] dark:text-[#A7F3D0] dark:hover:text-[#6EE7B7]"
-                          >
-                            Syarat &amp; Ketentuan
-                          </button>{' '}
-                          serta kebijakan privasi Second Life.
-                        </span>
-                      </label>
-                      {fieldErrors.acceptTerms && (
-                        <p className="mt-1 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
-                          {fieldErrors.acceptTerms}
-                        </p>
-                      )}
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={busy || googleBusy}
-                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(2,44,34,0.28)] transition-all hover:brightness-105 active:scale-[0.99] disabled:opacity-65"
-                    >
-                      {busy ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Membuat akun...
-                        </>
-                      ) : (
-                        <>
-                          Buat Akun Second Life
-                          <Check className="h-4 w-4" />
-                        </>
-                      )}
-                    </button>
-
-                    <div className="border-t border-[#064E3B]/10 pt-4 text-center dark:border-[#A7F3D0]/14">
-                      <button
-                        type="button"
-                        onClick={() => switchMode('login')}
-                        className="text-sm font-semibold text-[#064E3B] hover:text-[#047857] hover:underline dark:text-[#A7F3D0] dark:hover:text-[#6EE7B7]"
-                      >
-                        Sudah punya akun? Masuk di sini
-                      </button>
-                    </div>
-                  </form>
-                )}
-
-                {/* ================= FORGOT PASSWORD FORM ================= */}
-                {mode === 'forgot' && (
-                  <form onSubmit={handleForgotSubmit} noValidate className="space-y-4">
-                    <div>
-                      <label
-                        htmlFor="sl-forgot-email"
-                        className="mb-1.5 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
-                      >
-                        Email Terdaftar
-                      </label>
-                      <div
-                        className={`flex items-center gap-2.5 rounded-2xl border bg-[#F8FAF8]/85 px-3.5 py-3 focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
-                          fieldErrors.forgotEmail
-                            ? 'border-[#D12C4A]/60'
-                            : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
-                        }`}
-                      >
-                        <Mail className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
-                        <input
-                          id="sl-forgot-email"
-                          type="email"
-                          autoComplete="email"
-                          value={forgotEmail}
-                          onChange={(e) => {
-                            setForgotEmail(e.target.value);
-                            clearFieldError('forgotEmail');
-                          }}
-                          placeholder="nama@email.com"
-                          className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
-                        />
-                      </div>
-                      {fieldErrors.forgotEmail && (
-                        <p className="mt-1.5 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
-                          {fieldErrors.forgotEmail}
-                        </p>
-                      )}
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={busy}
-                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(2,44,34,0.28)] transition-all hover:brightness-105 disabled:opacity-65"
-                    >
-                      {busy ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Mengirim tautan...
-                        </>
-                      ) : (
-                        <>
-                          <Mail className="h-4 w-4" />
-                          Kirim Tautan Reset Sandi
-                        </>
-                      )}
-                    </button>
-                  </form>
-                )}
-
-                {/* ================= VERIFY EMAIL VIEW ================= */}
-                {mode === 'verify' && (
-                  <div className="space-y-4">
-                    <div className="flex flex-col items-center rounded-2xl border border-[#064E3B]/12 bg-gradient-to-br from-[#ECFDF5] to-[#FAF8F2] px-5 py-6 text-center dark:border-[#A7F3D0]/14 dark:from-[#123128] dark:to-[#0E2720]">
-                      <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#064E3B] to-[#047857] text-white shadow-md">
-                        <MailCheck className="h-7 w-7" />
-                      </div>
-                      <p className="text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">
-                        Cek kotak masuk emailmu
-                      </p>
-                      <p className="mt-1.5 text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
-                        Kami telah mengirimkan tautan verifikasi ke{' '}
-                        <strong className="font-semibold text-[#064E3B] dark:text-[#A7F3D0]">
-                          {verifyEmailAddress || 'email terdaftar'}
-                        </strong>
-                        . Klik tautan tersebut agar akunmu aktif sepenuhnya.
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={handleCheckVerification}
-                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(2,44,34,0.28)] transition-all hover:brightness-105 disabled:opacity-65"
-                    >
-                      {busy ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Memeriksa status...
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="h-4 w-4" />
-                          Saya Sudah Verifikasi
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={busy || resendCooldown > 0}
-                      onClick={handleResendClick}
-                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[#064E3B]/18 bg-white px-5 py-2.5 text-sm font-semibold text-[#064E3B] transition-colors hover:bg-[#ECFDF5] disabled:opacity-60 dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#EAF4F1] dark:hover:bg-[#194035]"
-                    >
-                      <RefreshCw className="h-4 w-4" />
-                      {resendCooldown > 0
-                        ? `Kirim ulang dalam ${resendCooldown} detik`
-                        : 'Kirim Ulang Email Verifikasi'}
-                    </button>
-
-                    <div className="border-t border-[#064E3B]/10 pt-4 text-center dark:border-[#A7F3D0]/14">
-                      <button
-                        type="button"
-                        onClick={() => void onLogoutFromVerify?.()}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A11D38] hover:underline dark:text-[#FDA4AF]"
-                      >
-                        <LogOut className="h-3.5 w-3.5" />
-                        Keluar / Ganti Akun
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
+            <div className="flex items-center justify-between border-t border-[#17675F]/10 pt-4 text-[12.5px] dark:border-[#A5DCD0]/14">
+              <button
+                type="button"
+                onClick={() => void onLogoutFromVerify?.()}
+                className="inline-flex items-center gap-1.5 font-medium text-[#456761] transition-colors hover:text-[#17675F] dark:text-[#B9DCD4] dark:hover:text-white"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Kembali ke Login</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void onLogoutFromVerify?.()}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#B4233C] hover:underline dark:text-[#FDA4AF]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Ganti Email</span>
+              </button>
             </div>
-
-            <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#064E3B] dark:text-[#6EE7B7]" />
-              Autentikasi terenkripsi &amp; seluruh akses terlindungi oleh server Second Life.
-            </p>
           </div>
-        </main>
-      </div>
+        )}
+      </AuthLandscapeShell>
 
-      {/* Terms & Conditions Modal */}
-      {termsModalOpen && (
+      {/* Terms & Privacy Modal */}
+      {legalModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#082420]/60 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label="Syarat dan Ketentuan Second Life"
-          onClick={() => setTermsModalOpen(false)}
+          aria-label={
+            legalModal === 'terms'
+              ? 'Syarat dan Ketentuan SECOND LIFE'
+              : 'Kebijakan Privasi SECOND LIFE'
+          }
+          onClick={() => setLegalModal(null)}
         >
           <div
-            className="animate-fade-up flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-[26px] border border-[#064E3B]/14 bg-white shadow-[0_28px_72px_rgba(2,44,34,0.3)] dark:border-[#A7F3D0]/18 dark:bg-[#0E2720]"
+            className="animate-fade-up flex max-h-[82dvh] w-full max-w-lg flex-col overflow-hidden rounded-[26px] border border-white/60 bg-white/95 shadow-[0_32px_80px_rgba(6,28,24,0.34)] backdrop-blur-2xl dark:border-[#A5DCD0]/20 dark:bg-[#0B221F]/95"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#064E3B]/12 bg-gradient-to-r from-[#ECFDF5] to-[#FAF8F2] px-5 py-4 dark:border-[#A7F3D0]/14 dark:from-[#123128] dark:to-[#0E2720]">
-              <h2 className="font-heading text-xl font-bold text-[#064E3B] dark:text-[#EAF4F1]">
-                Syarat &amp; Ketentuan
+            <div className="flex items-center justify-between border-b border-[#17675F]/12 bg-gradient-to-r from-[#E8F6F3] to-[#F6F3E9] px-5 py-4 dark:border-[#A5DCD0]/14 dark:from-[#123732] dark:to-[#0C2622]">
+              <h2 className="font-heading text-lg font-bold text-[#102A26] dark:text-[#F0FAF7]">
+                {legalModal === 'terms' ? 'Syarat & Ketentuan' : 'Kebijakan Privasi'}
               </h2>
               <button
                 type="button"
-                onClick={() => setTermsModalOpen(false)}
-                aria-label="Tutup syarat dan ketentuan"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#064E3B] shadow-sm hover:bg-[#D1FAE5] dark:bg-[#123128] dark:text-[#EAF4F1] dark:hover:bg-[#194035]"
+                onClick={() => setLegalModal(null)}
+                aria-label="Tutup dialog"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#17675F] shadow-sm hover:bg-[#DDF1EA] dark:bg-[#123732] dark:text-[#DCF1EA]"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <div className="flex-1 space-y-3 overflow-y-auto p-5 text-xs leading-relaxed font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-              <p className="font-semibold text-[#172B25] dark:text-[#EAF4F1]">
-                Selamat datang di ekosistem berkelanjutan Second Life Kalimantan.
-              </p>
-              <p>
-                1. <strong>Keaslian Data:</strong> Pengguna wajib mencantumkan kondisi material, produk, atau layanan secara jujur dan tidak menawarkan barang terlarang atau berbahaya.
-              </p>
-              <p>
-                2. <strong>Keamanan &amp; Autentikasi:</strong> Kata sandi dikelola oleh sistem autentikasi terenkripsi dan tidak pernah disimpan sebagai teks biasa.
-              </p>
-              <p>
-                3. <strong>Akses &amp; Privasi:</strong> Seluruh data akun, pesan, serta transaksi hanya dapat diakses oleh pengguna terautentikasi sesuai hak akses masing-masing.
-              </p>
-              <p>
-                4. <strong>Bantuan AI:</strong> Rekomendasi AI Agent dan Compatibility Score bersifat transparan serta dapat ditinjau ulang sebelum pengguna mengambil keputusan akhir.
-              </p>
+            <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain p-5 text-[12.5px] leading-relaxed font-medium text-[#3D5E58] dark:text-[#B9DCD4]">
+              {legalModal === 'terms' ? (
+                <>
+                  <p className="font-semibold text-[#102A26] dark:text-[#F0FAF7]">
+                    Selamat datang di ekosistem berkelanjutan SECOND LIFE.
+                  </p>
+                  <p>
+                    1. <strong>Keaslian Data:</strong> Pengguna wajib mencantumkan kondisi material, produk, atau layanan secara jujur dan tidak menawarkan barang terlarang atau berbahaya.
+                  </p>
+                  <p>
+                    2. <strong>Keamanan Akun:</strong> Akses dan kata sandi dikelola melalui sistem autentikasi terenkripsi dan tidak pernah disimpan sebagai teks biasa.
+                  </p>
+                  <p>
+                    3. <strong>Persetujuan Pengguna:</strong> Seluruh rekomendasi cerdas dapat ditinjau ulang sebelum pengguna mengambil keputusan akhir.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold text-[#102A26] dark:text-[#F0FAF7]">
+                    Perlindungan data dan privasi Anda adalah prioritas kami.
+                  </p>
+                  <p>
+                    1. <strong>Data Akun:</strong> Informasi nama, email, dan wilayah domisili hanya digunakan untuk mendukung layanan pencarian dan pencocokan di dalam ekosistem SECOND LIFE.
+                  </p>
+                  <p>
+                    2. <strong>Privasi Lokasi:</strong> Pengguna lain hanya melihat wilayah umum kota/kabupaten; alamat atau koordinat presisi tidak pernah ditampilkan secara publik.
+                  </p>
+                  <p>
+                    3. <strong>Kontrol Sesi:</strong> Anda dapat keluar, mengatur preferensi, atau meminta penghapusan akun kapan saja melalui halaman Settings.
+                  </p>
+                </>
+              )}
             </div>
-            <div className="border-t border-[#064E3B]/10 bg-[#F8FAF8] px-5 py-3.5 dark:border-[#A7F3D0]/14 dark:bg-[#123128]">
+            <div className="shrink-0 border-t border-[#17675F]/10 bg-[#F6F3E9]/65 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] dark:border-[#A5DCD0]/14 dark:bg-[#0E2E2A]">
               <button
                 type="button"
                 onClick={() => {
                   setAcceptTerms(true);
                   clearFieldError('acceptTerms');
-                  setTermsModalOpen(false);
+                  setLegalModal(null);
                 }}
-                className="w-full rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] py-2.5 text-sm font-semibold text-white shadow-sm hover:brightness-105"
+                className={PRIMARY_BUTTON_CLASS}
               >
                 Saya Mengerti &amp; Setuju
               </button>
@@ -1300,6 +1424,6 @@ export function AuthPage({
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

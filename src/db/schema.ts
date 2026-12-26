@@ -19,7 +19,7 @@ export const users = pgTable('users', {
   email: text('email').notNull(),
   role: text('role').notNull().default('both'), // 'owner' | 'seeker' | 'both'
   organization: text('organization').notNull().default(''),
-  location: text('location').notNull().default('samarinda'),
+  location: text('location').notNull().default('indonesia'),
   provinceId: text('province_id'),
   regencyId: text('regency_id'),
   districtId: text('district_id'),
@@ -83,7 +83,7 @@ export const users = pgTable('users', {
       dateFormat: 'id_long',
       interfaceDensity: 'comfortable',
       preferredCategories: ['ITEMS', 'FOOD', 'SERVICE'],
-      preferredLocation: 'samarinda',
+      preferredLocation: 'semua',
       profilePrivacy: 'public',
       accessibility: {
         reducedMotion: false,
@@ -113,7 +113,7 @@ export const materials = pgTable('materials', {
   condition: text('condition').notNull().default('Baik'),
   cleanliness: text('cleanliness').notNull().default('Bersih & Siap Pakai'),
   qualityGrade: text('quality_grade').notNull().default('A'),
-  location: text('location').notNull().default('samarinda'),
+  location: text('location').notNull().default('indonesia'),
   provinceId: text('province_id'),
   regencyId: text('regency_id'),
   districtId: text('district_id'),
@@ -200,8 +200,8 @@ export const materialRequests = pgTable('material_requests', {
   preferredColor: text('preferred_color').notNull().default('Bebas'),
   requiredCondition: text('required_condition').notNull().default('Baik'),
   minimumQuality: text('minimum_quality').notNull().default('B'),
-  locationPreference: text('location_preference').notNull().default('samarinda'),
-  locationScope: text('location_scope').notNull().default('regency'), // 'all_kalimantan' | 'province' | 'regency' | 'district'
+  locationPreference: text('location_preference').notNull().default('indonesia'),
+  locationScope: text('location_scope').notNull().default('regency'), // 'all_indonesia' | 'all_kalimantan' | 'province' | 'regency' | 'district'
   provinceId: text('province_id'),
   regencyId: text('regency_id'),
   districtId: text('district_id'),
@@ -594,7 +594,7 @@ export const smartMaterialAnalyses = pgTable('smart_material_analyses', {
     .default([]),
   uncertaintyNotes: text('uncertainty_notes').notNull().default(''),
   missingInfo: jsonb('missing_info').$type<string[]>().notNull().default([]),
-  location: text('location').notNull().default('samarinda'),
+  location: text('location').notNull().default('indonesia'),
   provinceId: text('province_id'),
   regencyId: text('regency_id'),
   districtId: text('district_id'),
@@ -623,13 +623,13 @@ export const smartMaterialAnalyses = pgTable('smart_material_analyses', {
 });
 
 // ========================
-// TABEL WILAYAH ADMINISTRATIF PULAU KALIMANTAN (KEPMENDAGRI)
+// TABEL WILAYAH ADMINISTRATIF REPUBLIK INDONESIA (KEPMENDAGRI)
 // ========================
 
 export const provinces = pgTable(
   'provinces',
   {
-    id: text('id').primaryKey(), // '61', '62', '63', '64', '65'
+    id: text('id').primaryKey(), // 38 Kode Provinsi Kepmendagri ('11'..'96')
     name: text('name').notNull(),
     slug: text('slug').notNull(),
     capital: text('capital'),

@@ -37,6 +37,8 @@ export function PageTransition({
 
 /**
  * Smooth entrance wrapper for sticky shell navigation bars.
+ * Animates opacity only so sticky headers never create a transform containing block
+ * that breaks descendant fixed overlays or dropdown backdrops.
  */
 export function NavbarMountReveal({
   children,
@@ -49,9 +51,9 @@ export function NavbarMountReveal({
 
   return (
     <motion.div
-      initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: prefersReduced ? 0 : 0.42, ease: SL_EASE }}
+      initial={prefersReduced ? { opacity: 1 } : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: prefersReduced ? 0 : 0.35, ease: SL_EASE }}
       className={className}
     >
       {children}

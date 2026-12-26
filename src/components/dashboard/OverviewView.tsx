@@ -186,10 +186,10 @@ export function OverviewView({
 
       {/* Aksi Cepat & Aktivitas Terbaru */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="sl-bento-card space-y-4 rounded-3xl border border-[#064E3B]/12 bg-white p-5 sm:p-6 lg:col-span-7">
+        <div className="sl-bento-card space-y-4 rounded-3xl border border-[#064E3B]/12 bg-white p-5 sm:p-6 lg:col-span-7 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
           <div>
-            <h2 className="font-heading text-lg font-bold text-[#064E3B]">Mau lanjut ngapain hari ini?</h2>
-            <p className="mt-1 text-xs font-medium leading-relaxed text-[#3F5951]">
+            <h2 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">Mau lanjut ngapain hari ini?</h2>
+            <p className="mt-1 text-xs font-medium leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
               Lengkapi barang yang mau dibagikan atau tulis kebutuhanmu agar sistem bisa bantu mencocokkan.
             </p>
           </div>
@@ -256,13 +256,13 @@ export function OverviewView({
           </div>
         </div>
 
-        <div className="sl-bento-card flex flex-col rounded-3xl border border-[#064E3B]/12 bg-white p-5 sm:p-6 lg:col-span-5">
+        <div className="sl-bento-card flex flex-col rounded-3xl border border-[#064E3B]/12 bg-white p-5 sm:p-6 lg:col-span-5 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-heading text-lg font-bold text-[#064E3B]">Aktivitas Terbaru</h2>
+            <h2 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">Aktivitas Terbaru</h2>
             <button
               type="button"
               onClick={() => onNavigate('activity')}
-              className="text-xs font-bold text-[#047857] underline underline-offset-4 hover:text-[#064E3B]"
+              className="text-xs font-bold text-[#047857] underline underline-offset-4 hover:text-[#064E3B] dark:text-[#6EE7B7] dark:hover:text-[#A7F3D0]"
             >
               Lihat semua
             </button>
@@ -271,12 +271,12 @@ export function OverviewView({
           {loading ? (
             <ContextualSkeleton variant="list" count={4} />
           ) : !data?.recentActivity?.length ? (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[#047857]/30 p-6 text-center">
-              <p className="text-sm font-semibold text-[#3F5951]">Belum ada aktivitas terbaru.</p>
+            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[#047857]/30 p-6 text-center dark:border-[#6EE7B7]/25">
+              <p className="text-sm font-semibold text-[#3F5951] dark:text-[#B4CDC6]">Belum ada aktivitas terbaru.</p>
               <button
                 type="button"
                 onClick={() => onNavigate('agent')}
-                className="mt-3 rounded-full bg-[#064E3B] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#047857]"
+                className="mt-3 rounded-full bg-[#064E3B] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#047857] dark:bg-[#047857]"
               >
                 Buka SECOND LIFE Agent
               </button>
@@ -286,17 +286,17 @@ export function OverviewView({
               {data.recentActivity.slice(0, 6).map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-xl border border-[#064E3B]/10 bg-[#ECFDF5]/45 p-3 text-xs"
+                  className="rounded-xl border border-[#064E3B]/10 bg-[#ECFDF5]/45 p-3 text-xs dark:border-[#A7F3D0]/14 dark:bg-[#123128]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-bold text-[#064E3B]">
+                    <span className="truncate font-bold text-[#064E3B] dark:text-[#6EE7B7]">
                       {getFriendlyAgentStepLabel(log.toolName)}
                     </span>
-                    <span className="shrink-0 font-medium text-[#3F5951] tabular-nums">
+                    <span className="shrink-0 font-medium text-[#3F5951] tabular-nums dark:text-[#B4CDC6]">
                       {formatDateTimeId(log.createdAt)}
                     </span>
                   </div>
-                  <p className="mt-1 font-medium text-[#172B25]">{log.action}</p>
+                  <p className="mt-1 font-medium text-[#172B25] dark:text-[#ECFDF5]">{log.action}</p>
                 </div>
               ))}
             </div>

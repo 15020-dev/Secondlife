@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ContextualSkeleton, SecondLifeInlineLoader } from '../SecondLifeLoader.tsx';
 import {
   AlertCircle,
@@ -7,6 +7,7 @@ import {
   Layers,
   Pencil,
   Plus,
+  RefreshCw,
   SlidersHorizontal,
   Trash2,
   X,
@@ -30,6 +31,7 @@ import {
   normalizeLocation,
   QUALITY_GRADES,
 } from '../../shared/constants.ts';
+import { INDONESIA_PROVINCES } from '../../shared/locationUtils.ts';
 
 interface RequestsMatchingViewProps {
   session: SessionConfig;
@@ -60,6 +62,7 @@ export function RequestsMatchingView({
 }: RequestsMatchingViewProps) {
   const [requests, setRequests] = useState<RequestRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [matchData, setMatchData] = useState<MatchResponse | null>(null);
   const [matchingId, setMatchingId] = useState<number | null>(null);
   const [creatingProposal, setCreatingProposal] = useState(false);
@@ -67,6 +70,10 @@ export function RequestsMatchingView({
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRequest, setEditingRequest] = useState<RequestRecord | null>(null);
   const [savingRequest, setSavingRequest] = useState(false);
+  const [confirmDeleteReq, setConfirmDeleteReq] = useState<RequestRecord | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const loadAbortRef = useRef<AbortController | null>(null);
+
   const defaultForm = {
     requiredMaterial: '',
     category: MATERIAL_CATEGORIES[0] as string,
@@ -82,41 +89,77 @@ export function RequestsMatchingView({
   };
   const [form, setForm] = useState(defaultForm);
 
-  const loadRequests = async () => {
+  const runMatch = useCallback(
+    async (requestId: number, silent = false, signal?: AbortSignal) => {
+      setMatchingId(requestId);
+      try {
+        const res = await apiRequest<MatchResponse>(session, `/api/requests/${requestId}/match`, {
+          method: 'POST',
+          signal,
+        });
+        if (!signal?.aborted) {
+          setMatchData(res);
+          if (!silent) onNotify('Cek kecocokan & gabung stok kecil selesai.', 'success');
+        }
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        onNotify(err instanceof Error ? err.message : 'Gagal menghitung kecocokan.', 'error');
+      } finally {
+        if (!signal?.aborted) setMatchingId(null);
+      }
+    },
+    [session, onNotify],
+  );
+
+  const loadRequests = useCallback(async () => {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
     setLoading(true);
+    setLoadError(null);
     try {
-      const res = await apiRequest<{ requests: RequestRecord[] }>(session, '/api/requests');
-      setRequests(res.requests);
-      if (res.requests.length > 0 && !matchData) {
-        await runMatch(res.requests[0].id, true);
+      const res = await apiRequest<{ requests: RequestRecord[] }>(session, '/api/requests', {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      const list = Array.isArray(res.requests) ? res.requests : [];
+      setRequests(list);
+      if (list.length > 0) {
+        await runMatch(list[0].id, true, controller.signal);
       }
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal memuat kebutuhan.', 'error');
+      if (err instanceof Error && err.name === 'AbortError') return;
+      const msg = err instanceof Error ? err.message : 'Gagal memuat kebutuhan.';
+      setLoadError(msg);
+      onNotify(msg, 'error');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  };
+  }, [session, runMatch, onNotify]);
 
   useEffect(() => {
     setMatchData(null);
     loadRequests();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.mode, session.demoPersona, refreshTick]);
+    return () => {
+      loadAbortRef.current?.abort();
+    };
+  }, [loadRequests, session.mode, session.demoPersona, refreshTick]);
 
-  const runMatch = async (requestId: number, silent = false) => {
-    setMatchingId(requestId);
-    try {
-      const res = await apiRequest<MatchResponse>(session, `/api/requests/${requestId}/match`, {
-        method: 'POST',
-      });
-      setMatchData(res);
-      if (!silent) onNotify('Cek kecocokan & gabung stok kecil selesai.', 'success');
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal menghitung kecocokan.', 'error');
-    } finally {
-      setMatchingId(null);
-    }
-  };
+  useEffect(() => {
+    if (!modalOpen && !confirmDeleteReq) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (confirmDeleteReq && deletingId === null) {
+          setConfirmDeleteReq(null);
+        } else if (modalOpen && !savingRequest) {
+          setModalOpen(false);
+          setEditingRequest(null);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [modalOpen, confirmDeleteReq, deletingId, savingRequest]);
 
   const openCreateModal = () => {
     setEditingRequest(null);
@@ -144,17 +187,38 @@ export function RequestsMatchingView({
 
   const handleSaveRequest = async (e: React.FormEvent) => {
     e.preventDefault();
-    const chosenLocation = normalizeLocation(form.locationPreference);
-    if (!chosenLocation) {
-      onNotify('Pilih wilayah Kalimantan terlebih dahulu.', 'error');
+    if (savingRequest) return;
+    if (!form.requiredMaterial.trim()) {
+      onNotify('Tuliskan barang atau bahan yang sedang kamu butuhkan.', 'error');
       return;
     }
+    const qtyNum = Number(form.requiredQuantity);
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+      onNotify('Jumlah kebutuhan harus lebih besar dari 0.', 'error');
+      return;
+    }
+    const rawLoc = form.locationPreference.trim();
+    const isNationwide =
+      rawLoc === 'indonesia' || rawLoc === 'all_indonesia' || rawLoc === 'semua';
+    const chosenLocation = isNationwide ? 'indonesia' : normalizeLocation(rawLoc);
+    if (!chosenLocation) {
+      onNotify('Pilih wilayah di Indonesia terlebih dahulu.', 'error');
+      return;
+    }
+    const locationScope: 'all_indonesia' | 'province' | 'regency' = isNationwide
+      ? 'all_indonesia'
+      : /^\d{2}$/.test(rawLoc)
+        ? 'province'
+        : 'regency';
+
     setSavingRequest(true);
     try {
       const payload = {
         ...form,
+        requiredMaterial: form.requiredMaterial.trim(),
         locationPreference: chosenLocation,
-        requiredQuantity: Number(form.requiredQuantity),
+        locationScope,
+        requiredQuantity: qtyNum,
       };
       const res = editingRequest
         ? await apiRequest<{ request: RequestRecord }>(
@@ -186,15 +250,21 @@ export function RequestsMatchingView({
     }
   };
 
-  const handleDeleteRequest = async (req: RequestRecord) => {
+  const handleConfirmDeleteRequest = async () => {
+    if (!confirmDeleteReq || deletingId !== null) return;
+    const req = confirmDeleteReq;
+    setDeletingId(req.id);
     try {
       await apiRequest(session, `/api/requests/${req.id}`, { method: 'DELETE' });
       if (matchData?.request.id === req.id) setMatchData(null);
+      setConfirmDeleteReq(null);
       onNotify('Kebutuhan dihapus.', 'success');
       await loadRequests();
       onDataChanged();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal menghapus kebutuhan.', 'error');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -250,6 +320,18 @@ export function RequestsMatchingView({
         {loading ? (
           <div className="p-5">
             <ContextualSkeleton variant="list" count={3} label="Memuat daftar kebutuhan..." />
+          </div>
+        ) : loadError ? (
+          <div className="flex flex-col items-center gap-3 p-8 text-center">
+            <p className="text-sm font-semibold text-[#A11D38] dark:text-[#FECDD3]">{loadError}</p>
+            <button
+              type="button"
+              onClick={loadRequests}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#064E3B]/18 bg-[#ECFDF5] px-4 py-2 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#D1FAE5] dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#A7F3D0]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Muat Ulang
+            </button>
           </div>
         ) : requests.length === 0 ? (
           <div className="p-8 text-center text-sm font-medium text-[#3F5951] dark:text-[#B4CDC6]">
@@ -327,9 +409,10 @@ export function RequestsMatchingView({
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteRequest(r)}
+                          disabled={deletingId === r.id}
+                          onClick={() => setConfirmDeleteReq(r)}
                           aria-label={`Hapus ${r.requiredMaterial}`}
-                          className="rounded-xl bg-[#FDE8EC] p-2 text-[#A11D38] transition-colors hover:bg-[#D12C4A] hover:text-white dark:bg-[#3A161F] dark:text-[#FECDD3]"
+                          className="rounded-xl bg-[#FDE8EC] p-2 text-[#A11D38] transition-colors hover:bg-[#D12C4A] hover:text-white disabled:opacity-50 dark:bg-[#3A161F] dark:text-[#FECDD3]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -490,28 +573,39 @@ export function RequestsMatchingView({
       {/* Modal Buat Kebutuhan */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#022C22]/55 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#022C22]/55 p-2 backdrop-blur-sm sm:items-center sm:p-4"
           role="dialog"
           aria-modal="true"
+          onClick={() => {
+            if (!savingRequest) {
+              setModalOpen(false);
+              setEditingRequest(null);
+            }
+          }}
         >
-          <div className="sl-bento-card my-6 w-full max-w-2xl overflow-hidden rounded-3xl border border-[#064E3B]/15 bg-white dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
-            <div className="flex items-center justify-between border-b border-[#064E3B]/10 bg-[#FAF8F2] px-5 py-4 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="sl-modal-surface flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-[#064E3B]/15 bg-white sm:rounded-3xl dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]"
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-[#064E3B]/10 bg-[#FAF8F2] px-5 py-4 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
               <h2 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">
                 {editingRequest ? 'Edit Kebutuhan' : 'Buat Kebutuhan Baru'}
               </h2>
               <button
                 type="button"
+                disabled={savingRequest}
                 onClick={() => {
                   setModalOpen(false);
                   setEditingRequest(null);
                 }}
                 aria-label="Tutup modal kebutuhan"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#064E3B] shadow-sm dark:bg-[#0E2720] dark:text-[#A7F3D0]"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#064E3B] shadow-sm disabled:opacity-50 dark:bg-[#0E2720] dark:text-[#A7F3D0]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form onSubmit={handleSaveRequest} className="space-y-4 p-5 dark:bg-[#0E2720]">
+            <form onSubmit={handleSaveRequest} className="flex min-h-0 flex-1 flex-col dark:bg-[#0E2720]">
+              <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                   Apa yang kamu butuhkan? <span className="text-[#D12C4A]">*</span>
@@ -588,12 +682,22 @@ export function RequestsMatchingView({
                     onChange={(e) => setForm({ ...form, locationPreference: e.target.value })}
                     className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
-                    <option value="">Pilih wilayah...</option>
-                    {LOCATION_OPTIONS.map((loc) => (
-                      <option key={loc.value} value={loc.value}>
-                        {loc.fullLabel}
-                      </option>
-                    ))}
+                    <option value="">Pilih wilayah di Indonesia...</option>
+                    <option value="indonesia">Seluruh Indonesia (38 Provinsi)</option>
+                    <optgroup label="Kota & Hub Utama Indonesia">
+                      {LOCATION_OPTIONS.map((loc) => (
+                        <option key={loc.value} value={loc.value}>
+                          {loc.fullLabel}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="38 Provinsi Indonesia">
+                      {INDONESIA_PROVINCES.map((prov) => (
+                        <option key={prov.id} value={prov.id}>
+                          {prov.name}
+                        </option>
+                      ))}
+                    </optgroup>
                   </select>
                 </div>
                 <div>
@@ -627,21 +731,23 @@ export function RequestsMatchingView({
                   </select>
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              </div>
+              <div className="flex shrink-0 justify-end gap-2 border-t border-[#064E3B]/10 bg-white/95 px-5 pt-3 pb-[max(0.9rem,env(safe-area-inset-bottom,0px))] dark:border-[#A7F3D0]/12 dark:bg-[#0E2720]">
                 <button
                   type="button"
+                  disabled={savingRequest}
                   onClick={() => {
                     setModalOpen(false);
                     setEditingRequest(null);
                   }}
-                  className="sl-btn-secondary rounded-xl px-4 py-2 text-sm font-semibold"
+                  className="sl-btn-secondary min-h-[40px] rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={savingRequest}
-                  className="sl-btn-primary rounded-xl px-5 py-2 text-sm font-semibold disabled:opacity-60"
+                  className="sl-btn-primary min-h-[40px] rounded-xl px-5 py-2 text-sm font-semibold disabled:opacity-60"
                 >
                   {savingRequest
                     ? 'Menyimpan...'
@@ -651,6 +757,48 @@ export function RequestsMatchingView({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Hapus Kebutuhan */}
+      {confirmDeleteReq && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            if (deletingId === null) setConfirmDeleteReq(null);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="sl-modal-surface w-full max-w-md space-y-4 rounded-3xl border border-[#064E3B]/15 bg-white p-5 sm:p-6 dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]"
+          >
+            <h3 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">
+              Hapus Kebutuhan?
+            </h3>
+            <p className="text-xs font-medium leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
+              Permintaan <strong className="text-[#172B25] dark:text-[#ECFDF5]">{confirmDeleteReq.requiredMaterial}</strong> akan dihapus permanen dari daftar kebutuhanmu.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingId !== null}
+                onClick={() => setConfirmDeleteReq(null)}
+                className="sl-btn-secondary min-h-[40px] rounded-full px-4 py-2 text-xs font-bold disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deletingId !== null}
+                onClick={handleConfirmDeleteRequest}
+                className="min-h-[40px] rounded-full bg-[#D12C4A] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#B0203B] disabled:opacity-60"
+              >
+                {deletingId !== null ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,6 +11,7 @@ import {
   MapPin,
   Package,
   PlusCircle,
+  RefreshCw,
   RotateCcw,
   Scissors,
   Search,
@@ -38,8 +39,9 @@ import {
   type ListingGroup,
 } from '../shared/constants.ts';
 import {
+  getProvinceById,
   getServiceTypeLabel,
-  KALIMANTAN_PROVINCES,
+  INDONESIA_PROVINCES,
   SERVICE_DIRECTORY_TYPES,
 } from '../shared/locationUtils.ts';
 import { SketchItemCard } from './SketchItemCard.tsx';
@@ -145,7 +147,7 @@ const NEED_STATUS_LABELS: Record<string, { label: string; badgeClass: string }> 
 };
 
 const AGENT_EXAMPLE_PROMPT =
-  'Saya membutuhkan kain perca sekitar 5 meter untuk membuat produk kerajinan di Samarinda.';
+  'Saya membutuhkan kain perca sekitar 5 meter untuk membuat produk kerajinan.';
 
 export function ExploreEcosystemView({
   session,
@@ -167,7 +169,7 @@ export function ExploreEcosystemView({
   const [activeTab, setActiveTab] = useState<DiscoveryTab>(
     initialGroup === 'SERVICE' ? 'services' : 'materials',
   );
-  const [scope, setScope] = useState<'samarinda' | 'kalimantan'>('samarinda');
+  const [scope, setScope] = useState<'indonesia' | 'province'>('indonesia');
   const [provinceFilter, setProvinceFilter] = useState<string>('');
   const [searchInput, setSearchInput] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
@@ -195,13 +197,16 @@ export function ExploreEcosystemView({
   // Live data from PostgreSQL APIs
   const [materialsList, setMaterialsList] = useState<MaterialRecord[]>([]);
   const [materialsLoading, setMaterialsLoading] = useState(true);
+  const [materialsError, setMaterialsError] = useState<string | null>(null);
   const [materialsTotal, setMaterialsTotal] = useState(0);
 
   const [needsList, setNeedsList] = useState<PublicNeedRecord[]>([]);
   const [needsLoading, setNeedsLoading] = useState(true);
+  const [needsError, setNeedsError] = useState<string | null>(null);
 
   const [partnersList, setPartnersList] = useState<PartnerEntry[]>([]);
   const [partnersLoading, setPartnersLoading] = useState(true);
+  const [partnersError, setPartnersError] = useState<string | null>(null);
 
   const [statsData, setStatsData] = useState<ExploreStatsResponse | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
@@ -209,6 +214,11 @@ export function ExploreEcosystemView({
   const [mapClusters, setMapClusters] = useState<ExploreMapCluster[]>([]);
   const [mapServices, setMapServices] = useState<ExploreMapService[]>([]);
   const [mapLoading, setMapLoading] = useState(true);
+
+  const materialsAbortRef = useRef<AbortController | null>(null);
+  const needsAbortRef = useRef<AbortController | null>(null);
+  const partnersAbortRef = useRef<AbortController | null>(null);
+  const statsAbortRef = useRef<AbortController | null>(null);
 
   // Modals
   const [partnerModalOpen, setPartnerModalOpen] = useState(false);
@@ -247,13 +257,17 @@ export function ExploreEcosystemView({
     return () => window.clearTimeout(t);
   }, [searchInput]);
 
-  const effectiveRegencyId = scope === 'samarinda' ? '64.72' : undefined;
+  const effectiveRegencyId = undefined;
   const effectiveProvinceId =
-    scope === 'samarinda' ? '64' : provinceFilter || undefined;
+    scope === 'province' && provinceFilter ? provinceFilter : undefined;
 
   // Load real materials catalog
   const loadMaterials = useCallback(async () => {
+    materialsAbortRef.current?.abort();
+    const controller = new AbortController();
+    materialsAbortRef.current = controller;
     setMaterialsLoading(true);
+    setMaterialsError(null);
     try {
       const parsedMin = Number(minQty);
       const isTextileMode = materialGroupMode === 'ITEMS';
@@ -270,14 +284,18 @@ export function ExploreEcosystemView({
         regencyId: effectiveRegencyId,
         search: appliedSearch || undefined,
         limit: 24,
+        signal: controller.signal,
       });
+      if (controller.signal.aborted) return;
       setMaterialsList(res.items);
       setMaterialsTotal(res.total);
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
       setMaterialsList([]);
       setMaterialsTotal(0);
+      setMaterialsError(err instanceof Error ? err.message : 'Belum bisa memuat katalog material.');
     } finally {
-      setMaterialsLoading(false);
+      if (!controller.signal.aborted) setMaterialsLoading(false);
     }
   }, [
     materialGroupMode,
@@ -295,7 +313,11 @@ export function ExploreEcosystemView({
 
   // Load privacy-safe public UMKM needs
   const loadNeeds = useCallback(async () => {
+    needsAbortRef.current?.abort();
+    const controller = new AbortController();
+    needsAbortRef.current = controller;
     setNeedsLoading(true);
+    setNeedsError(null);
     try {
       const parsedMin = Number(minQty);
       const res = await fetchPublicNeeds({
@@ -307,12 +329,15 @@ export function ExploreEcosystemView({
         provinceId: effectiveProvinceId,
         regencyId: effectiveRegencyId,
         minQty: Number.isFinite(parsedMin) && parsedMin > 0 ? parsedMin : undefined,
+        signal: controller.signal,
       });
-      setNeedsList(res.needs);
-    } catch {
+      if (!controller.signal.aborted) setNeedsList(res.needs);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
       setNeedsList([]);
+      setNeedsError(err instanceof Error ? err.message : 'Belum bisa memuat daftar kebutuhan UMKM.');
     } finally {
-      setNeedsLoading(false);
+      if (!controller.signal.aborted) setNeedsLoading(false);
     }
   }, [
     appliedSearch,
@@ -327,7 +352,11 @@ export function ExploreEcosystemView({
 
   // Load verified partner services directory (auth users see own pending; admin sees all)
   const loadPartners = useCallback(async () => {
+    partnersAbortRef.current?.abort();
+    const controller = new AbortController();
+    partnersAbortRef.current = controller;
     setPartnersLoading(true);
+    setPartnersError(null);
     try {
       const qs = new URLSearchParams();
       if (effectiveProvinceId) qs.set('provinceId', effectiveProvinceId);
@@ -341,18 +370,24 @@ export function ExploreEcosystemView({
         const res = await apiRequest<{ services?: PartnerEntry[] }>(
           session,
           `/api/services/directory?${qs.toString()}`,
+          { signal: controller.signal },
         );
         rows = res.services ?? [];
       } else {
-        const r = await fetch(`/api/services/directory?${qs.toString()}`);
+        const r = await fetch(`/api/services/directory?${qs.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!r.ok) throw new Error('Belum bisa memuat direktori mitra jasa.');
         const d = (await r.json().catch(() => ({}))) as { services?: PartnerEntry[] };
         rows = d.services ?? [];
       }
-      setPartnersList(rows);
-    } catch {
+      if (!controller.signal.aborted) setPartnersList(rows);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
       setPartnersList([]);
+      setPartnersError(err instanceof Error ? err.message : 'Belum bisa memuat direktori mitra jasa.');
     } finally {
-      setPartnersLoading(false);
+      if (!controller.signal.aborted) setPartnersLoading(false);
     }
   }, [
     session,
@@ -365,6 +400,9 @@ export function ExploreEcosystemView({
 
   // Load separated lifecycle stats & map markers
   const loadStatsAndMap = useCallback(async () => {
+    statsAbortRef.current?.abort();
+    const controller = new AbortController();
+    statsAbortRef.current = controller;
     setStatsLoading(true);
     setMapLoading(true);
     try {
@@ -375,42 +413,69 @@ export function ExploreEcosystemView({
 
       const [statsRes, mapRes] = await Promise.all([
         fetchExploreStats({
-          scope,
+          scope: 'indonesia',
           provinceId: effectiveProvinceId,
           regencyId: effectiveRegencyId,
+          signal: controller.signal,
         }),
-        fetch(`/api/locations/map-markers?${qs.toString()}`).then(
-          (r) => r.json() as Promise<{ clusters?: ExploreMapCluster[]; services?: ExploreMapService[] }>,
+        fetch(`/api/locations/map-markers?${qs.toString()}`, {
+          signal: controller.signal,
+        }).then(
+          (r) =>
+            (r.ok ? r.json() : {}) as Promise<{
+              clusters?: ExploreMapCluster[];
+              services?: ExploreMapService[];
+            }>,
         ),
       ]);
+      if (controller.signal.aborted) return;
       setStatsData(statsRes);
       setMapClusters(mapRes.clusters ?? []);
       setMapServices(mapRes.services ?? []);
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
       setStatsData(null);
       setMapClusters([]);
       setMapServices([]);
     } finally {
-      setStatsLoading(false);
-      setMapLoading(false);
+      if (!controller.signal.aborted) {
+        setStatsLoading(false);
+        setMapLoading(false);
+      }
     }
-  }, [scope, effectiveProvinceId, effectiveRegencyId, fabricType]);
+  }, [effectiveProvinceId, effectiveRegencyId, fabricType]);
 
   useEffect(() => {
     void loadMaterials();
+    return () => materialsAbortRef.current?.abort();
   }, [loadMaterials, refreshTick]);
 
   useEffect(() => {
     void loadNeeds();
+    return () => needsAbortRef.current?.abort();
   }, [loadNeeds, refreshTick]);
 
   useEffect(() => {
     void loadPartners();
+    return () => partnersAbortRef.current?.abort();
   }, [loadPartners, refreshTick]);
 
   useEffect(() => {
     void loadStatsAndMap();
+    return () => statsAbortRef.current?.abort();
   }, [loadStatsAndMap, refreshTick]);
+
+  useEffect(() => {
+    if (!selectedNeed && !selectedPartner) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedNeed(null);
+        setSelectedPartner(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedNeed, selectedPartner]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -425,7 +490,7 @@ export function ExploreEcosystemView({
     if (needStatusFilter !== 'semua') count++;
     if (serviceTypeFilter !== 'semua') count++;
     if (serviceMaterialFilter !== 'semua') count++;
-    if (scope === 'kalimantan' && provinceFilter) count++;
+    if (scope === 'province' && provinceFilter) count++;
     return count;
   }, [
     activeTab,
@@ -458,6 +523,7 @@ export function ExploreEcosystemView({
     setServiceTypeFilter('semua');
     setServiceMaterialFilter('semua');
     setProvinceFilter('');
+    setScope('indonesia');
   };
 
   const handleVerifyPartner = async (id: number, status: 'verified' | 'rejected') => {
@@ -592,7 +658,9 @@ export function ExploreEcosystemView({
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
           <MapPin className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
           <span>
-            {scope === 'samarinda' ? 'Samarinda, Kalimantan Timur' : 'Ekspansi Kalimantan'}
+            {scope === 'province' && provinceFilter
+              ? getProvinceById(provinceFilter)?.name || 'Provinsi Terpilih'
+              : 'Seluruh Indonesia (38 Provinsi)'}
           </span>
         </div>
       </div>
@@ -643,10 +711,10 @@ export function ExploreEcosystemView({
             ? 'Temukan produk pangan berlebih layak konsumsi dan bahan organik atau kompos dengan pemisahan keamanan yang jelas.'
             : 'Temukan sisa kain, bahan tenun, dan material tekstil berkualitas dengan bantuan Compatibility Score dan Smart Alternatives.';
         const heroNote = isServiceHero
-          ? 'Jarak antar mitra dihitung memakai rumus Haversine dari koordinat atau pusat wilayah administratif — bukan jarak tempuh jalan.'
+          ? 'Jarak garis lurus antar mitra dihitung memakai rumus Haversine jika koordinat wilayah tersedia — bukan rute atau estimasi ongkos kirim.'
           : isOrganicHero
             ? 'Filter otomatis disesuaikan untuk produk organik & pangan (tanpa filter kain tekstil). Selalu periksa label pangan vs khusus kompos.'
-            : 'Wilayah operasional aktif saat ini difokuskan di Samarinda dengan arsitektur siap ekspansi ke 5 provinsi Pulau Kalimantan.';
+            : 'Menghubungkan stok material, pelaku usaha, dan penjahit dari 38 provinsi dan 514 kabupaten/kota di seluruh Indonesia.';
 
         return (
           <section className={`relative overflow-hidden rounded-[28px] border p-5 shadow-[0_18px_46px_rgba(2,44,34,0.08)] sm:rounded-[32px] sm:p-8 ${heroBg}`}>
@@ -660,7 +728,9 @@ export function ExploreEcosystemView({
                   <span aria-hidden="true" className="text-[#064E3B]/35 dark:text-[#A7F3D0]/35">·</span>
                   <span className="inline-flex items-center gap-1 text-[#3F5951]">
                     <MapPin className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
-                    {scope === 'samarinda' ? 'Samarinda, Kalimantan Timur' : 'Lintas Kalimantan'}
+                    {scope === 'province' && provinceFilter
+                      ? getProvinceById(provinceFilter)?.name || 'Provinsi Terpilih'
+                      : 'Seluruh Indonesia'}
                   </span>
                 </div>
 
@@ -723,9 +793,9 @@ export function ExploreEcosystemView({
                     onClick={() =>
                       onOpenAgent(
                         isServiceHero
-                          ? 'Saya mencari penjahit atau jasa perbaikan tekstil di Samarinda.'
+                          ? 'Saya mencari penjahit atau jasa perbaikan tekstil terdekat di Indonesia.'
                           : isOrganicHero
-                            ? 'Rekomendasikan produk organik atau bahan kompos yang tersedia di Samarinda.'
+                            ? 'Rekomendasikan produk organik atau bahan kompos yang tersedia.'
                             : AGENT_EXAMPLE_PROMPT,
                       )
                     }
@@ -885,34 +955,29 @@ export function ExploreEcosystemView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {/* Toggle Wilayah MVP Samarinda vs Ekspansi Kalimantan */}
-              <div className="inline-flex overflow-hidden rounded-xl border border-[#064E3B]/15 bg-white dark:border-[#A7F3D0]/18 dark:bg-[#092019]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScope('samarinda');
+              {/* Selector Wilayah Nasional (38 Provinsi Indonesia) */}
+              <select
+                aria-label="Filter wilayah provinsi Indonesia"
+                value={scope === 'province' ? provinceFilter : ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) {
+                    setScope('indonesia');
                     setProvinceFilter('');
-                  }}
-                  className={`min-h-[40px] px-3 text-xs font-bold whitespace-nowrap shrink-0 ${
-                    scope === 'samarinda'
-                      ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]'
-                      : 'bg-white text-[#3F5951] hover:bg-[#ECFDF5] dark:bg-[#092019] dark:text-[#A7D3C5] dark:hover:bg-[#123128]'
-                  }`}
-                >
-                  Samarinda
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setScope('kalimantan')}
-                  className={`min-h-[40px] border-l border-[#064E3B]/12 px-3 text-xs font-bold whitespace-nowrap shrink-0 dark:border-[#A7F3D0]/14 ${
-                    scope === 'kalimantan'
-                      ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]'
-                      : 'bg-white text-[#3F5951] hover:bg-[#ECFDF5] dark:bg-[#092019] dark:text-[#A7D3C5] dark:hover:bg-[#123128]'
-                  }`}
-                >
-                  Kalimantan
-                </button>
-              </div>
+                  } else {
+                    setScope('province');
+                    setProvinceFilter(val);
+                  }
+                }}
+                className="min-h-[40px] max-w-[220px] rounded-xl border border-[#064E3B]/15 bg-white px-3 text-xs font-bold text-[#064E3B] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
+              >
+                <option value="">Seluruh Indonesia (38 Prov.)</option>
+                {INDONESIA_PROVINCES.map((prov) => (
+                  <option key={prov.id} value={prov.id}>
+                    {prov.name}
+                  </option>
+                ))}
+              </select>
 
               <button
                 type="button"
@@ -1186,27 +1251,29 @@ export function ExploreEcosystemView({
                 </div>
               )}
 
-              {scope === 'kalimantan' && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block space-y-1">
-                    <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
-                      Provinsi (Ekspansi Kalimantan)
-                    </span>
-                    <select
-                      value={provinceFilter}
-                      onChange={(e) => setProvinceFilter(e.target.value)}
-                      className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
-                    >
-                      <option value="">Seluruh 5 Provinsi Kalimantan</option>
-                      {KALIMANTAN_PROVINCES.map((prov) => (
-                        <option key={prov.id} value={prov.id}>
-                          {prov.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
+                    Provinsi (Seluruh Indonesia)
+                  </span>
+                  <select
+                    value={provinceFilter}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setProvinceFilter(val);
+                      setScope(val ? 'province' : 'indonesia');
+                    }}
+                    className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
+                  >
+                    <option value="">Seluruh 38 Provinsi Indonesia</option>
+                    {INDONESIA_PROVINCES.map((prov) => (
+                      <option key={prov.id} value={prov.id}>
+                        {prov.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             </div>
           )}
         </div>
@@ -1242,7 +1309,7 @@ export function ExploreEcosystemView({
               <p className="text-xs font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
                 Menampilkan <strong className="font-mono text-[#064E3B] tabular-nums dark:text-[#6EE7B7]">{materialsList.length}</strong>{' '}
                 {materialGroupMode === 'FOOD' ? 'produk organik & pangan nyata' : 'material nyata'} di{' '}
-                {scope === 'samarinda' ? 'Kota Samarinda' : provinceFilter ? KALIMANTAN_PROVINCES.find((p) => p.id === provinceFilter)?.name : 'Pulau Kalimantan'}.
+                {scope === 'province' && provinceFilter ? (getProvinceById(provinceFilter)?.name || 'Provinsi Terpilih') : 'Seluruh Indonesia'}.
               </p>
               <button
                 type="button"
@@ -1264,6 +1331,18 @@ export function ExploreEcosystemView({
                     : 'Memuat stok material nyata...'
                 }
               />
+            ) : materialsError ? (
+              <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl border border-[#D12C4A]/25 px-6 py-10 text-center dark:border-[#FDA4AF]/20 dark:bg-[#0E2720]">
+                <p className="text-sm font-semibold text-[#A11D38] dark:text-[#FECDD3]">{materialsError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadMaterials()}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#064E3B] px-4 text-xs font-bold text-white transition-colors hover:bg-[#047857]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Muat Ulang
+                </button>
+              </div>
             ) : materialsList.length === 0 ? (
               <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl px-6 py-10 text-center dark:bg-[#0E2720]">
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#A7F3D0]">
@@ -1335,6 +1414,18 @@ export function ExploreEcosystemView({
 
             {needsLoading ? (
               <ContextualSkeleton variant="cards" count={3} label="Memuat kebutuhan UMKM..." />
+            ) : needsError ? (
+              <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl border border-[#D12C4A]/25 px-6 py-10 text-center dark:border-[#FDA4AF]/20 dark:bg-[#0E2720]">
+                <p className="text-sm font-semibold text-[#A11D38] dark:text-[#FECDD3]">{needsError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadNeeds()}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#064E3B] px-4 text-xs font-bold text-white transition-colors hover:bg-[#047857]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Muat Ulang
+                </button>
+              </div>
             ) : needsList.length === 0 ? (
               <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl px-6 py-10 text-center dark:bg-[#0E2720]">
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#D1FAE5] dark:border-[#A7F3D0]/18 dark:bg-[#123128]">
@@ -1344,7 +1435,7 @@ export function ExploreEcosystemView({
                   Belum ada kebutuhan UMKM yang tercatat.
                 </h3>
                 <p className="max-w-md text-xs font-medium leading-relaxed text-[#3F5951] sm:text-sm dark:text-[#A7D3C5]">
-                  UMKM kerajinan, suvenir, atau fashion di Samarinda dapat mendaftarkan spesifikasi sisa kain yang dibutuhkan agar mudah dicocokkan oleh sistem dan AI Rescue Agent.
+                  Pelaku usaha kerajinan, suvenir, atau fashion di seluruh Indonesia dapat mendaftarkan spesifikasi material yang dibutuhkan agar mudah dicocokkan oleh sistem dan SECOND LIFE AI.
                 </p>
                 <button
                   type="button"
@@ -1493,6 +1584,18 @@ export function ExploreEcosystemView({
 
             {partnersLoading ? (
               <ContextualSkeleton variant="cards" count={3} label="Memuat direktori mitra jasa..." />
+            ) : partnersError ? (
+              <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl border border-[#D12C4A]/25 px-6 py-10 text-center dark:border-[#FDA4AF]/20 dark:bg-[#0E2720]">
+                <p className="text-sm font-semibold text-[#A11D38] dark:text-[#FECDD3]">{partnersError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadPartners()}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#064E3B] px-4 text-xs font-bold text-white transition-colors hover:bg-[#047857]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Muat Ulang
+                </button>
+              </div>
             ) : partnersList.length === 0 ? (
               <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl px-6 py-10 text-center dark:bg-[#0E2720]">
                 <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#FAF8F2] dark:border-[#A7F3D0]/18 dark:bg-[#122921]">
@@ -1557,12 +1660,13 @@ export function ExploreEcosystemView({
         </div>
       </section>
 
-      {/* E. Peta Sebaran Ekosistem (MVP Samarinda, expandable Kalimantan) */}
+      {/* E. Peta Sebaran Ekosistem Seluruh Indonesia */}
       <ExploreEcosystemMap
         scope={scope}
+        selectedProvinceId={provinceFilter || undefined}
         onChangeScope={(next) => {
           setScope(next);
-          if (next === 'samarinda') setProvinceFilter('');
+          if (next === 'indonesia') setProvinceFilter('');
         }}
         clusters={mapClusters}
         services={mapServices}
@@ -1585,7 +1689,7 @@ export function ExploreEcosystemView({
               Statistik Ekosistem
             </h2>
             <p className="text-xs font-medium text-[#3F5951] sm:text-sm dark:text-[#A7D3C5]">
-              {statsData?.regionFocus.label || 'Kota Samarinda, Kalimantan Timur'} · Angka dihitung langsung dari basis data nyata.
+              {statsData?.regionFocus.label || 'Seluruh Indonesia (38 Provinsi)'} · Angka dihitung langsung dari basis data nyata.
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#047857] dark:text-[#6EE7B7]">
@@ -1738,7 +1842,7 @@ export function ExploreEcosystemView({
           onClick={() => setSelectedNeed(null)}
         >
           <div
-            className="sl-glass-card sl-drawer-in max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 sm:rounded-3xl sm:p-6 dark:bg-[#0E2720]"
+            className="sl-modal-surface sl-drawer-in max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:rounded-3xl sm:p-6 dark:bg-[#0E2720]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-[#064E3B]/10 pb-3 dark:border-[#A7F3D0]/12">
@@ -1833,7 +1937,7 @@ export function ExploreEcosystemView({
           onClick={() => setSelectedPartner(null)}
         >
           <div
-            className="sl-glass-card sl-drawer-in max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 sm:rounded-3xl sm:p-6 dark:bg-[#0E2720]"
+            className="sl-modal-surface sl-drawer-in max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:rounded-3xl sm:p-6 dark:bg-[#0E2720]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-[#064E3B]/10 pb-3 dark:border-[#A7F3D0]/12">

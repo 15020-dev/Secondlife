@@ -119,7 +119,7 @@ const SUGGESTED_PROMPTS = [
     icon: Leaf,
   },
   {
-    text: 'Rekomendasikan layanan di Samarinda.',
+    text: 'Rekomendasikan layanan penjahit terdekat.',
     icon: Handshake,
   },
 ];
@@ -171,6 +171,7 @@ export function SecondLifeAiDrawer({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const recRef = useRef<SpeechRecognitionLike | null>(null);
   const sentPresetRef = useRef<string | null>(null);
+  const requestAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!sending) {
@@ -199,6 +200,7 @@ export function SecondLifeAiDrawer({
       window.removeEventListener('keydown', onKey);
       window.clearTimeout(focusTimer);
       recRef.current?.stop();
+      requestAbortRef.current?.abort();
     };
   }, [open, onClose]);
 
@@ -210,6 +212,10 @@ export function SecondLifeAiDrawer({
     async (textOverride?: string) => {
       const content = (textOverride ?? input).trim();
       if (!content || sending) return;
+
+      requestAbortRef.current?.abort();
+      const controller = new AbortController();
+      requestAbortRef.current = controller;
 
       const userMsg: DrawerMessage = {
         id: `u-${Date.now()}`,
@@ -223,10 +229,15 @@ export function SecondLifeAiDrawer({
 
       try {
         if (session && user) {
-          const res = await sendAgentMessage(session, {
-            message: content,
-            sessionId: agentSessionId,
-          });
+          const res = await sendAgentMessage(
+            session,
+            {
+              message: content,
+              sessionId: agentSessionId,
+            },
+            controller.signal,
+          );
+          if (controller.signal.aborted) return;
           const categoryTag: DrawerMessage['detectedCategory'] =
             /(kain|textile|tekstil|tenun|katun|fashion)/i.test(content)
               ? 'TEXTILE'
@@ -243,7 +254,7 @@ export function SecondLifeAiDrawer({
             detectedCategory: categoryTag,
             detectedLocation:
               activeLocation === 'semua'
-                ? 'Samarinda & Kalimantan'
+                ? 'Seluruh Indonesia'
                 : formatLocationLabel(activeLocation),
             items: res.items ?? [],
             compatibilityMatches: res.compatibilityMatches ?? [],
@@ -264,12 +275,14 @@ export function SecondLifeAiDrawer({
         } else {
           const res = await fetchWithAuth('/api/public/agent/chat', {
             method: 'POST',
+            signal: controller.signal,
             body: JSON.stringify({
               message: content,
               location: activeLocation,
             }),
           });
           const data = await res.json();
+          if (controller.signal.aborted) return;
           if (!res.ok) {
             throw new Error(
               data?.error || 'Asisten sedang tidak tersedia sementara waktu.',
@@ -295,6 +308,9 @@ export function SecondLifeAiDrawer({
           setMessages((prev) => [...prev, assistantMsg]);
         }
       } catch (err) {
+        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+          return;
+        }
         const errText =
           err instanceof Error
             ? err.message
@@ -310,7 +326,9 @@ export function SecondLifeAiDrawer({
           },
         ]);
       } finally {
-        setSending(false);
+        if (!controller.signal.aborted) {
+          setSending(false);
+        }
       }
     },
     [activeLocation, agentSessionId, input, sending, session, user],
@@ -325,6 +343,9 @@ export function SecondLifeAiDrawer({
   }, [open, presetPrompt, onConsumePreset, sendMessage]);
 
   const handleReset = () => {
+    requestAbortRef.current?.abort();
+    requestAbortRef.current = null;
+    setSending(false);
     setMessages([]);
     setInput('');
     sentPresetRef.current = null;
@@ -383,7 +404,7 @@ export function SecondLifeAiDrawer({
 
   const locationDisplay =
     activeLocation === 'semua'
-      ? 'Samarinda & Kalimantan'
+      ? 'Seluruh Indonesia'
       : formatLocationLabel(activeLocation);
 
   return (
@@ -412,7 +433,7 @@ export function SecondLifeAiDrawer({
             <BrandLogo variant="mark" sizeClass="h-9 w-9 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h2 className="truncate font-heading text-base font-bold text-[#064E3B] sm:text-lg">
+                <h2 className="truncate font-heading text-base font-bold text-[#064E3B] sm:text-lg dark:text-[#ECFDF5]">
                   Second Life AI
                 </h2>
                 <Sparkles
@@ -420,7 +441,7 @@ export function SecondLifeAiDrawer({
                   aria-hidden="true"
                 />
               </div>
-              <p className="truncate text-[11px] font-medium text-[#3F5951]">
+              <p className="truncate text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                 {statusLine}
               </p>
             </div>
@@ -459,10 +480,10 @@ export function SecondLifeAiDrawer({
               </div>
 
               <div className="space-y-2">
-                <h3 className="font-heading text-xl font-bold tracking-tight text-[#064E3B] sm:text-2xl [text-wrap:balance]">
+                <h3 className="font-heading text-xl font-bold tracking-tight text-[#064E3B] sm:text-2xl [text-wrap:balance] dark:text-[#ECFDF5]">
                   Halo! Saya Second Life AI.
                 </h3>
-                <p className="text-sm leading-relaxed text-[#3F5951]">
+                <p className="text-sm leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
                   Ada yang bisa saya bantu? Temukan produk, layanan, dan peluang yang sesuai dengan kebutuhanmu.
                 </p>
                 <p className="pt-1 text-xs font-semibold text-[#047857] dark:text-[#6EE7B7]">
@@ -472,7 +493,7 @@ export function SecondLifeAiDrawer({
 
               {/* Suggested Prompts */}
               <div className="w-full space-y-2 text-left">
-                <p className="px-1 text-xs font-semibold text-[#3F5951]">
+                <p className="px-1 text-xs font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
                   Coba tanyakan
                 </p>
                 <div className="grid gap-2 sm:grid-cols-2">
@@ -483,12 +504,12 @@ export function SecondLifeAiDrawer({
                         key={prompt.text}
                         type="button"
                         onClick={() => sendMessage(prompt.text)}
-                        className="group flex min-h-[50px] items-center gap-3 rounded-2xl border border-[#064E3B]/12 bg-white px-3.5 py-2.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#047857]/35 hover:bg-[#ECFDF5]/60 hover:shadow-sm"
+                        className="group flex min-h-[50px] items-center gap-3 rounded-2xl border border-[#064E3B]/12 bg-white px-3.5 py-2.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#047857]/35 hover:bg-[#ECFDF5]/60 hover:shadow-sm dark:border-[#A7F3D0]/14 dark:bg-[#0E2720] dark:hover:bg-[#123128]"
                       >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#064E3B] transition-colors group-hover:bg-[#064E3B] group-hover:text-white">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#064E3B] transition-colors group-hover:bg-[#064E3B] group-hover:text-white dark:bg-[#123128] dark:text-[#6EE7B7]">
                           <Icon className="h-4 w-4" />
                         </span>
-                        <span className="min-w-0 flex-1 text-xs font-semibold leading-snug text-[#172B25]">
+                        <span className="min-w-0 flex-1 text-xs font-semibold leading-snug text-[#172B25] dark:text-[#ECFDF5]">
                           {prompt.text}
                         </span>
                       </button>
@@ -504,7 +525,7 @@ export function SecondLifeAiDrawer({
                     onClose();
                     onOpenFullWorkspace();
                   }}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[#047857] transition-colors hover:text-[#064E3B]"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[#047857] transition-colors hover:text-[#064E3B] dark:text-[#6EE7B7] dark:hover:text-[#A7F3D0]"
                 >
                   Buka ruang kerja matching &amp; persetujuan lengkap
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -525,8 +546,8 @@ export function SecondLifeAiDrawer({
                         isUser
                           ? 'rounded-br-md bg-gradient-to-br from-[#064E3B] to-[#047857] font-medium text-white shadow-sm'
                           : msg.isError
-                            ? 'rounded-bl-md border border-[#D12C4A]/25 bg-[#FDE8EC] text-[#A11D38]'
-                            : 'rounded-bl-md border border-[#064E3B]/10 bg-white text-[#172B25] shadow-[0_6px_20px_rgba(6,78,59,0.06)]'
+                            ? 'rounded-bl-md border border-[#D12C4A]/25 bg-[#FDE8EC] text-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#3A161F] dark:text-[#FECDD3]'
+                            : 'rounded-bl-md border border-[#064E3B]/10 bg-white text-[#172B25] shadow-[0_6px_20px_rgba(6,78,59,0.06)] dark:border-[#A7F3D0]/14 dark:bg-[#0E2720] dark:text-[#EAF4F1]'
                       }`}
                     >
                       {!isUser &&
@@ -568,7 +589,7 @@ export function SecondLifeAiDrawer({
                                   onClose();
                                   onOpenDetailById(cm.materialId);
                                 }}
-                                className="flex items-center gap-3 rounded-2xl border border-[#064E3B]/14 bg-white p-3 text-left shadow-sm transition-all hover:border-[#047857]/40 hover:shadow-md"
+                                className="flex items-center gap-3 rounded-2xl border border-[#064E3B]/14 bg-white p-3 text-left shadow-sm transition-all hover:border-[#047857]/40 hover:shadow-md dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]"
                               >
                                 <div className="relative h-12 w-12 shrink-0">
                                   <svg viewBox="0 0 44 44" className="h-12 w-12 -rotate-90">
@@ -592,12 +613,12 @@ export function SecondLifeAiDrawer({
                                       strokeDashoffset={dash}
                                     />
                                   </svg>
-                                  <span className="absolute inset-0 flex items-center justify-center font-mono text-[11px] font-bold text-[#064E3B] tabular-nums">
+                                  <span className="absolute inset-0 flex items-center justify-center font-mono text-[11px] font-bold text-[#064E3B] tabular-nums dark:text-[#ECFDF5]">
                                     {cm.compatibilityScore}%
                                   </span>
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                  <p className="truncate text-xs font-bold text-[#064E3B]">
+                                  <p className="truncate text-xs font-bold text-[#064E3B] dark:text-[#ECFDF5]">
                                     {cm.materialName}
                                   </p>
                                   <p
@@ -606,7 +627,7 @@ export function SecondLifeAiDrawer({
                                   >
                                     {cm.tier.label}
                                   </p>
-                                  <p className="truncate text-[11px] text-[#3F5951]">
+                                  <p className="truncate text-[11px] text-[#3F5951] dark:text-[#B4CDC6]">
                                     {cm.supplierName} · {cm.availableQuantity} {cm.unit}
                                     {cm.shortfallMeters ? ` (kurang ${cm.shortfallMeters} m)` : ''}
                                   </p>
@@ -641,9 +662,9 @@ export function SecondLifeAiDrawer({
                                 onClose();
                                 onOpenDetailById(item.id, item);
                               }}
-                              className="group flex items-center gap-3 rounded-2xl border border-[#064E3B]/12 bg-white p-2.5 text-left shadow-sm transition-all hover:border-[#047857]/35 hover:shadow-md"
+                              className="group flex items-center gap-3 rounded-2xl border border-[#064E3B]/12 bg-white p-2.5 text-left shadow-sm transition-all hover:border-[#047857]/35 hover:shadow-md dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]"
                             >
-                              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#D1FAE5]">
+                              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#D1FAE5] dark:bg-[#123128]">
                                 <ImageWithFallback
                                   src={item.imageUrl || undefined}
                                   alt={item.name}
@@ -651,18 +672,18 @@ export function SecondLifeAiDrawer({
                                 />
                               </div>
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-xs font-semibold text-[#064E3B]">
+                                <p className="truncate text-xs font-semibold text-[#064E3B] dark:text-[#ECFDF5]">
                                   {item.name}
                                 </p>
-                                <p className="mt-0.5 truncate text-[11px] text-[#3F5951]">
+                                <p className="mt-0.5 truncate text-[11px] text-[#3F5951] dark:text-[#B4CDC6]">
                                   {item.category} · {item.location}
                                 </p>
-                                <p className="mt-0.5 text-[11px] font-semibold text-[#047857] tabular-nums">
+                                <p className="mt-0.5 text-[11px] font-semibold text-[#047857] tabular-nums dark:text-[#6EE7B7]">
                                   {priceLabel} · {item.quantity} {item.unit}
                                 </p>
                               </div>
                               <ArrowRight
-                                className="h-4 w-4 shrink-0 text-[#047857] transition-transform group-hover:translate-x-0.5"
+                                className="h-4 w-4 shrink-0 text-[#047857] transition-transform group-hover:translate-x-0.5 dark:text-[#6EE7B7]"
                                 aria-hidden="true"
                               />
                             </button>
@@ -744,7 +765,7 @@ export function SecondLifeAiDrawer({
               placeholder="Apa yang sedang kamu cari hari ini?"
               aria-label="Apa yang sedang kamu cari hari ini?"
               disabled={sending}
-              className="min-w-0 flex-1 bg-transparent text-sm text-[#172B25] placeholder:text-[#3F5951]/70 outline-none disabled:opacity-60"
+              className="min-w-0 flex-1 bg-transparent text-sm text-[#172B25] placeholder:text-[#3F5951]/70 outline-none disabled:opacity-60 dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/65"
             />
 
             <button

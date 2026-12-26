@@ -313,7 +313,7 @@ export function SupplierProfileView({
               Belum ada listing aktif dari supplier ini.
             </p>
             <p className="mt-1 text-xs text-[#3F5951] dark:text-[#B4CDC6]">
-              Silakan cek kembali nanti atau jelajahi penyedia lain di wilayah Kalimantan.
+              Silakan cek kembali nanti atau jelajahi penyedia lain di seluruh Indonesia.
             </p>
           </div>
         ) : (

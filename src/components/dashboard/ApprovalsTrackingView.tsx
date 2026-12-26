@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ContextualSkeleton, SecondLifeInlineLoader } from '../SecondLifeLoader.tsx';
 import {
   CheckCircle2,
@@ -7,6 +7,7 @@ import {
   Lock,
   MessageSquareWarning,
   PackageCheck,
+  RefreshCw,
   ShieldCheck,
   Truck,
   Unlock,
@@ -71,7 +72,9 @@ export function ApprovalsTrackingView({
   const [outgoingRequests, setOutgoingRequests] = useState<ItemRequestRecord[]>([]);
   const [proposals, setProposals] = useState<ProposalRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const loadAbortRef = useRef<AbortController | null>(null);
 
   // Human Approval confirmation for direct item requests
   const [confirmAction, setConfirmAction] = useState<{
@@ -103,28 +106,55 @@ export function ApprovalsTrackingView({
   const [expandedHistoryId, setExpandedHistoryId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
     setLoading(true);
+    setLoadError(null);
     try {
       const [reqRes, propRes] = await Promise.all([
         apiRequest<{ incoming: ItemRequestRecord[]; outgoing: ItemRequestRecord[] }>(
           session,
           '/api/item-requests',
+          { signal: controller.signal },
         ),
-        apiRequest<{ proposals: ProposalRecord[] }>(session, '/api/proposals'),
+        apiRequest<{ proposals: ProposalRecord[] }>(session, '/api/proposals', {
+          signal: controller.signal,
+        }),
       ]);
+      if (controller.signal.aborted) return;
       setIncomingRequests(reqRes.incoming || []);
       setOutgoingRequests(reqRes.outgoing || []);
       setProposals(propRes.proposals || []);
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal memuat permintaan.', 'error');
+      if (err instanceof Error && err.name === 'AbortError') return;
+      const msg = err instanceof Error ? err.message : 'Gagal memuat permintaan.';
+      setLoadError(msg);
+      onNotify(msg, 'error');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [session, onNotify]);
 
   useEffect(() => {
     load();
+    return () => {
+      loadAbortRef.current?.abort();
+    };
   }, [load, refreshTick]);
+
+  useEffect(() => {
+    if (!confirmAction && !reasonModal && !utilModal && !directUtilModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || busyId !== null) return;
+      setConfirmAction(null);
+      setReasonModal(null);
+      setUtilModal(null);
+      setDirectUtilModal(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmAction, reasonModal, utilModal, directUtilModal, busyId]);
 
   const handleConfirmDirectAction = async () => {
     if (!confirmAction) return;
@@ -430,6 +460,18 @@ export function ApprovalsTrackingView({
 
       {loading ? (
         <ContextualSkeleton variant="list" count={4} label="Memuat daftar persetujuan & pelacakan..." />
+      ) : loadError ? (
+        <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl border border-[#D12C4A]/25 bg-white p-8 text-center dark:border-[#FDA4AF]/20 dark:bg-[#0E2720]">
+          <p className="text-sm font-semibold text-[#A11D38] dark:text-[#FECDD3]">{loadError}</p>
+          <button
+            type="button"
+            onClick={load}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#064E3B] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857] dark:bg-[#047857]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Muat Ulang
+          </button>
+        </div>
       ) : activeTab === 'incoming' ? (
         incomingRequests.length === 0 ? (
           <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl border border-[#064E3B]/12 bg-white p-10 text-center dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
@@ -719,8 +761,14 @@ export function ApprovalsTrackingView({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
+          onClick={() => {
+            if (busyId === null) setConfirmAction(null);
+          }}
         >
-          <div className="sl-bento-card w-full max-w-md space-y-4 rounded-3xl border border-[#064E3B]/15 bg-white p-5 sm:p-6 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="sl-modal-surface max-h-[92dvh] w-full max-w-md space-y-4 overflow-y-auto overscroll-contain rounded-3xl border border-[#064E3B]/15 bg-white p-5 sm:p-6 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]"
+          >
             <h3 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">
               Konfirmasi: {confirmAction.label}
             </h3>
@@ -763,8 +811,9 @@ export function ApprovalsTrackingView({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={busyId === confirmAction.req.id}
                 onClick={() => setConfirmAction(null)}
-                className="sl-btn-secondary rounded-full px-4 py-2 text-xs font-bold"
+                className="sl-btn-secondary min-h-[38px] rounded-full px-4 py-2 text-xs font-bold disabled:opacity-50"
               >
                 Batalkan
               </button>
@@ -772,7 +821,7 @@ export function ApprovalsTrackingView({
                 type="button"
                 disabled={busyId === confirmAction.req.id}
                 onClick={handleConfirmDirectAction}
-                className="rounded-full bg-[#064E3B] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857] dark:hover:bg-[#059669]"
+                className="min-h-[38px] rounded-full bg-[#064E3B] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857] dark:hover:bg-[#059669]"
               >
                 {busyId === confirmAction.req.id ? 'Menyimpan...' : 'Lanjutkan'}
               </button>
@@ -787,8 +836,17 @@ export function ApprovalsTrackingView({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
+          onClick={() => {
+            if (busyId === null) {
+              setReasonModal(null);
+              setReasonText('');
+            }
+          }}
         >
-          <div className="sl-bento-card w-full max-w-md space-y-4 rounded-3xl border border-[#064E3B]/15 bg-white p-5 sm:p-6 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="sl-modal-surface max-h-[92dvh] w-full max-w-md space-y-4 overflow-y-auto overscroll-contain rounded-3xl border border-[#064E3B]/15 bg-white p-5 sm:p-6 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]"
+          >
             <h3 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">{reasonModal.title}</h3>
             <textarea
               rows={3}
@@ -801,23 +859,24 @@ export function ApprovalsTrackingView({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={busyId === reasonModal.proposalId}
                 onClick={() => {
                   setReasonModal(null);
                   setReasonText('');
                 }}
-                className="sl-btn-secondary rounded-full px-4 py-2 text-xs font-bold"
+                className="sl-btn-secondary min-h-[38px] rounded-full px-4 py-2 text-xs font-bold disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="button"
-                disabled={!reasonText.trim()}
+                disabled={!reasonText.trim() || busyId === reasonModal.proposalId}
                 onClick={() =>
                   handleDecision(reasonModal.proposalId, reasonModal.decision, reasonText.trim())
                 }
-                className="rounded-full bg-[#D12C4A] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                className="min-h-[38px] rounded-full bg-[#D12C4A] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
               >
-                Kirim
+                {busyId === reasonModal.proposalId ? 'Mengirim...' : 'Kirim'}
               </button>
             </div>
           </div>
@@ -830,10 +889,14 @@ export function ApprovalsTrackingView({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
+          onClick={() => {
+            if (busyId === null) setUtilModal(null);
+          }}
         >
           <form
+            onClick={(e) => e.stopPropagation()}
             onSubmit={handleSubmitUtilization}
-            className="sl-bento-card w-full max-w-lg space-y-4 rounded-3xl border border-[#064E3B]/15 bg-white p-5 sm:p-6 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]"
+            className="sl-modal-surface max-h-[92dvh] w-full max-w-lg space-y-4 overflow-y-auto overscroll-contain rounded-3xl border border-[#064E3B]/15 bg-white p-5 sm:p-6 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]"
           >
             <h3 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">Laporan Pemanfaatan</h3>
             <div>
@@ -853,23 +916,25 @@ export function ApprovalsTrackingView({
                 rows={3}
                 value={utilForm.description}
                 onChange={(e) => setUtilForm({ ...utilForm, description: e.target.value })}
-                placeholder="Contoh: Sudah diolah jadi 25 tas patchwork siap jual."
+                placeholder="Contoh: Sudah diolah jadi 25 tas patchwork siap jual (min. 10 karakter)."
                 className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] p-3 text-sm font-medium text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={busyId === utilModal}
                 onClick={() => setUtilModal(null)}
-                className="sl-btn-secondary rounded-full px-4 py-2 text-xs font-bold"
+                className="sl-btn-secondary min-h-[38px] rounded-full px-4 py-2 text-xs font-bold disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-[#064E3B] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857] dark:bg-[#047857] dark:hover:bg-[#059669]"
+                disabled={busyId === utilModal || utilForm.description.trim().length < 10}
+                className="min-h-[38px] rounded-full bg-[#064E3B] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857] dark:hover:bg-[#059669]"
               >
-                Simpan Laporan
+                {busyId === utilModal ? 'Menyimpan...' : 'Simpan Laporan'}
               </button>
             </div>
           </form>
@@ -881,10 +946,14 @@ export function ApprovalsTrackingView({
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
+          onClick={() => {
+            if (busyId === null) setDirectUtilModal(null);
+          }}
         >
           <form
+            onClick={(e) => e.stopPropagation()}
             onSubmit={handleConfirmDirectUtilization}
-            className="sl-bento-card w-full max-w-md space-y-4 rounded-3xl border border-[#064E3B]/15 bg-white p-5 sm:p-6 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]"
+            className="sl-modal-surface max-h-[92dvh] w-full max-w-md space-y-4 overflow-y-auto overscroll-contain rounded-3xl border border-[#064E3B]/15 bg-white p-5 sm:p-6 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]"
           >
             <h3 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">Konfirmasi Pemanfaatan</h3>
             <p className="text-xs font-medium text-[#3F5951] dark:text-[#A7D3C5]">
@@ -905,15 +974,16 @@ export function ApprovalsTrackingView({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                disabled={busyId === directUtilModal.id}
                 onClick={() => setDirectUtilModal(null)}
-                className="sl-btn-secondary rounded-full px-4 py-2 text-xs font-bold"
+                className="sl-btn-secondary min-h-[38px] rounded-full px-4 py-2 text-xs font-bold disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={busyId === directUtilModal.id || directUtilNote.trim().length < 10}
-                className="rounded-full bg-[#064E3B] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857] dark:hover:bg-[#059669]"
+                className="min-h-[38px] rounded-full bg-[#064E3B] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857] dark:hover:bg-[#059669]"
               >
                 {busyId === directUtilModal.id ? 'Menyimpan...' : 'Simpan Konfirmasi'}
               </button>

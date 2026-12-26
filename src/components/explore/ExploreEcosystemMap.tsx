@@ -19,9 +19,9 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
+  getProvinceById,
   getServiceTypeLabel,
-  KALIMANTAN_CENTER,
-  SAMARINDA_CENTER,
+  INDONESIA_CENTER,
 } from '../../shared/locationUtils.ts';
 
 export interface ExploreMapCluster {
@@ -73,8 +73,9 @@ export interface ExploreMapService {
 }
 
 interface ExploreEcosystemMapProps {
-  scope: 'samarinda' | 'kalimantan';
-  onChangeScope: (next: 'samarinda' | 'kalimantan') => void;
+  scope: 'indonesia' | 'province';
+  selectedProvinceId?: string;
+  onChangeScope: (next: 'indonesia' | 'province') => void;
   clusters: ExploreMapCluster[];
   services: ExploreMapService[];
   loading: boolean;
@@ -84,25 +85,35 @@ interface ExploreEcosystemMapProps {
   onSelectTab?: (tab: 'materials' | 'needs' | 'services') => void;
 }
 
-function MapViewportSync({ scope }: { scope: 'samarinda' | 'kalimantan' }) {
+function MapViewportSync({
+  scope,
+  selectedProvinceId,
+}: {
+  scope: 'indonesia' | 'province';
+  selectedProvinceId?: string;
+}) {
   const map = useMap();
 
   useEffect(() => {
     if (!map) return;
-    if (scope === 'samarinda') {
-      map.panTo(SAMARINDA_CENTER);
-      map.setZoom(12);
-    } else {
-      map.panTo(KALIMANTAN_CENTER);
-      map.setZoom(6);
+    if (scope === 'province' && selectedProvinceId) {
+      const prov = getProvinceById(selectedProvinceId);
+      if (prov) {
+        map.panTo({ lat: prov.latitude, lng: prov.longitude });
+        map.setZoom(7);
+        return;
+      }
     }
-  }, [map, scope]);
+    map.panTo(INDONESIA_CENTER);
+    map.setZoom(5);
+  }, [map, scope, selectedProvinceId]);
 
   return null;
 }
 
 export function ExploreEcosystemMap({
   scope,
+  selectedProvinceId,
   onChangeScope,
   clusters,
   services,
@@ -117,10 +128,15 @@ export function ExploreEcosystemMap({
   const [selectedCluster, setSelectedCluster] = useState<ExploreMapCluster | null>(null);
   const [selectedService, setSelectedService] = useState<ExploreMapService | null>(null);
 
-  const visibleClusters =
-    scope === 'samarinda' ? clusters.filter((c) => c.regencyId === '64.72') : clusters;
-  const visibleServices =
-    scope === 'samarinda' ? services.filter((s) => s.regencyId === '64.72') : services;
+  const selectedProv = selectedProvinceId ? getProvinceById(selectedProvinceId) : undefined;
+  const isProvinceFocused = scope === 'province' && Boolean(selectedProv);
+
+  const visibleClusters = isProvinceFocused
+    ? clusters.filter((c) => c.provinceId === selectedProvinceId)
+    : clusters;
+  const visibleServices = isProvinceFocused
+    ? services.filter((s) => s.provinceId === selectedProvinceId)
+    : services;
   const totalMarkers = visibleClusters.length + visibleServices.length;
 
   return (
@@ -134,50 +150,30 @@ export function ExploreEcosystemMap({
               Peta Sebaran Ekosistem
             </h2>
             <span className="text-xs font-semibold text-[#047857] dark:text-[#6EE7B7]">
-              · {scope === 'samarinda' ? 'Fokus MVP: Samarinda' : 'Ekspansi: Kalimantan'}
+              · {isProvinceFocused && selectedProv ? selectedProv.name : 'Seluruh Indonesia (38 Provinsi)'}
             </span>
           </div>
           <p className="text-xs font-medium text-[#3F5951] sm:text-sm dark:text-[#A7D3C5]">
-            {scope === 'samarinda'
-              ? 'Sebaran umum stok sisa kain, kebutuhan UMKM, dan mitra jasa terverifikasi di Samarinda & sekitarnya.'
-              : 'Pratinjau jaringan 5 provinsi Pulau Kalimantan yang siap dikembangkan tanpa membangun ulang sistem.'}
+            {isProvinceFocused && selectedProv
+              ? `Sebaran umum stok material, kebutuhan usaha, dan mitra jasa terverifikasi di ${selectedProv.name}.`
+              : 'Sebaran nyata material, kebutuhan usaha, dan mitra jasa terverifikasi dari seluruh provinsi di Indonesia.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Scope toggle */}
-          <div className="inline-flex overflow-hidden rounded-xl border border-[#064E3B]/15 bg-white dark:border-[#A7F3D0]/18 dark:bg-[#0E2720]">
+          {isProvinceFocused && (
             <button
               type="button"
               onClick={() => {
                 setSelectedCluster(null);
                 setSelectedService(null);
-                onChangeScope('samarinda');
+                onChangeScope('indonesia');
               }}
-              className={`min-h-[38px] px-3 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
-                scope === 'samarinda'
-                  ? 'bg-[#064E3B] text-white dark:bg-[#047857]'
-                  : 'bg-white text-[#172B25] hover:bg-[#F2F7F4] dark:bg-[#0E2720] dark:text-[#ECFDF5] dark:hover:bg-[#123128]'
-              }`}
+              className="min-h-[38px] rounded-xl border border-[#064E3B]/15 bg-[#064E3B] px-3 text-xs font-bold text-white transition-colors hover:bg-[#047857] whitespace-nowrap shrink-0"
             >
-              Samarinda
+              Semua Indonesia
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedCluster(null);
-                setSelectedService(null);
-                onChangeScope('kalimantan');
-              }}
-              className={`min-h-[38px] border-l border-[#064E3B]/12 px-3 text-xs font-bold transition-colors whitespace-nowrap shrink-0 dark:border-[#A7F3D0]/15 ${
-                scope === 'kalimantan'
-                  ? 'bg-[#064E3B] text-white dark:bg-[#047857]'
-                  : 'bg-white text-[#172B25] hover:bg-[#F2F7F4] dark:bg-[#0E2720] dark:text-[#ECFDF5] dark:hover:bg-[#123128]'
-              }`}
-            >
-              Kalimantan
-            </button>
-          </div>
+          )}
 
           {/* Map / Satellite toggle */}
           <button
@@ -195,7 +191,7 @@ export function ExploreEcosystemMap({
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#064E3B]/15 bg-[#D1FAE5] px-3 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#A7F3D0] whitespace-nowrap shrink-0 dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#6EE7B7] dark:hover:bg-[#184035]"
           >
             <Compass className="h-3.5 w-3.5" />
-            Peta Lengkap
+            Peta Indonesia
           </button>
         </div>
       </div>
@@ -225,8 +221,12 @@ export function ExploreEcosystemMap({
         {apiKey ? (
           <APIProvider apiKey={apiKey}>
             <GoogleMap
-              defaultCenter={scope === 'samarinda' ? SAMARINDA_CENTER : KALIMANTAN_CENTER}
-              defaultZoom={scope === 'samarinda' ? 12 : 6}
+              defaultCenter={
+                isProvinceFocused && selectedProv
+                  ? { lat: selectedProv.latitude, lng: selectedProv.longitude }
+                  : INDONESIA_CENTER
+              }
+              defaultZoom={isProvinceFocused ? 7 : 5}
               mapId="DEMO_MAP_ID"
               mapTypeId={mapType}
               gestureHandling="greedy"
@@ -238,7 +238,7 @@ export function ExploreEcosystemMap({
               internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
               style={{ width: '100%', height: '100%' }}
             >
-              <MapViewportSync scope={scope} />
+              <MapViewportSync scope={scope} selectedProvinceId={selectedProvinceId} />
 
               {visibleClusters.map((c) => {
                 const hasNeedsOnly = c.materialCount === 0 && c.needCount > 0;
@@ -421,9 +421,9 @@ export function ExploreEcosystemMap({
                 <Target className="mt-0.5 h-5 w-5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                 <div className="space-y-0.5">
                   <p className="text-xs font-bold text-[#172B25] dark:text-[#ECFDF5]">
-                    {scope === 'samarinda'
-                      ? 'Belum ada titik aktivitas nyata di Samarinda.'
-                      : 'Belum ada titik aktivitas nyata di Pulau Kalimantan.'}
+                    {isProvinceFocused && selectedProv
+                      ? `Belum ada titik aktivitas nyata di ${selectedProv.name}.`
+                      : 'Belum ada titik aktivitas nyata di peta Indonesia.'}
                   </p>
                   <p className="text-[11px] font-medium leading-relaxed text-[#3F5951] dark:text-[#A7D3C5]">
                     Peta tidak menampilkan titik simulasi. Titik akan muncul otomatis setelah pemilik kain, UMKM penerima, atau mitra jasa terverifikasi terdaftar.

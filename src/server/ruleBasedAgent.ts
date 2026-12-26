@@ -24,6 +24,16 @@ import {
   type SupportedLocation,
 } from '../shared/constants.ts';
 import { evaluateCompatibility, type MaterialCandidate } from './matching.ts';
+import {
+  getRegionDirectoryCache,
+  parseIndonesianLocationsFromText,
+  resolveAndValidateHierarchy,
+} from './locationService.ts';
+import {
+  computeStraightLineDistanceKm,
+  INDONESIA_PROVINCES,
+  REGENCY_TO_PROVINCE_PREFIX,
+} from '../shared/locationUtils.ts';
 
 export type AgentIntent =
   | 'search_item'
@@ -72,6 +82,8 @@ export interface AgentItemResult {
   cleanliness: string;
   location: SupportedLocation;
   locationLabel: string;
+  provinceId?: string | null;
+  regencyId?: string | null;
   isFree: boolean;
   priceAmount: number | null;
   priceText: string;
@@ -471,27 +483,6 @@ const REUSE_RULES: Record<string, AgentReuseRecommendation> = {
   },
 };
 
-const UNSUPPORTED_CITIES = [
-  'jakarta',
-  'bogor',
-  'depok',
-  'tangerang',
-  'bekasi',
-  'bandung',
-  'surabaya',
-  'medan',
-  'makassar',
-  'yogyakarta',
-  'jogja',
-  'semarang',
-  'bali',
-  'denpasar',
-  'malang',
-  'palembang',
-  'pekanbaru',
-  'manado',
-];
-
 // ==================================================
 // UTILITAS VARIASI BAHASA ALAMI (Tidak Kaku / Tidak Robotik)
 // ==================================================
@@ -505,7 +496,10 @@ function pickVariant(options: string[], seed: string): string {
 }
 
 function formatLocationPhrase(loc?: SupportedLocation | 'semua'): string {
-  if (!loc || loc === 'semua' || loc === 'all_kalimantan') return 'Seluruh Pulau Kalimantan';
+  if (!loc || loc === 'semua' || loc === 'all_indonesia' || loc === 'indonesia') {
+    return 'Seluruh Indonesia';
+  }
+  if (loc === 'all_kalimantan') return 'Seluruh Pulau Kalimantan';
   return formatLocationLabel(loc);
 }
 
@@ -513,43 +507,32 @@ function formatLocationPhrase(loc?: SupportedLocation | 'semua'): string {
 // INTENT RECOGNITION & SLOT EXTRACTION
 // ==================================================
 
-function detectUnsupportedCity(text: string): string | null {
-  const lower = text.toLowerCase();
-  for (const city of UNSUPPORTED_CITIES) {
-    const regex = new RegExp(`\\b${city}\\b`, 'i');
-    if (regex.test(lower)) {
-      return city.charAt(0).toUpperCase() + city.slice(1);
-    }
-  }
-  return null;
-}
-
 function extractLocation(text: string): {
   location?: SupportedLocation | 'semua';
-  unsupportedCity?: string;
 } {
   const lower = text.toLowerCase();
-  if (/\b(semua lokasi|semua kota|seluruh kalimantan|pulau kalimantan|se-?kalimantan|semua provinsi)\b/.test(lower)) {
+  if (
+    /\b(semua lokasi|semua kota|seluruh indonesia|se-?indonesia|nusantara|semua provinsi|semua wilayah)\b/.test(
+      lower,
+    )
+  ) {
     return { location: 'semua' };
   }
-  if (/\b(kalbar|kalimantan barat)\b/.test(lower)) return { location: '61' };
-  if (/\b(kalteng|kalimantan tengah)\b/.test(lower)) return { location: '62' };
-  if (/\b(kalsel|kalimantan selatan)\b/.test(lower)) return { location: '63' };
-  if (/\b(kaltim|kalimantan timur)\b/.test(lower)) return { location: '64' };
-  if (/\b(kaltara|kalimantan utara)\b/.test(lower)) return { location: '65' };
-  if (/\bsamarinda\b/.test(lower)) return { location: 'samarinda' };
-  if (/\bbalikpapan\b/.test(lower)) return { location: 'balikpapan' };
-  if (/\bpontianak\b/.test(lower)) return { location: '61.71' };
-  if (/\bsingkawang\b/.test(lower)) return { location: '61.72' };
-  if (/\bpalangka\s*raya\b/.test(lower)) return { location: '62.71' };
-  if (/\bbanjarmasin\b/.test(lower)) return { location: '63.71' };
-  if (/\bbanjar\s*baru\b/.test(lower)) return { location: '63.72' };
-  if (/\bbontang\b/.test(lower)) return { location: '64.74' };
-  if (/\btarakan\b/.test(lower)) return { location: '65.71' };
-  if (/\btanjung selor|bulungan\b/.test(lower)) return { location: '65.01' };
+  if (/\b(seluruh kalimantan|pulau kalimantan|se-?kalimantan)\b/.test(lower)) {
+    return { location: 'all_kalimantan' };
+  }
 
-  const unsupported = detectUnsupportedCity(lower);
-  if (unsupported) return { unsupportedCity: unsupported };
+  for (const prov of INDONESIA_PROVINCES) {
+    for (const alias of prov.aliases) {
+      if (new RegExp(`\\b${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(lower)) {
+        return { location: prov.id };
+      }
+    }
+    if (new RegExp(`\\b${prov.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(lower)) {
+      return { location: prov.id };
+    }
+  }
+
   return {};
 }
 
@@ -699,8 +682,8 @@ function recognizeIntent(
     return { intent: 'check_availability', isShortFollowUp: false, detailIndex: null };
   }
 
-  // 9. Mencari berdasarkan lokasi sekitar / kota tertentu
-  if (isNearbyRequest(lower) || (/\b(di samarinda|di balikpapan|apa saja yang ada|barang apa aja|ada apa aja)\b/.test(lower) && !matMatch)) {
+  // 9. Mencari berdasarkan lokasi sekitar / kota atau provinsi tertentu
+  if (isNearbyRequest(lower) || (/\b(apa saja yang ada|barang apa aja|ada apa aja|di sekitar)\b/.test(lower) && !matMatch)) {
     return { intent: 'search_by_location', isShortFollowUp: false, detailIndex: null };
   }
 
@@ -732,6 +715,8 @@ function toAgentItem(row: {
   condition: string;
   cleanliness: string;
   location: string;
+  provinceId?: string | null;
+  regencyId?: string | null;
   isFree: boolean;
   priceAmount: number | null;
   availabilityStatus: string;
@@ -743,7 +728,7 @@ function toAgentItem(row: {
   pickupMethod: string;
   description: string;
 }): AgentItemResult {
-  const normLoc = normalizeLocation(row.location) || 'samarinda';
+  const normLoc = row.regencyId || normalizeLocation(row.location) || row.location || 'indonesia';
   const group: ListingGroup =
     row.listingGroup === 'FOOD' || row.listingGroup === 'SERVICE' ? row.listingGroup : 'ITEMS';
   return {
@@ -758,6 +743,8 @@ function toAgentItem(row: {
     cleanliness: row.cleanliness,
     location: normLoc,
     locationLabel: formatLocationLabel(normLoc),
+    provinceId: row.provinceId || REGENCY_TO_PROVINCE_PREFIX(row.regencyId) || null,
+    regencyId: row.regencyId || null,
     isFree: row.isFree,
     priceAmount: row.priceAmount,
     priceText: formatPrice(row.isFree, row.priceAmount),
@@ -789,6 +776,8 @@ async function fetchRawListings(isDemo: boolean) {
       cleanliness: materials.cleanliness,
       qualityGrade: materials.qualityGrade,
       location: materials.location,
+      provinceId: materials.provinceId,
+      regencyId: materials.regencyId,
       isFree: materials.isFree,
       priceAmount: materials.priceAmount,
       availabilityStatus: materials.availabilityStatus,
@@ -861,13 +850,42 @@ export async function search_items(
   };
 }
 
-// Tool 2: filter_by_location() — strictly Samarinda, Balikpapan, atau Semua Lokasi
+// Tool 2: filter_by_location() — mendukung seluruh Indonesia (provinsi, kab/kota, Pulau Kalimantan, atau semua wilayah)
 export function filter_by_location(
   items: AgentItemResult[],
   location: SupportedLocation | 'semua' | undefined,
+  extraIds?: { regencyIds?: string[]; provinceIds?: string[] },
 ): AgentItemResult[] {
-  if (!location || location === 'semua') return items;
-  return items.filter((item) => item.location === location);
+  if (extraIds && ((extraIds.regencyIds?.length ?? 0) > 0 || (extraIds.provinceIds?.length ?? 0) > 0)) {
+    const regSet = new Set(extraIds.regencyIds || []);
+    const provSet = new Set(extraIds.provinceIds || []);
+    return items.filter(
+      (item) =>
+        (item.regencyId && regSet.has(item.regencyId)) ||
+        (item.provinceId && provSet.has(item.provinceId) && regSet.size === 0),
+    );
+  }
+  if (!location || location === 'semua' || location === 'all_indonesia' || location === 'indonesia') {
+    return items;
+  }
+  if (location === 'all_kalimantan') {
+    return items.filter((item) => item.provinceId && ['61', '62', '63', '64', '65'].includes(item.provinceId));
+  }
+  const clean = location.trim().toLowerCase();
+  if (/^\d{2}$/.test(clean)) {
+    return items.filter((item) => item.provinceId === clean || item.location.startsWith(`${clean}.`));
+  }
+  if (/^\d{2}\.\d{2}$/.test(clean)) {
+    return items.filter((item) => item.regencyId === clean || item.location === clean);
+  }
+  return items.filter((item) => {
+    const itemNorm = (normalizeLocation(item.location) || item.location || '').toLowerCase();
+    return (
+      itemNorm === clean ||
+      item.location.toLowerCase() === clean ||
+      item.locationLabel.toLowerCase().includes(clean)
+    );
+  });
 }
 
 // Tool 3: search_by_category() — ITEMS / FOOD / SERVICE
@@ -918,7 +936,7 @@ export function check_availability(
   };
 }
 
-// Tool 5: find_alternatives() — mencari alternatif nyata dari DB (kota satunya / jumlah lebih sedikit / kategori terkait)
+// Tool 5: find_alternatives() — mencari alternatif nyata dari DB across all Indonesian regions
 export function find_alternatives(params: {
   allItems: AgentItemResult[];
   primaryMatches: AgentItemResult[];
@@ -926,29 +944,48 @@ export function find_alternatives(params: {
   requestedGroup?: ListingGroup;
   synonymEntry?: MaterialSynonymEntry | null;
   minQuantity?: number;
+  regionCoords?: Map<string, { latitude: number | null; longitude: number | null }>;
 }): { items: AgentItemResult[]; heading: string; reason: 'other_city' | 'less_quantity' | 'same_category' | 'none' } {
   const availableAll = params.allItems.filter(
     (i) => i.availabilityStatus === 'available' || i.availabilityStatus === 'matched',
   );
   const primaryIds = new Set(params.primaryMatches.map((i) => i.id));
 
-  // 1) Jika di kota tertentu kosong/kurang, cek kota satunya (Samarinda <-> Balikpapan)
-  if (params.requestedLocation && params.requestedLocation !== 'semua') {
-    const otherCity: SupportedLocation =
-      params.requestedLocation === 'samarinda' ? 'balikpapan' : 'samarinda';
-    const otherCityMatches = availableAll.filter((i) => {
-      if (i.location !== otherCity || primaryIds.has(i.id)) return false;
+  // 1) Jika di wilayah yang diminta kosong/kurang, cek wilayah Indonesia lainnya yang punya listing nyata
+  if (
+    params.requestedLocation &&
+    params.requestedLocation !== 'semua' &&
+    params.requestedLocation !== 'all_indonesia' &&
+    params.requestedLocation !== 'indonesia'
+  ) {
+    const otherRegionMatches = availableAll.filter((i) => {
+      if (primaryIds.has(i.id)) return false;
+      if (i.regencyId === params.requestedLocation || i.provinceId === params.requestedLocation || i.location === params.requestedLocation) {
+        return false;
+      }
       if (params.synonymEntry) {
         const hay = `${i.name} ${i.category} ${i.materialType} ${i.description}`.toLowerCase();
         return params.synonymEntry.matchTokens.some((t) => hay.includes(t));
       }
       if (params.requestedGroup) return i.listingGroup === params.requestedGroup;
-      return false;
+      return Boolean(i.id);
     });
-    if (otherCityMatches.length > 0) {
+
+    if (otherRegionMatches.length > 0) {
+      const originCoord = params.regionCoords?.get(params.requestedLocation);
+      const sortedOther = [...otherRegionMatches].sort((a, b) => {
+        if (!originCoord || !params.regionCoords) return 0;
+        const aCoord = params.regionCoords.get(a.regencyId || a.provinceId || '');
+        const bCoord = params.regionCoords.get(b.regencyId || b.provinceId || '');
+        const da = computeStraightLineDistanceKm(originCoord, aCoord) ?? Number.MAX_SAFE_INTEGER;
+        const dbDist = computeStraightLineDistanceKm(originCoord, bCoord) ?? Number.MAX_SAFE_INTEGER;
+        return da - dbDist;
+      });
+      const topRegions = Array.from(new Set(sortedOther.slice(0, 3).map((x) => x.locationLabel)));
+      const headingLabel = topRegions.length === 1 ? topRegions[0] : 'wilayah Indonesia lainnya';
       return {
-        items: otherCityMatches.slice(0, 4),
-        heading: `Pilihan serupa di ${formatLocationLabel(otherCity)}`,
+        items: sortedOther.slice(0, 4),
+        heading: `Pilihan serupa di ${headingLabel}`,
         reason: 'other_city',
       };
     }
@@ -974,7 +1011,15 @@ export function find_alternatives(params: {
     const related = availableAll.filter((i) => {
       if (primaryIds.has(i.id)) return false;
       if (i.listingGroup !== targetGroup) return false;
-      if (params.requestedLocation && params.requestedLocation !== 'semua' && i.location !== params.requestedLocation) {
+      if (
+        params.requestedLocation &&
+        params.requestedLocation !== 'semua' &&
+        params.requestedLocation !== 'all_indonesia' &&
+        params.requestedLocation !== 'indonesia' &&
+        i.location !== params.requestedLocation &&
+        i.regencyId !== params.requestedLocation &&
+        i.provinceId !== params.requestedLocation
+      ) {
         return false;
       }
       if (targetGroup === 'FOOD') {
@@ -1011,6 +1056,8 @@ export async function get_listing_details(isDemo: boolean, materialId: number): 
       condition: materials.condition,
       cleanliness: materials.cleanliness,
       location: materials.location,
+      provinceId: materials.provinceId,
+      regencyId: materials.regencyId,
       isFree: materials.isFree,
       priceAmount: materials.priceAmount,
       availabilityStatus: materials.availabilityStatus,
@@ -1275,7 +1322,11 @@ export async function executeApprovedAgentAction(params: {
 
   // Default: simpan ke material_requests + jalankan pencocokan deterministik nyata
   const tInsert = Date.now();
-  const safeLocation = normalizeLocation(action.location) || 'samarinda';
+  const safeLocation = normalizeLocation(action.location) || action.location || 'indonesia';
+  const isAllIndonesia = ['semua', 'indonesia', 'all_indonesia'].includes(safeLocation.toLowerCase());
+  const resolvedHierarchy = !isAllIndonesia
+    ? await resolveAndValidateHierarchy({ legacyLocation: safeLocation }).catch(() => null)
+    : null;
   const [createdReq] = await db
     .insert(materialRequests)
     .values({
@@ -1288,7 +1339,12 @@ export async function executeApprovedAgentAction(params: {
       preferredColor: 'Bebas',
       requiredCondition: 'Baik',
       minimumQuality: 'B',
-      locationPreference: safeLocation,
+      locationPreference: resolvedHierarchy?.legacyLocationKey || safeLocation,
+      locationScope: isAllIndonesia ? 'all_indonesia' : resolvedHierarchy ? 'regency' : 'all_indonesia',
+      provinceId: resolvedHierarchy?.provinceId || user.provinceId || null,
+      regencyId: resolvedHierarchy?.regencyId || user.regencyId || null,
+      districtId: resolvedHierarchy?.districtId || user.districtId || null,
+      villageId: resolvedHierarchy?.villageId || user.villageId || null,
       deadline: '',
       additionalRequirements: action.notes || 'Dibuat melalui SECOND LIFE Agent setelah konfirmasi pengguna.',
       status: 'open',
@@ -1470,40 +1526,18 @@ export async function runRuleBasedAgent(params: {
   // Ekstraksi slot dari pesan sekarang (gabung dengan state sebelumnya bila follow-up)
   const tSlots = Date.now();
   const matMatch = extractMaterialMatch(text);
+  const parsedLocIntent = await parseIndonesianLocationsFromText(text);
   const locExtracted = extractLocation(text);
+  if (!locExtracted.location && parsedLocIntent.scope !== 'unspecified') {
+    if (parsedLocIntent.scope === 'all_indonesia') locExtracted.location = 'semua';
+    else if (parsedLocIntent.scope === 'all_kalimantan') locExtracted.location = 'all_kalimantan';
+    else if (parsedLocIntent.regencyIds[0]) locExtracted.location = parsedLocIntent.regencyIds[0];
+    else if (parsedLocIntent.provinceIds[0]) locExtracted.location = parsedLocIntent.provinceIds[0];
+  }
   const qtyExtracted = extractQuantity(text);
   const groupExtracted = extractCategoryGroup(text);
   const freeRequested = isFreeOnlyRequest(text);
-  const nearbyRequested = isNearbyRequest(text);
-
-  // Tangani kota di luar Samarinda & Balikpapan secara jujur
-  if (locExtracted.unsupportedCity) {
-    pushStep(
-      'Memeriksa wilayah layanan',
-      `Wilayah ${locExtracted.unsupportedCity} belum masuk jangkauan layanan.`,
-      tSlots,
-      'filter_by_location',
-      'warning',
-    );
-    saveState(params.user.id, nextState);
-    return {
-      sessionId,
-      intent,
-      reply: `Maaf, saat ini SECOND LIFE baru melayani wilayah Samarinda dan Balikpapan, Kalimantan Timur. Jadi pencarian untuk ${locExtracted.unsupportedCity} belum tersedia. Mau coba cari di Samarinda atau Balikpapan saja?`,
-      state: nextState,
-      executedSteps: steps,
-      items: [],
-      alternatives: [],
-      recommendations: [],
-      requestStatuses: [],
-      pendingConfirmation: null,
-      followUpSuggestions: [
-        matMatch ? `Cari ${matMatch.displayLabel} di Samarinda` : 'Cari barang di Samarinda',
-        matMatch ? `Cari ${matMatch.displayLabel} di Balikpapan` : 'Cari barang di Balikpapan',
-        'Lihat semua lokasi',
-      ],
-    };
-  }
+  const nearbyRequested = isNearbyRequest(text) || parsedLocIntent.isNearbyQuery;
 
   // Detail barang berdasarkan nomor dari hasil sebelumnya (get_listing_details)
   if (detailIndex && prevState.lastItemIds && prevState.lastItemIds.length >= detailIndex) {
@@ -1562,7 +1596,7 @@ export async function runRuleBasedAgent(params: {
   const effectiveLocation: SupportedLocation | 'semua' | undefined = locExtracted.location
     ? locExtracted.location
     : nearbyRequested
-      ? normalizeLocation(params.user.location) || 'samarinda'
+      ? params.user.regencyId || normalizeLocation(params.user.location) || params.user.provinceId || 'semua'
       : isShortFollowUp || intent === 'followup_filter' || prevState.awaitingLocationFor
         ? prevState.location
         : prevState.location;
@@ -1595,11 +1629,11 @@ export async function runRuleBasedAgent(params: {
         ? pickVariant(
             [
               'Halo! Lagi cari barang bekas, sisa bahan, atau mau cek cara memanfaatkan barang di rumah? Tinggal cerita saja, ya.',
-              'Hai! Aku bisa bantu cari barang di Samarinda dan Balikpapan, kasih ide pemanfaatan, atau cek status permintaanmu. Mau mulai dari mana?',
+              'Hai! Aku bisa bantu cari material & jasa di seluruh Indonesia, kasih ide pemanfaatan, atau cek status permintaanmu. Mau mulai dari mana?',
             ],
             text,
           )
-        : 'Kamu bisa tanya langsung dengan bahasa sehari-hari, misalnya cari kardus atau botol plastik, cek barang di Samarinda atau Balikpapan, tanya cara memanfaatkan kayu bekas, atau cek status permintaanmu. Semua permintaan baru akan selalu minta konfirmasimu dulu sebelum dikirim.',
+        : 'Kamu bisa tanya langsung dengan bahasa sehari-hari, misalnya cari kardus di Surabaya, botol plastik di Bandung, kain katun di Bali, tanya cara memanfaatkan kayu bekas, atau cek status permintaanmu. Semua permintaan baru akan selalu minta konfirmasimu dulu sebelum dikirim.',
       state: nextState,
       executedSteps: steps,
       items: [],
@@ -1609,8 +1643,8 @@ export async function runRuleBasedAgent(params: {
       pendingConfirmation: null,
       followUpSuggestions: [
         'Cari barang di sekitarku.',
-        'Aku butuh kardus.',
-        'Ada botol plastik?',
+        'Aku butuh kardus di Jawa Timur.',
+        'Ada kain katun di Bandung?',
         'Bagaimana cara memanfaatkan kayu bekas?',
         'Cek permintaanku.',
       ],
@@ -1626,7 +1660,7 @@ export async function runRuleBasedAgent(params: {
     return {
       sessionId,
       intent,
-      reply: `Mantap, makasih sudah mau berbagi ${itemName}! Kamu bisa langsung menambahkannya lewat menu Tambah / Scan Barang. Nanti kamu tinggal pilih lokasinya di Samarinda atau Balikpapan dan tentukan mau gratis atau ada harganya.`,
+      reply: `Mantap, makasih sudah mau berbagi ${itemName}! Kamu bisa langsung menambahkannya lewat menu Tambah / Scan Barang. Nanti kamu tinggal pilih provinsi dan kabupaten/kota lokasimu di seluruh Indonesia dan tentukan mau gratis atau ada harganya.`,
       state: nextState,
       executedSteps: steps,
       items: [],
@@ -1755,9 +1789,9 @@ export async function runRuleBasedAgent(params: {
       requestStatuses: [],
       pendingConfirmation: null,
       followUpSuggestions: [
-        `Cari ${mainTitle} di Samarinda`,
-        `Cari ${mainTitle} di Balikpapan`,
-        'Cari barang di sekitarku.',
+        `Cari ${mainTitle} di Surabaya`,
+        `Cari ${mainTitle} di Bandung`,
+        'Cari barang di seluruh Indonesia.',
       ],
     };
   }
@@ -1786,8 +1820,8 @@ export async function runRuleBasedAgent(params: {
         requestStatuses: [],
         pendingConfirmation: null,
         followUpSuggestions: [
-          'Buat permintaan kardus 10 kg di Samarinda',
-          'Buat permintaan botol plastik 10 buah di Balikpapan',
+          'Buat permintaan kardus 10 kg di Surabaya',
+          'Buat permintaan kain katun 15 meter di Bandung',
         ],
       };
     }
@@ -1824,7 +1858,7 @@ export async function runRuleBasedAgent(params: {
       return {
         sessionId,
         intent,
-        reply: `Siap, permintaan ${reqKeyword} sebanyak ${formatWeight(reqQty, reqUnit)}. Mau dicatat untuk wilayah Samarinda atau Balikpapan?`,
+        reply: `Siap, permintaan ${reqKeyword} sebanyak ${formatWeight(reqQty, reqUnit)}. Mau dicatat untuk kota atau provinsi mana di Indonesia?`,
         state: nextState,
         executedSteps: steps,
         items: [],
@@ -1832,7 +1866,7 @@ export async function runRuleBasedAgent(params: {
         recommendations: [],
         requestStatuses: [],
         pendingConfirmation: null,
-        followUpSuggestions: ['Samarinda', 'Balikpapan'],
+        followUpSuggestions: ['Jakarta', 'Surabaya', 'Bandung', 'Samarinda'],
       };
     }
 
@@ -1904,8 +1938,7 @@ export async function runRuleBasedAgent(params: {
     );
   }
 
-  // Jika user bertanya umum (misal "Aku butuh kardus.") tanpa lokasi, tetap cari di Samarinda & Balikpapan
-  // tetapi untuk pertanyaan yang terlalu kabur tanpa kata kunci maupun kategori dan tanpa lokasi, tanyakan dulu.
+  // Jika user bertanya umum tanpa menyebut wilayah, cari di seluruh Indonesia
   const tSearch = Date.now();
   const { allRows, matched } = await search_items(
     params.user.isDemo,
@@ -1945,9 +1978,15 @@ export async function runRuleBasedAgent(params: {
     );
   }
 
-  // Filter lokasi
+  // Filter lokasi (mendukung provinsi, kab/kota, multi-region, atau Seluruh Indonesia)
   const tLoc = Date.now();
-  const locFiltered = filter_by_location(working, effectiveLocation);
+  const locFiltered = filter_by_location(
+    working,
+    effectiveLocation,
+    parsedLocIntent.scope === 'regency' || parsedLocIntent.scope === 'multi_regency'
+      ? { regencyIds: parsedLocIntent.regencyIds, provinceIds: parsedLocIntent.provinceIds }
+      : undefined,
+  );
   pushStep(
     'Menyaring berdasarkan lokasi',
     `Menjalankan filter_by_location(${effectiveLocation || 'semua'}) — tersisa ${locFiltered.length} pilihan.`,
@@ -1978,6 +2017,12 @@ export async function runRuleBasedAgent(params: {
 
   if (needsAlternatives) {
     const tAlt = Date.now();
+    const cache = await getRegionDirectoryCache().catch(() => null);
+    const coordMap = new Map<string, { latitude: number | null; longitude: number | null }>();
+    if (cache) {
+      for (const p of cache.provinces) coordMap.set(p.id, { latitude: p.latitude, longitude: p.longitude });
+      for (const r of cache.regencies) coordMap.set(r.id, { latitude: r.latitude, longitude: r.longitude });
+    }
     const alt = find_alternatives({
       allItems: allRows,
       primaryMatches: availability.availableItems,
@@ -1985,6 +2030,7 @@ export async function runRuleBasedAgent(params: {
       requestedGroup: effectiveGroup,
       synonymEntry: effectiveSynonym,
       minQuantity: effectiveQty,
+      regionCoords: coordMap,
     });
     alternatives = alt.items;
     alternativesHeading = alt.heading;
@@ -2064,7 +2110,7 @@ export async function runRuleBasedAgent(params: {
     } else if (alternatives.length > 0) {
       reply = `Aku sudah cek daftarnya, tapi belum ada ${itemPhrase} yang pas di ${locPhrase} sekarang. Ini beberapa pilihan lain yang masih tersedia.`;
     } else {
-      reply = `Sepertinya belum ada ${itemPhrase} yang cocok di ${locPhrase} saat ini. Coba ganti kata kunci atau cek lokasi lain (Samarinda / Balikpapan), ya.`;
+      reply = `Sepertinya belum ada ${itemPhrase} yang cocok di ${locPhrase} saat ini. Coba ganti kata kunci atau perluas pencarian ke seluruh Indonesia, ya.`;
     }
   } else if (effectiveQty && !availability.meetsQuantityTarget) {
     reply = pickVariant(
@@ -2078,8 +2124,8 @@ export async function runRuleBasedAgent(params: {
     reply = `Tidak ada satu pemilik yang punya ${formatWeight(effectiveQty, effectiveUnit || 'kg')} sekaligus, tapi kalau digabung dari ${availability.availableItems.length} pilihan ini totalnya jadi ${formatWeight(availability.totalAvailableQuantity, effectiveUnit || 'kg')}.`;
   } else {
     const citySummary =
-      distinctCities.length === 2
-        ? 'Aku menemukan barang di Samarinda dan Balikpapan.'
+      distinctCities.length > 1
+        ? `Tersebar di ${distinctCities.slice(0, 3).join(', ')}${distinctCities.length > 3 ? ` (+${distinctCities.length - 3} wilayah lain)` : ''}.`
         : distinctCities.length === 1
           ? `Lokasinya ada di ${distinctCities[0]}.`
           : '';
@@ -2093,17 +2139,15 @@ export async function runRuleBasedAgent(params: {
     );
   }
 
-  // Jika pengguna belum menyebut kota pada pencarian baru dengan kata kunci, tanyakan dengan ramah di akhir
   if (!effectiveLocation && effectiveKeyword && shownItems.length > 0 && distinctCities.length > 1) {
-    reply += ' Mau fokus di Samarinda atau Balikpapan?';
+    reply += ' Kamu bisa sebutkan nama kota atau provinsi di Indonesia jika ingin menyaring lebih spesifik.';
   }
 
   const followUps: string[] = [];
   if (!effectiveLocation || effectiveLocation === 'semua') {
-    followUps.push('Samarinda', 'Balikpapan');
+    followUps.push('Jakarta', 'Surabaya', 'Bandung');
   } else {
-    followUps.push(effectiveLocation === 'samarinda' ? 'Balikpapan' : 'Samarinda');
-    followUps.push('Semua lokasi');
+    followUps.push('Seluruh Indonesia');
   }
   if (!effectiveQty && effectiveKeyword) {
     followUps.push(`Minimal 5 ${effectiveSynonym?.group === 'SERVICE' ? 'slot' : 'kg'}`);
@@ -2112,10 +2156,12 @@ export async function runRuleBasedAgent(params: {
     followUps.push(`Bagaimana cara memanfaatkan ${effectiveSynonym?.displayLabel || effectiveKeyword}?`);
   }
   if (shownItems.length === 0 || (effectiveQty && !availability.meetsQuantityTarget)) {
+    const targetSugLoc =
+      effectiveLocation && !['semua', 'indonesia', 'all_indonesia'].includes(effectiveLocation)
+        ? formatLocationLabel(effectiveLocation)
+        : formatLocationLabel(params.user.regencyId || params.user.location || 'Indonesia');
     followUps.push(
-      `Buat permintaan ${effectiveKeyword || 'barang'} ${effectiveQty || 5} ${effectiveUnit || 'kg'} di ${
-        effectiveLocation && effectiveLocation !== 'semua' ? formatLocationLabel(effectiveLocation) : 'Samarinda'
-      }`,
+      `Buat permintaan ${effectiveKeyword || 'barang'} ${effectiveQty || 5} ${effectiveUnit || 'kg'} di ${targetSugLoc}`,
     );
   }
 

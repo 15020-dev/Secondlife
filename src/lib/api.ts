@@ -563,6 +563,7 @@ export async function fetchPublicCatalog(params?: {
   sort?: string;
   page?: number;
   limit?: number;
+  signal?: AbortSignal;
 }): Promise<{
   items: MaterialRecord[];
   total: number;
@@ -577,7 +578,10 @@ export async function fetchPublicCatalog(params?: {
   if (params?.condition && params.condition !== 'semua') qs.set('condition', params.condition);
   if (params?.price && params.price !== 'semua') qs.set('price', params.price);
   if (params?.availability && params.availability !== 'semua') qs.set('availability', params.availability);
-  if (params?.location && params.location !== 'Semua Lokasi' && params.location !== 'semua' && params.location !== 'all_kalimantan') {
+  if (
+    params?.location &&
+    !['Semua Lokasi', 'semua', 'all_indonesia', 'indonesia'].includes(params.location)
+  ) {
     qs.set('location', params.location);
   }
   if (params?.provinceId) qs.set('provinceId', params.provinceId);
@@ -595,7 +599,9 @@ export async function fetchPublicCatalog(params?: {
   if (params?.page) qs.set('page', String(params.page));
   if (params?.limit) qs.set('limit', String(params.limit));
 
-  const res = await fetchWithAuth(`/api/public/catalog?${qs.toString()}`);
+  const res = await fetchWithAuth(`/api/public/catalog?${qs.toString()}`, {
+    signal: params?.signal,
+  });
   const data = await parseJsonResponse<{
     items?: MaterialRecord[];
     total?: number;
@@ -613,7 +619,7 @@ export async function fetchPublicCatalog(params?: {
 
 export interface ExploreStatsResponse {
   regionFocus: {
-    scope: 'samarinda' | 'province' | 'kalimantan';
+    scope: 'indonesia' | 'province' | 'regency' | 'kalimantan' | 'samarinda';
     provinceId: string | null;
     regencyId: string | null;
     label: string;
@@ -656,15 +662,18 @@ export interface PublicNeedRecord {
 }
 
 export async function fetchExploreStats(params?: {
-  scope?: 'samarinda' | 'kalimantan';
+  scope?: 'indonesia' | 'kalimantan' | 'samarinda';
   provinceId?: string;
   regencyId?: string;
+  signal?: AbortSignal;
 }): Promise<ExploreStatsResponse> {
   const qs = new URLSearchParams();
   if (params?.scope) qs.set('scope', params.scope);
   if (params?.provinceId) qs.set('provinceId', params.provinceId);
   if (params?.regencyId) qs.set('regencyId', params.regencyId);
-  const res = await fetchWithAuth(`/api/public/explore-stats?${qs.toString()}`);
+  const res = await fetchWithAuth(`/api/public/explore-stats?${qs.toString()}`, {
+    signal: params?.signal,
+  });
   return parseJsonResponse<ExploreStatsResponse>(res, 'Gagal memuat statistik ekosistem.');
 }
 
@@ -678,6 +687,7 @@ export async function fetchPublicNeeds(params?: {
   regencyId?: string;
   districtId?: string;
   minQty?: number;
+  signal?: AbortSignal;
 }): Promise<{ needs: PublicNeedRecord[]; total: number; privacyPolicy?: string }> {
   const qs = new URLSearchParams();
   if (params?.q) qs.set('q', params.q);
@@ -689,7 +699,9 @@ export async function fetchPublicNeeds(params?: {
   if (params?.regencyId) qs.set('regencyId', params.regencyId);
   if (params?.districtId) qs.set('districtId', params.districtId);
   if (params?.minQty && params.minQty > 0) qs.set('minQty', String(params.minQty));
-  const res = await fetchWithAuth(`/api/public/needs?${qs.toString()}`);
+  const res = await fetchWithAuth(`/api/public/needs?${qs.toString()}`, {
+    signal: params?.signal,
+  });
   const data = await parseJsonResponse<{
     needs?: PublicNeedRecord[];
     total?: number;
@@ -720,13 +732,14 @@ async function buildHeaders(_session: SessionConfig, hasBody = false): Promise<H
 export async function apiRequest<T>(
   session: SessionConfig,
   path: string,
-  options: { method?: string; body?: unknown } = {},
+  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
   const hasBody = options.body !== undefined;
   const headers = await buildHeaders(session, hasBody);
   const res = await fetchWithTimeout(resolveApiUrl(path), {
     method: options.method ?? 'GET',
     headers,
+    signal: options.signal,
     ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
   });
 
@@ -912,10 +925,12 @@ export interface CompatibilityMatchApiResponse {
 
 export async function runCompatibilityMatch(
   payload: CompatibilityRequirement & { sortBy?: CompatibilitySortMode },
+  signal?: AbortSignal,
 ): Promise<CompatibilityMatchApiResponse> {
   const res = await fetchWithAuth('/api/public/compatibility/match', {
     method: 'POST',
     body: JSON.stringify(payload),
+    signal,
   });
   return parseJsonResponse<CompatibilityMatchApiResponse>(
     res,
@@ -1089,10 +1104,12 @@ export async function sendAgentMessage(
     sessionId?: string;
     state?: AgentConversationState | null;
   },
+  signal?: AbortSignal,
 ): Promise<AgentChatResponse> {
   return apiRequest<AgentChatResponse>(session, '/api/agent/chat', {
     method: 'POST',
     body: payload,
+    signal,
   });
 }
 

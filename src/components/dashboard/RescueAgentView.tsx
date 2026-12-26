@@ -90,7 +90,7 @@ const AGENT_PROCESSING_MESSAGES = [
 ];
 
 const SUGGESTED_QUESTIONS = [
-  'Cari barang di sekitarku.',
+  'Cari kain di Surabaya atau seluruh Indonesia.',
   'Aku butuh kardus.',
   'Ada botol plastik?',
   'Bagaimana cara memanfaatkan kayu bekas?',
@@ -103,11 +103,11 @@ function createSessionId(): string {
 
 function buildWelcomeMessage(user: ApiUser): ChatMessage {
   const firstName = user.name.split('—')[0].trim();
-  const cityLabel = formatLocationLabel(user.location);
+  const cityLabel = formatLocationLabel(user.regencyId || user.location);
   return {
     id: 'welcome',
     role: 'agent',
-    text: `Halo ${firstName}! Aku Second Life AI yang langsung terhubung ke data barang komunitas di Samarinda dan Balikpapan. Ceritakan saja barang yang kamu cari, ingin ditawarkan, ide pemanfaatan, atau status permintaanmu — lokasimu sekarang tercatat di ${cityLabel}.`,
+    text: `Halo ${firstName}! Aku Second Life AI yang langsung terhubung ke data barang dan material komunitas di seluruh Indonesia (38 provinsi). Ceritakan saja barang yang kamu cari, ingin ditawarkan, perbandingan antar kota, ide pemanfaatan, atau status permintaanmu — lokasimu sekarang tercatat di ${cityLabel}.`,
     timestamp: new Date().toISOString(),
     followUpSuggestions: [],
   };
@@ -140,14 +140,14 @@ function ConfirmationCard({
   const [editing, setEditing] = useState(false);
   const [quantity, setQuantity] = useState(String(confirmation.quantity || 1));
   const [location, setLocation] = useState<SupportedLocation>(
-    normalizeLocation(confirmation.location) || 'samarinda',
+    normalizeLocation(confirmation.location) || 'indonesia',
   );
   const [notes, setNotes] = useState(confirmation.notes || '');
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
     setQuantity(String(confirmation.quantity || 1));
-    setLocation(normalizeLocation(confirmation.location) || 'samarinda');
+    setLocation(normalizeLocation(confirmation.location) || 'indonesia');
     setNotes(confirmation.notes || '');
     setEditing(false);
     setFormError('');
@@ -508,6 +508,13 @@ export function RescueAgentView({
 
   const endOfChatRef = useRef<HTMLDivElement | null>(null);
   const sentInitialGoalRef = useRef<string | null>(null);
+  const requestAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      requestAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!sending) {
@@ -532,6 +539,9 @@ export function RescueAgentView({
 
   // Reset chat bila pengguna/persona demo berganti
   useEffect(() => {
+    requestAbortRef.current?.abort();
+    requestAbortRef.current = null;
+    setSending(false);
     const newId = createSessionId();
     setSessionId(newId);
     setConversationState(null);
@@ -545,6 +555,10 @@ export function RescueAgentView({
       const text = (rawMessage ?? inputText).trim();
       if (!text || sending) return;
 
+      requestAbortRef.current?.abort();
+      const controller = new AbortController();
+      requestAbortRef.current = controller;
+
       const userMsg: ChatMessage = {
         id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         role: 'user',
@@ -557,11 +571,16 @@ export function RescueAgentView({
       setSending(true);
 
       try {
-        const res = await sendAgentMessage(session, {
-          message: text,
-          sessionId,
-          state: conversationState,
-        });
+        const res = await sendAgentMessage(
+          session,
+          {
+            message: text,
+            sessionId,
+            state: conversationState,
+          },
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
 
         setSessionId(res.sessionId || sessionId);
         setConversationState(res.state);
@@ -588,6 +607,9 @@ export function RescueAgentView({
 
         setMessages((prev) => [...prev, agentMsg]);
       } catch (err) {
+        if ((err instanceof Error && err.name === 'AbortError') || controller.signal.aborted) {
+          return;
+        }
         const friendly = toFriendlyErrorMessage(
           err,
           'Maaf, asisten belum bisa memproses pesanmu sekarang. Coba kirim ulang sebentar lagi, ya.',
@@ -603,7 +625,9 @@ export function RescueAgentView({
           },
         ]);
       } finally {
-        setSending(false);
+        if (!controller.signal.aborted) {
+          setSending(false);
+        }
       }
     },
     [conversationState, inputText, sending, session, sessionId],
@@ -620,6 +644,9 @@ export function RescueAgentView({
   }, [initialGoal, initialRequestId, user.id, handleSendMessage]);
 
   const handleResetConversation = async () => {
+    requestAbortRef.current?.abort();
+    requestAbortRef.current = null;
+    setSending(false);
     const oldId = sessionId;
     const freshId = createSessionId();
     setSessionId(freshId);
@@ -632,7 +659,7 @@ export function RescueAgentView({
   };
 
   const handleQueueItemRequest = (item: AgentItemResult) => {
-    const defaultLocation = normalizeLocation(item.location) || 'samarinda';
+    const defaultLocation = normalizeLocation(item.location) || 'indonesia';
     const action: AgentPendingConfirmation = {
       actionId: `inq-${item.id}-${Date.now()}`,
       actionType: 'create_inquiry',
@@ -772,7 +799,7 @@ export function RescueAgentView({
           </div>
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#99F6E4]">
-              SECOND LIFE AI Agent · Samarinda &amp; Balikpapan
+              SECOND LIFE AI Agent · Seluruh Indonesia
             </p>
             <h1 className="sl-h2 text-white">
               Second Life AI Workspace
@@ -786,8 +813,7 @@ export function RescueAgentView({
         <button
           type="button"
           onClick={handleResetConversation}
-          disabled={sending}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#064E3B] shadow-sm transition-colors hover:bg-[#D1FAE5] disabled:opacity-60 sm:self-center dark:bg-[#123128] dark:text-[#ECFDF5] dark:hover:bg-[#184034]"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#064E3B] shadow-sm transition-colors hover:bg-[#D1FAE5] sm:self-center dark:bg-[#123128] dark:text-[#ECFDF5] dark:hover:bg-[#184034]"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Mulai Percakapan Baru
@@ -811,7 +837,7 @@ export function RescueAgentView({
           {conversationState?.location && (
             <span className="rounded-lg border border-[#064E3B]/14 bg-white px-2.5 py-0.5 dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
               {conversationState.location === 'semua'
-                ? 'Samarinda & Balikpapan'
+                ? 'Seluruh Indonesia'
                 : formatLocationLabel(conversationState.location)}
             </span>
           )}
@@ -1139,7 +1165,7 @@ export function RescueAgentView({
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleComposerKeyDown}
               disabled={sending}
-              placeholder='Tulis kebutuhanmu, contoh: "Aku butuh kardus di Samarinda" atau "Cara memanfaatkan botol plastik"'
+              placeholder='Tulis kebutuhanmu, contoh: "Aku butuh kardus di Surabaya" atau "Cara memanfaatkan botol plastik"'
               className="flex-1 resize-none rounded-xl border border-[#064E3B]/15 bg-[#F8FAF8] px-3.5 py-2.5 text-sm font-medium leading-relaxed text-[#172B25] placeholder:text-[#3F5951]/70 outline-none focus:border-[#047857] focus:ring-2 focus:ring-[#047857]/15 disabled:opacity-60 dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#8FB0A6]"
             />
             <button

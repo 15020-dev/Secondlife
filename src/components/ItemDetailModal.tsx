@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { SecondLifeInlineLoader } from './SecondLifeLoader.tsx';
 import {
   AlertTriangle,
@@ -89,8 +89,11 @@ export function ItemDetailModal({
   const [altError, setAltError] = useState<string | null>(null);
   const [altMessage, setAltMessage] = useState<string>('');
   const [alternatives, setAlternatives] = useState<AlternativeApiItem[]>([]);
+  const altAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    altAbortRef.current?.abort();
+    altAbortRef.current = null;
     setMode('none');
     setFeedback(null);
     setAltOpen(false);
@@ -98,23 +101,27 @@ export function ItemDetailModal({
     setAltError(null);
     setAltMessage('');
     setAlternatives([]);
+    return () => {
+      altAbortRef.current?.abort();
+    };
   }, [item?.id]);
 
   useEffect(() => {
     if (!item) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !submitting) {
         onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [item, onClose]);
+  }, [item, submitting, onClose]);
 
   if (!item) return null;
 
   const handleToggleAlternatives = async () => {
     if (altOpen) {
+      altAbortRef.current?.abort();
       setAltOpen(false);
       return;
     }
@@ -124,12 +131,16 @@ export function ItemDetailModal({
     }
     setAltOpen(true);
     if (alternatives.length > 0 || altMessage) return;
+    altAbortRef.current?.abort();
+    const controller = new AbortController();
+    altAbortRef.current = controller;
     setAltLoading(true);
     setAltError(null);
     try {
       const res = await fetchWithAuth('/api/public/intelligence/alternatives', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           excludeId: item.id,
           listingGroup: item.listingGroup,
@@ -148,6 +159,7 @@ export function ItemDetailModal({
         message?: string;
         error?: string;
       };
+      if (controller.signal.aborted) return;
       if (!res.ok) {
         throw new Error(data.error || 'Belum bisa memuat alternatif serupa.');
       }
@@ -157,11 +169,16 @@ export function ItemDetailModal({
           'Belum ditemukan alternatif yang layak dari stok tersedia saat ini.',
       );
     } catch (err) {
+      if ((err instanceof Error && err.name === 'AbortError') || controller.signal.aborted) {
+        return;
+      }
       setAltError(
         err instanceof Error ? err.message : 'Belum bisa memuat alternatif serupa.',
       );
     } finally {
-      setAltLoading(false);
+      if (!controller.signal.aborted) {
+        setAltLoading(false);
+      }
     }
   };
 
@@ -227,6 +244,10 @@ export function ItemDetailModal({
         type: 'err',
         text: `Jumlah melebihi stok tersedia (${formatWeight(item.quantity, item.unit)}).`,
       });
+      return;
+    }
+    if (message.trim().length < 5) {
+      setFeedback({ type: 'err', text: 'Tulis pesan singkat minimal 5 karakter untuk pemilik barang.' });
       return;
     }
     setFeedback(null);
@@ -307,15 +328,17 @@ export function ItemDetailModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Detail ${item.name}`}
-      onClick={onClose}
+      onClick={() => {
+        if (!submitting) onClose();
+      }}
     >
       <div
-        className="animate-fade-up flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-[#064E3B]/14 bg-white shadow-[0_24px_70px_rgba(2,44,34,0.28)] sm:rounded-[28px] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]"
+        className="sl-modal-surface animate-fade-up flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] shadow-[0_24px_70px_rgba(2,44,34,0.28)] sm:rounded-[28px]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header warna grup */}
         <div
-          className={`flex items-center justify-between border-b border-[#064E3B]/10 px-4 py-3.5 sm:px-5 dark:border-[#A7F3D0]/12 ${headerSurfaceCls}`}
+          className={`flex shrink-0 items-center justify-between border-b border-[#064E3B]/10 px-4 py-3.5 sm:px-5 dark:border-[#A7F3D0]/12 ${headerSurfaceCls}`}
         >
           <div className="min-w-0">
             <p className="text-[11px] font-semibold opacity-85">
@@ -332,16 +355,17 @@ export function ItemDetailModal({
           </div>
           <button
             type="button"
+            disabled={submitting}
             onClick={onClose}
             aria-label="Tutup detail barang"
-            className="ml-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#064E3B]/15 bg-white/95 text-[#064E3B] shadow-sm transition-colors hover:bg-white dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#ECFDF5]"
+            className="ml-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#064E3B]/15 bg-white/95 text-[#064E3B] shadow-sm transition-colors hover:bg-white disabled:opacity-50 dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#ECFDF5]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Isi Scrollable */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
           {/* Foto */}
           <div className="relative mb-4 aspect-[16/9] w-full overflow-hidden rounded-2xl border border-[#064E3B]/10 bg-[#ECFDF5]">
             {hasPhoto ? (
@@ -428,7 +452,7 @@ export function ItemDetailModal({
           <div className="mb-4 grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-[#064E3B]/10 bg-[#F8FAF8] p-3.5 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
               <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#064E3B] dark:text-[#ECFDF5]">
-                <MapPin className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" /> Lokasi &amp; Cara Pengambilan
+                <MapPin className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" /> Lokasi &amp; Jangkauan Pengambilan / Pengiriman
               </p>
               <p className="text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">{formatLocationLabel(item.location, true)}</p>
               <p className="mt-1 text-xs text-[#3F5951] dark:text-[#B4CDC6]">
@@ -586,7 +610,7 @@ export function ItemDetailModal({
 
           {/* Form Pengajuan Permintaan */}
           {mode === 'request' && (
-            <form onSubmit={handlePrepareConfirm} className="mb-3 rounded-2xl border border-[#064E3B]/15 bg-[#ECFDF5] p-4 dark:border-[#A7F3D0]/16 dark:bg-[#123128]">
+            <form onSubmit={handlePrepareConfirm} noValidate className="mb-3 rounded-2xl border border-[#064E3B]/15 bg-[#ECFDF5] p-4 dark:border-[#A7F3D0]/16 dark:bg-[#123128]">
               <div className="mb-2 flex items-center justify-between">
                 <h4 className="font-heading text-base font-bold text-[#064E3B] dark:text-[#ECFDF5]">Ajukan Permintaan Barang</h4>
                 <button
@@ -680,13 +704,14 @@ export function ItemDetailModal({
 
           {/* Form Laporkan Barang */}
           {mode === 'report' && (
-            <form onSubmit={handleSendReport} className="mb-3 space-y-2.5 rounded-2xl border border-[#D12C4A]/25 bg-[#FDE8EC] p-4">
+            <form onSubmit={handleSendReport} noValidate className="mb-3 space-y-2.5 rounded-2xl border border-[#D12C4A]/25 bg-[#FDE8EC] p-4 dark:border-[#FDA4AF]/25 dark:bg-[#3A1620]">
               <div className="flex items-center justify-between">
-                <h4 className="font-heading text-base font-bold text-[#A11D38]">Laporkan Barang</h4>
+                <h4 className="font-heading text-base font-bold text-[#A11D38] dark:text-[#FECDD3]">Laporkan Barang</h4>
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => setMode('none')}
-                  className="text-xs font-semibold text-[#A11D38] underline"
+                  className="text-xs font-semibold text-[#A11D38] underline dark:text-[#FECDD3]"
                 >
                   Batal
                 </button>

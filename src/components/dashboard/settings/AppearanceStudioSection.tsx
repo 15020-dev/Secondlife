@@ -207,10 +207,10 @@ export function AppearanceStudioSection({
                   Tipografi &amp; Kontras
                 </p>
                 <p className="font-serif-editorial text-2xl leading-tight font-semibold">
-                  Katun Tenun Sisa Produksi Studio Samarinda
+                  Katun Tenun Sisa Produksi Studio Nusantara
                 </p>
                 <p className="text-xs leading-relaxed opacity-80">
-                  Komposisi kontras menjaga kenyamanan membaca angka kuantitas, lokasi Kalimantan, dan catatan kondisi bahan.
+                  Komposisi kontras menjaga kenyamanan membaca angka kuantitas, lokasi Indonesia, dan catatan kondisi bahan.
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   <span
@@ -253,7 +253,7 @@ export function AppearanceStudioSection({
                     borderColor: previewDark ? 'rgba(167,243,208,0.12)' : 'rgba(6,78,59,0.12)',
                   }}
                 >
-                  Kota Samarinda · Gratis
+                  Indonesia · Gratis
                 </div>
               </div>
             </div>

@@ -79,6 +79,16 @@ export function FirstEntryIntro({
     }
   }, [minElapsed, appReady, finishIntro]);
 
+  // Safety guard: never trap visitor on the splash overlay if auth/backend verification stalls > 9s
+  useEffect(() => {
+    const maxTimer = window.setTimeout(() => {
+      if (!completedRef.current) {
+        finishIntro();
+      }
+    }, 9000);
+    return () => window.clearTimeout(maxTimer);
+  }, [finishIntro]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -95,7 +105,7 @@ export function FirstEntryIntro({
       exiting={exiting}
       statusLabel={statusLabel}
       ariaLabel="Pembukaan platform Second Life"
-      topLeftCaption="Kalimantan Sustainable Network"
+      topLeftCaption="Indonesian Sustainable Network"
       zIndexClass="z-[120]"
       topRightAction={
         <button

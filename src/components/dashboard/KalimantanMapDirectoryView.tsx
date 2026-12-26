@@ -22,6 +22,7 @@ import {
   Navigation,
   Phone,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -36,12 +37,14 @@ import { apiRequest, type ApiUser, type SessionConfig } from '../../lib/api.ts';
 import {
   cleanRegionName,
   formatDistanceKm,
+  getProvinceById,
   getServiceTypeLabel,
-  KALIMANTAN_CENTER,
-  KALIMANTAN_PROVINCES,
+  INDONESIA_CENTER,
+  INDONESIA_PROVINCES,
   SERVICE_DIRECTORY_TYPES,
   type AdminRegionOption,
   type LocationHierarchyValue,
+  type ProvinceSummary,
 } from '../../shared/locationUtils.ts';
 import { LocationPicker } from '../LocationPicker.tsx';
 import {
@@ -179,12 +182,22 @@ const MATERIAL_TYPE_FILTER_OPTIONS = [
   { value: 'organik', label: 'Organik & Kompos' },
 ];
 
+const ISLAND_FILTER_GROUPS: Array<'Semua' | ProvinceSummary['islandGroup']> = [
+  'Semua',
+  'Sumatera',
+  'Jawa',
+  'Bali & Nusa Tenggara',
+  'Kalimantan',
+  'Sulawesi',
+  'Maluku & Papua',
+];
+
 const PROVINCE_HIGHLIGHT_RADIUS_METERS: Record<string, number> = {
-  '61': 260_000, // Kalbar
-  '62': 270_000, // Kalteng
-  '63': 185_000, // Kalsel
-  '64': 250_000, // Kaltim
-  '65': 175_000, // Kaltara
+  '61': 240_000,
+  '62': 250_000,
+  '63': 170_000,
+  '64': 230_000,
+  '65': 165_000,
 };
 
 const EMPTY_SUMMARY: DistributionSummary = {
@@ -411,9 +424,11 @@ export function KalimantanMapDirectoryView({
   const [serviceMarkers, setServiceMarkers] = useState<ServiceMarker[]>([]);
   const [directoryItems, setDirectoryItems] = useState<DirectoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedMarker, setSelectedMarker] = useState<MapClusterMarker | ServiceMarker | null>(null);
   const [selectedFacility, setSelectedFacility] = useState<DirectoryEntry | null>(null);
   const [verifyingId, setVerifyingId] = useState<number | null>(null);
+  const loadAbortRef = useRef<AbortController | null>(null);
 
   // Private device location
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -422,9 +437,10 @@ export function KalimantanMapDirectoryView({
   // Proposal modal state
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [islandFilter, setIslandFilter] = useState<'Semua' | ProvinceSummary['islandGroup']>('Semua');
   const [formLoc, setFormLoc] = useState<Partial<LocationHierarchyValue>>({
-    provinceId: user.provinceId || '64',
-    regencyId: user.regencyId || '64.72',
+    provinceId: user.provinceId || '',
+    regencyId: user.regencyId || '',
     districtId: user.districtId || '',
     villageId: user.villageId || '',
   });
@@ -444,17 +460,24 @@ export function KalimantanMapDirectoryView({
       setRegencyOptions([]);
       return;
     }
-    let active = true;
-    fetch(`/api/locations/regencies?provinceId=${encodeURIComponent(selectedProvinceId)}`)
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
+    fetch(`/api/locations/regencies?provinceId=${encodeURIComponent(selectedProvinceId)}`, {
+      signal: controller.signal,
+    })
       .then((r) => (r.ok ? r.json() : { regencies: [] }))
       .then((data) => {
-        if (active) setRegencyOptions(Array.isArray(data?.regencies) ? data.regencies : []);
+        if (!controller.signal.aborted) {
+          setRegencyOptions(Array.isArray(data?.regencies) ? data.regencies : []);
+        }
       })
       .catch(() => {
-        if (active) setRegencyOptions([]);
-      });
+        if (!controller.signal.aborted) setRegencyOptions([]);
+      })
+      .finally(() => window.clearTimeout(timer));
     return () => {
-      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
     };
   }, [selectedProvinceId]);
 
@@ -464,17 +487,24 @@ export function KalimantanMapDirectoryView({
       setDistrictOptions([]);
       return;
     }
-    let active = true;
-    fetch(`/api/locations/districts?regencyId=${encodeURIComponent(selectedRegencyId)}`)
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
+    fetch(`/api/locations/districts?regencyId=${encodeURIComponent(selectedRegencyId)}`, {
+      signal: controller.signal,
+    })
       .then((r) => (r.ok ? r.json() : { districts: [] }))
       .then((data) => {
-        if (active) setDistrictOptions(Array.isArray(data?.districts) ? data.districts : []);
+        if (!controller.signal.aborted) {
+          setDistrictOptions(Array.isArray(data?.districts) ? data.districts : []);
+        }
       })
       .catch(() => {
-        if (active) setDistrictOptions([]);
-      });
+        if (!controller.signal.aborted) setDistrictOptions([]);
+      })
+      .finally(() => window.clearTimeout(timer));
     return () => {
-      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
     };
   }, [selectedRegencyId]);
 
@@ -483,35 +513,63 @@ export function KalimantanMapDirectoryView({
     const q = directorySearch.trim();
     if (q.length < 2) {
       setAutoSuggestions([]);
+      setAutoBusy(false);
       return;
     }
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setAutoBusy(true);
-      fetch(`/api/services/autocomplete?q=${encodeURIComponent(q)}`)
+      fetch(`/api/services/autocomplete?q=${encodeURIComponent(q)}`, {
+        signal: controller.signal,
+      })
         .then((r) => (r.ok ? r.json() : { suggestions: [] }))
         .then((data) => {
-          setAutoSuggestions(Array.isArray(data?.suggestions) ? data.suggestions : []);
-          setAutoOpen(true);
+          if (!controller.signal.aborted) {
+            setAutoSuggestions(Array.isArray(data?.suggestions) ? data.suggestions : []);
+            setAutoOpen(true);
+          }
         })
-        .catch(() => setAutoSuggestions([]))
-        .finally(() => setAutoBusy(false));
+        .catch(() => {
+          if (!controller.signal.aborted) setAutoSuggestions([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setAutoBusy(false);
+        });
     }, 240);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [directorySearch]);
 
-  // Close autocomplete on outside click
+  // Close autocomplete on outside pointerdown or Escape
   useEffect(() => {
-    const onDocClick = (e: MouseEvent) => {
+    const onDocPointer = (e: PointerEvent) => {
       if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
         setAutoOpen(false);
       }
     };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, []);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAutoOpen(false);
+        if (selectedFacility) setSelectedFacility(null);
+        else if (showSubmitModal && !submitting) setShowSubmitModal(false);
+      }
+    };
+    document.addEventListener('pointerdown', onDocPointer);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onDocPointer);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedFacility, showSubmitModal, submitting]);
 
   const loadData = useCallback(async () => {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
     setLoading(true);
+    setLoadError(null);
     try {
       const qsMap = new URLSearchParams();
       if (selectedProvinceId) qsMap.set('provinceId', selectedProvinceId);
@@ -535,18 +593,26 @@ export function KalimantanMapDirectoryView({
 
       const dirPromise =
         verificationFilter === 'verified'
-          ? fetch(`/api/services/directory?${qsDir.toString()}`).then((r) => r.json())
+          ? fetch(`/api/services/directory?${qsDir.toString()}`, {
+              signal: controller.signal,
+            }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP_DIR'))))
           : apiRequest<{ services?: DirectoryEntry[] }>(
               session,
               `/api/services/directory?${qsDir.toString()}`,
+              { signal: controller.signal },
             );
 
       const [provRes, mapRes, dirRes] = await Promise.all([
-        fetch('/api/locations/provinces').then((r) => r.json()),
-        fetch(`/api/locations/map-markers?${qsMap.toString()}`).then((r) => r.json()),
+        fetch('/api/locations/provinces', { signal: controller.signal }).then((r) =>
+          r.ok ? r.json() : Promise.reject(new Error('HTTP_PROV')),
+        ),
+        fetch(`/api/locations/map-markers?${qsMap.toString()}`, {
+          signal: controller.signal,
+        }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP_MAP')))),
         dirPromise,
       ]);
 
+      if (controller.signal.aborted) return;
       setProvinceStats(Array.isArray(provRes?.provinces) ? provRes.provinces : []);
       if (provRes?.summary) {
         setSummary(provRes.summary);
@@ -555,10 +621,13 @@ export function KalimantanMapDirectoryView({
       setClusters(Array.isArray(mapRes?.clusters) ? mapRes.clusters : []);
       setServiceMarkers(Array.isArray(mapRes?.services) ? mapRes.services : []);
       setDirectoryItems(Array.isArray(dirRes?.services) ? dirRes.services : []);
-    } catch {
-      onNotify('Belum bisa memuat data peta Kalimantan.', 'error');
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      const msg = 'Belum bisa memuat data peta Indonesia. Periksa koneksi lalu coba lagi.';
+      setLoadError(msg);
+      onNotify(msg, 'error');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [
     selectedProvinceId,
@@ -576,6 +645,9 @@ export function KalimantanMapDirectoryView({
 
   useEffect(() => {
     loadData();
+    return () => {
+      loadAbortRef.current?.abort();
+    };
   }, [loadData]);
 
   // Check private device location consent
@@ -618,7 +690,7 @@ export function KalimantanMapDirectoryView({
       }
     }
     if (selectedProvinceId) {
-      const prov = KALIMANTAN_PROVINCES.find((p) => p.id === selectedProvinceId);
+      const prov = getProvinceById(selectedProvinceId);
       if (prov) {
         return {
           center: { lat: prov.latitude, lng: prov.longitude },
@@ -626,25 +698,33 @@ export function KalimantanMapDirectoryView({
           highlight: {
             lat: prov.latitude,
             lng: prov.longitude,
-            radiusMeters: PROVINCE_HIGHLIGHT_RADIUS_METERS[prov.id] || 220_000,
+            radiusMeters: PROVINCE_HIGHLIGHT_RADIUS_METERS[prov.id] || 160_000,
             color: '#047857',
           },
         };
       }
     }
     return {
-      center: KALIMANTAN_CENTER,
+      center: INDONESIA_CENTER,
       zoom: 5,
       highlight: null,
     };
   }, [selectedProvinceId, selectedRegencyId, selectedRegencyObj, clusters, mapResetTick]);
 
   const totals = useMemo(() => {
-    const regencies = provinceStats.reduce((s, p) => s + p.regencyCount, 0) || 56;
-    const districts = provinceStats.reduce((s, p) => s + p.districtCount, 0) || 626;
-    const villages = provinceStats.reduce((s, p) => s + p.villageCount, 0) || 7252;
+    const regencies = provinceStats.reduce((s, p) => s + p.regencyCount, 0) || 514;
+    const districts = provinceStats.reduce((s, p) => s + p.districtCount, 0) || 7285;
+    const villages = provinceStats.reduce((s, p) => s + p.villageCount, 0) || 83762;
     return { regencies, districts, villages };
   }, [provinceStats]);
+
+  const visibleProvinces = useMemo(
+    () =>
+      islandFilter === 'Semua'
+        ? INDONESIA_PROVINCES
+        : INDONESIA_PROVINCES.filter((p) => p.islandGroup === islandFilter),
+    [islandFilter],
+  );
 
   const activeFilterCount = useMemo(() => {
     let n = 0;
@@ -873,33 +953,34 @@ export function KalimantanMapDirectoryView({
   const activeRegionLabel = useMemo(() => {
     if (selectedRegencyObj) return cleanRegionName(selectedRegencyObj.name);
     if (activeProvinceStat) return activeProvinceStat.name;
-    return 'Seluruh Pulau Kalimantan';
+    return 'Seluruh Indonesia (38 Provinsi)';
   }, [selectedRegencyObj, activeProvinceStat]);
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 pb-10 sl-page-enter overflow-x-hidden">
+    <div className="mx-auto w-full max-w-6xl space-y-6 pb-10 sl-page-enter overflow-x-clip">
       {/* 1. HERO HEADER */}
       <section className="sl-bento-card relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#FAF8F2] via-white to-[#ECFDF5]/85 p-5 sm:p-7 dark:from-[#0E2720] dark:via-[#0B221B] dark:to-[#123128]">
         <StarDoodle className="pointer-events-none absolute top-4 right-5 hidden h-5 w-5 opacity-15 sm:block sl-float" />
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#064E3B]/15 bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#064E3B] dark:border-[#6EE7B7]/20 dark:bg-[#123128] dark:text-[#A7F3D0]">
-                <MapPin className="h-3.5 w-3.5" />
-                Explore · Pulau Kalimantan
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 text-[#064E3B] dark:text-[#A7F3D0]">
+                <MapPin className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
+                Explore · Seluruh Indonesia
               </span>
-              <span className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]">
+              <span aria-hidden="true" className="text-[#064E3B]/30 dark:text-[#A7F3D0]/30">·</span>
+              <span className="inline-flex items-center gap-1 text-[#3F5951] dark:text-[#B4CDC6]">
                 <Globe className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
-                5 Provinsi · {totals.regencies} Kab/Kota · {totals.districts} Kec
+                38 Provinsi · {totals.regencies.toLocaleString('id-ID')} Kab/Kota · {totals.districts.toLocaleString('id-ID')} Kec
               </span>
             </div>
 
             <h1 className="font-heading text-2xl font-bold leading-tight text-[#064E3B] sm:text-3xl dark:text-[#ECFDF5]">
-              Peta Sebaran &amp; Direktori Pengolahan Material
+              Peta Sebaran &amp; Direktori Pengolahan Indonesia
             </h1>
             <p className="max-w-2xl text-sm font-medium leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
               Pantau sebaran nyata material, kebutuhan komunitas, dan fasilitas pengolahan terverifikasi di seluruh{' '}
-              <strong className="text-[#172B25] dark:text-[#EAF4F1]">{totals.villages.toLocaleString('id-ID')} desa/kelurahan</strong> resmi Kepmendagri 2025.
+              <strong className="text-[#172B25] dark:text-[#EAF4F1]">{totals.villages.toLocaleString('id-ID')} desa/kelurahan</strong> di 38 provinsi Indonesia.
               Alamat rumah pribadi tidak pernah ditampilkan ke publik.
             </p>
           </div>
@@ -1012,21 +1093,37 @@ export function KalimantanMapDirectoryView({
         </div>
       </section>
 
-      {/* 3. PROVINCE INFORMATION CARDS */}
+      {/* 3. PROVINCE INFORMATION CARDS (38 PROVINCES ACROSS INDONESIA) */}
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div className="flex flex-col gap-2.5 px-0.5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-sm font-bold tracking-tight text-[#064E3B] sm:text-base dark:text-[#ECFDF5]">
-              Cakupan 5 Provinsi Pulau Kalimantan
+              Cakupan 38 Provinsi Seluruh Indonesia
             </h2>
             <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-              Ketuk kartu provinsi untuk menyorot wilayah di peta dan membuka detail statistiknya.
+              Pilih gugus kepulauan lalu ketuk provinsi untuk menyorot wilayah di peta dan melihat metrik database langsung.
             </p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {ISLAND_FILTER_GROUPS.map((grp) => (
+              <button
+                key={grp}
+                type="button"
+                onClick={() => setIslandFilter(grp)}
+                className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition whitespace-nowrap shrink-0 ${
+                  islandFilter === grp
+                    ? 'border-[#064E3B] bg-[#064E3B] text-white dark:border-[#6EE7B7]/35 dark:bg-[#047857]'
+                    : 'border-[#064E3B]/14 bg-white text-[#172B25] hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1] dark:hover:bg-[#123128]'
+                }`}
+              >
+                {grp === 'Semua' ? 'Semua (38)' : grp}
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-          {/* Card: Semua Kalimantan */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {/* Card: Seluruh Indonesia */}
           <button
             type="button"
             onClick={() => handleSelectProvince('')}
@@ -1043,7 +1140,7 @@ export function KalimantanMapDirectoryView({
                 </span>
                 <Globe className={`h-4 w-4 shrink-0 ${!selectedProvinceId ? 'text-[#A7F3D0]' : 'text-[#064E3B] dark:text-[#6EE7B7]'}`} />
               </div>
-              <p className="mt-1 text-base font-bold leading-tight">Pulau Kalimantan</p>
+              <p className="mt-1 text-base font-bold leading-tight">Seluruh Indonesia</p>
             </div>
             <div className="mt-3 space-y-1 border-t border-current/15 pt-2.5 text-[11px] font-semibold">
               <div className="flex justify-between gap-2">
@@ -1061,8 +1158,8 @@ export function KalimantanMapDirectoryView({
             </div>
           </button>
 
-          {/* 5 Official Province Cards */}
-          {KALIMANTAN_PROVINCES.map((prov) => {
+          {/* Province Cards */}
+          {visibleProvinces.map((prov) => {
             const stat = provinceStats.find((s) => s.id === prov.id);
             const active = selectedProvinceId === prov.id;
             const isActiveRegion = stat?.activityStatus === 'Aktif';
@@ -1083,15 +1180,13 @@ export function KalimantanMapDirectoryView({
                       {prov.shortName} · {stat?.regencyCount ?? prov.regencyCount} Kab/Kota
                     </span>
                     <span
-                      className={`shrink-0 rounded-md border border-[#064E3B]/16 px-1.5 py-0.5 text-[11px] font-semibold dark:border-[#A7F3D0]/20 ${
+                      className={`shrink-0 text-[11px] font-semibold ${
                         isActiveRegion
-                          ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#047857] dark:text-white'
-                          : active
-                            ? 'bg-white text-[#172B25] dark:bg-[#0E2720] dark:text-[#EAF4F1]'
-                            : 'bg-[#F8FAF8] text-[#3F5951] dark:bg-[#123128] dark:text-[#B4CDC6]'
+                          ? 'text-[#047857] dark:text-[#6EE7B7]'
+                          : 'text-[#3F5951]/75 dark:text-[#B4CDC6]/75'
                       }`}
                     >
-                      {isActiveRegion ? 'Aktif' : 'Belum aktif'}
+                      {isActiveRegion ? 'Aktif' : 'Siap'}
                     </span>
                   </div>
                   <p className="mt-1 text-sm font-bold leading-tight">{prov.name}</p>
@@ -1252,7 +1347,7 @@ export function KalimantanMapDirectoryView({
                 setMapResetTick((t) => t + 1);
               }}
               className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
-              title="Reset tampilan ke seluruh Pulau Kalimantan"
+              title="Reset tampilan ke seluruh Indonesia"
             >
               <RotateCcw className="h-3 w-3" /> Reset
             </button>
@@ -1290,7 +1385,7 @@ export function KalimantanMapDirectoryView({
                 <GoogleMap
                   mapId="DEMO_MAP_ID"
                   internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-                  defaultCenter={KALIMANTAN_CENTER}
+                  defaultCenter={INDONESIA_CENTER}
                   defaultZoom={5}
                   mapTypeId={mapType}
                   gestureHandling="greedy"
@@ -1308,7 +1403,7 @@ export function KalimantanMapDirectoryView({
 
                   {/* Province / Area Centroid Markers when zoomed out */}
                   {!selectedProvinceId &&
-                    KALIMANTAN_PROVINCES.map((prov) => {
+                    visibleProvinces.map((prov) => {
                       const stat = provinceStats.find((s) => s.id === prov.id);
                       const count =
                         (stat?.availableMaterialCount ?? 0) +
@@ -1583,7 +1678,7 @@ export function KalimantanMapDirectoryView({
               Direktori Layanan Pengolahan Material
             </h2>
             <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-              Cari bank sampah, pusat daur ulang, jasa perbaikan, upcycling, hingga pengangkutan material di seluruh Kalimantan.
+              Cari bank sampah, pusat daur ulang, jasa perbaikan, upcycling, hingga pengangkutan material di seluruh Indonesia.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -1614,7 +1709,7 @@ export function KalimantanMapDirectoryView({
             value={directorySearch}
             onFocus={() => autoSuggestions.length > 0 && setAutoOpen(true)}
             onChange={(e) => setDirectorySearch(e.target.value)}
-            placeholder="Cari fasilitas, kota/kabupaten, kecamatan, atau jenis material (mis. plastik, Samarinda, bank sampah)..."
+            placeholder="Cari fasilitas, kota/kabupaten, kecamatan, atau jenis material (mis. plastik, Surabaya, Bandung, bank sampah)..."
             className="sl-input w-full rounded-xl bg-[#F8FAF8] py-2.5 pr-10 pl-10 text-sm font-medium text-[#172B25] placeholder:text-[#6B7280] focus:bg-white focus:outline-none dark:bg-[#123128] dark:text-[#EAF4F1] dark:placeholder:text-[#8FB4A9] dark:focus:bg-[#0E2720]"
           />
           {autoBusy ? (
@@ -1691,8 +1786,8 @@ export function KalimantanMapDirectoryView({
                 onChange={(e) => handleSelectProvince(e.target.value)}
                 className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
               >
-                <option value="">Seluruh Pulau Kalimantan</option>
-                {KALIMANTAN_PROVINCES.map((p) => (
+                <option value="">Seluruh Indonesia (38 Provinsi)</option>
+                {INDONESIA_PROVINCES.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
@@ -1854,6 +1949,18 @@ export function KalimantanMapDirectoryView({
               />
             ))}
           </div>
+        ) : loadError ? (
+          <div className="flex flex-col items-center gap-3 rounded-3xl border border-[#D12C4A]/25 bg-white px-6 py-8 text-center dark:border-[#FDA4AF]/20 dark:bg-[#0E2720]">
+            <p className="text-sm font-semibold text-[#A11D38] dark:text-[#FECDD3]">{loadError}</p>
+            <button
+              type="button"
+              onClick={loadData}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Muat Ulang Direktori
+            </button>
+          </div>
         ) : directoryItems.length === 0 ? (
           <div className="flex flex-col items-center gap-4 rounded-3xl border border-dashed border-[#047857]/30 bg-[#ECFDF5]/45 px-6 py-10 text-center dark:border-[#A7F3D0]/20 dark:bg-[#123128]/60">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#047857] dark:bg-[#0E2720] dark:text-[#6EE7B7]">
@@ -1988,7 +2095,7 @@ export function KalimantanMapDirectoryView({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="sl-bento-card sl-drawer-in max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white dark:bg-[#0E2720]"
+            className="sl-modal-surface sl-drawer-in max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl bg-white dark:bg-[#0E2720]"
           >
             <div className="relative h-48 border-b border-[#064E3B]/10 bg-[#ECFDF5] dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
               {selectedFacility.photoUrl ? (
@@ -2104,11 +2211,13 @@ export function KalimantanMapDirectoryView({
           className="fixed inset-0 z-[75] flex items-center justify-center bg-[#022C22]/55 p-3 sm:p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          onClick={() => setShowSubmitModal(false)}
+          onClick={() => {
+            if (!submitting) setShowSubmitModal(false);
+          }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="sl-bento-card sl-drawer-in max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-5 sm:p-6 dark:bg-[#0E2720]"
+            className="sl-modal-surface sl-drawer-in max-h-[92dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-6 dark:bg-[#0E2720]"
           >
             <div className="mb-4 flex items-center justify-between gap-2">
               <div>
@@ -2211,7 +2320,7 @@ export function KalimantanMapDirectoryView({
                 onChange={setFormLoc}
                 required
                 label="Lokasi Resmi Fasilitas"
-                helperText="Gunakan lokasi fasilitas publik nyata di Pulau Kalimantan."
+                helperText="Gunakan lokasi fasilitas publik nyata di seluruh 38 provinsi Indonesia."
               />
 
               <div className="space-y-1">

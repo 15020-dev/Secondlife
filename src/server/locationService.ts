@@ -12,6 +12,7 @@ import {
 import {
   cleanRegionName,
   formatPublicAreaLabel,
+  INDONESIA_PROVINCES,
   normalizeRegionSearchTerm,
 } from '../shared/locationUtils.ts';
 
@@ -97,7 +98,7 @@ export function legacyLocationKeyFromRegencyName(name: string): string {
   if (lower.includes('balikpapan')) return 'balikpapan';
   return cleanRegionName(name)
     .toLowerCase()
-    .replace(/^(kota|kabupaten)\s+/i, '')
+    .replace(/^(kota|kabupaten|kab\.)\s+/i, '')
     .trim();
 }
 
@@ -113,29 +114,63 @@ export async function resolveAndValidateHierarchy(input: {
   const districtId = input.districtId?.trim() || '';
   const villageId = input.villageId?.trim() || '';
 
-  // Support legacy 'samarinda' / 'balikpapan' or region name passed via legacyLocation
+  // Support any official Indonesian code or city/province name passed via legacyLocation
   if (!regencyId && input.legacyLocation) {
-    const clean = normalizeRegionSearchTerm(input.legacyLocation);
-    if (/^6[1-5]\.\d{2}$/.test(clean)) {
+    const rawTrim = input.legacyLocation.trim();
+    const clean = normalizeRegionSearchTerm(rawTrim);
+    if (/^\d{2}\.\d{2}$/.test(clean)) {
       regencyId = clean;
-    } else if (/^6[1-5]$/.test(clean)) {
+    } else if (/^\d{2}$/.test(clean)) {
       provinceId = clean;
-    } else if (clean.includes('samarinda')) {
-      regencyId = '64.72';
-    } else if (clean.includes('balikpapan')) {
-      regencyId = '64.71';
-    } else if (clean) {
+    } else if (
+      clean &&
+      !['semua', 'indonesia', 'all_indonesia', 'seluruh indonesia', 'all_kalimantan'].includes(clean)
+    ) {
       const cache = await getRegionDirectoryCache();
-      const hitReg = cache.regencies.find(
-        (r) =>
-          normalizeRegionSearchTerm(r.name) === clean ||
-          normalizeRegionSearchTerm(r.name.replace(/^(kota|kabupaten)\s+/i, '')) === clean ||
-          (r.capital && normalizeRegionSearchTerm(r.capital) === clean),
-      );
+      const wantsKab = /^kabupaten\b|^kab\.?\b/i.test(rawTrim);
+      const wantsKota = /^kota\b/i.test(rawTrim);
+
+      const candidates = cache.regencies.filter((r) => {
+        const rFull = normalizeRegionSearchTerm(r.name);
+        const rShort = normalizeRegionSearchTerm(r.name.replace(/^(kota|kabupaten)\s+/i, ''));
+        const rCap = r.capital ? normalizeRegionSearchTerm(r.capital) : '';
+        return rFull === clean || rShort === clean || (rCap && rCap === clean);
+      });
+
+      const hitReg =
+        candidates.find((r) => (wantsKab ? r.type === 'kabupaten' : wantsKota ? r.type === 'kota' : r.type === 'kota')) ||
+        candidates[0];
+
       if (hitReg) {
         regencyId = hitReg.id;
         provinceId = hitReg.provinceId;
+      } else {
+        const hitProv =
+          cache.provinces.find((p) => normalizeRegionSearchTerm(p.name) === clean) ||
+          INDONESIA_PROVINCES.find(
+            (p) =>
+              normalizeRegionSearchTerm(p.name) === clean ||
+              p.aliases.some((a) => normalizeRegionSearchTerm(a) === clean),
+          );
+        if (hitProv) {
+          provinceId = hitProv.id;
+        }
       }
+    }
+  }
+
+  // If only provinceId was given without regencyId/districtId/villageId, pick its capital regency cleanly
+  if (provinceId && !regencyId && !districtId && !villageId) {
+    const cache = await getRegionDirectoryCache();
+    const provInfo = INDONESIA_PROVINCES.find((p) => p.id === provinceId);
+    const capNorm = provInfo?.capital ? normalizeRegionSearchTerm(provInfo.capital) : '';
+    const provRegs = cache.regencies.filter((r) => r.provinceId === provinceId);
+    const defaultReg =
+      provRegs.find((r) => capNorm && normalizeRegionSearchTerm(r.name).includes(capNorm)) ||
+      provRegs.find((r) => r.type === 'kota') ||
+      provRegs[0];
+    if (defaultReg) {
+      regencyId = defaultReg.id;
     }
   }
 
@@ -144,7 +179,7 @@ export async function resolveAndValidateHierarchy(input: {
   if (villageId) {
     [villRow] = await db.select().from(villages).where(eq(villages.id, villageId)).limit(1);
     if (!villRow) {
-      throw new Error('Desa/kelurahan yang dipilih tidak ditemukan dalam data resmi Kalimantan.');
+      throw new Error('Desa/kelurahan yang dipilih tidak ditemukan dalam data resmi Indonesia.');
     }
     if (districtId && villRow.districtId !== districtId) {
       throw new Error('Desa/kelurahan tidak sesuai dengan kecamatan yang dipilih.');
@@ -166,7 +201,7 @@ export async function resolveAndValidateHierarchy(input: {
       .where(eq(districts.id, effectiveDistrictId))
       .limit(1);
     if (!distRow) {
-      throw new Error('Kecamatan yang dipilih tidak ditemukan dalam data resmi Kalimantan.');
+      throw new Error('Kecamatan yang dipilih tidak ditemukan dalam data resmi Indonesia.');
     }
     if (regencyId && distRow.regencyId !== regencyId) {
       throw new Error('Kecamatan tidak sesuai dengan kabupaten/kota yang dipilih.');
@@ -185,7 +220,7 @@ export async function resolveAndValidateHierarchy(input: {
     .where(eq(regencies.id, effectiveRegencyId))
     .limit(1);
   if (!regRow) {
-    throw new Error('Kabupaten/kota yang dipilih tidak ditemukan dalam data resmi Kalimantan.');
+    throw new Error('Kabupaten/kota yang dipilih tidak ditemukan dalam data resmi Indonesia.');
   }
   if (provinceId && regRow.provinceId !== provinceId) {
     throw new Error('Kabupaten/kota tidak sesuai dengan provinsi yang dipilih.');
@@ -197,7 +232,7 @@ export async function resolveAndValidateHierarchy(input: {
     .where(eq(provinces.id, regRow.provinceId))
     .limit(1);
   if (!provRow) {
-    throw new Error('Provinsi tidak ditemukan dalam data resmi Kalimantan.');
+    throw new Error('Provinsi tidak ditemukan dalam data resmi Indonesia.');
   }
 
   const provName = cleanRegionName(provRow.name);
@@ -311,8 +346,14 @@ export async function upsertMaterialLocationRecord(
     });
 }
 
-export interface ParsedKalimantanIntent {
-  scope: 'all_kalimantan' | 'province' | 'regency' | 'multi_regency' | 'unspecified';
+export interface ParsedIndonesianIntent {
+  scope:
+    | 'all_indonesia'
+    | 'all_kalimantan'
+    | 'province'
+    | 'regency'
+    | 'multi_regency'
+    | 'unspecified';
   provinceIds: string[];
   regencyIds: string[];
   matchedLabels: string[];
@@ -320,13 +361,20 @@ export interface ParsedKalimantanIntent {
   isComparisonQuery: boolean;
 }
 
+export type ParsedKalimantanIntent = ParsedIndonesianIntent;
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * Dynamic DB-backed resolver for natural-language Indonesian prompts covering
- * all 5 provinces and all 56 official kabupaten/kota of Pulau Kalimantan.
+ * all 38 provinces and all 514 official kabupaten/kota across Indonesia.
  */
-export async function parseKalimantanLocationsFromText(
+export async function parseIndonesianLocationsFromText(
   rawText: string,
-): Promise<ParsedKalimantanIntent> {
+): Promise<ParsedIndonesianIntent> {
+  const rawLower = (rawText || '').trim().toLowerCase();
   const lower = normalizeRegionSearchTerm(rawText || '');
   const cache = await getRegionDirectoryCache();
 
@@ -335,13 +383,24 @@ export async function parseKalimantanLocationsFromText(
   const isComparisonQuery = /\b(bandingkan|perbandingan|vs|dibanding|antara)\b/.test(lower);
 
   if (
-    /\b(seluruh kalimantan|semua kalimantan|semua provinsi|pulau kalimantan|semua lokasi|se-?kalimantan)\b/.test(
+    /\b(seluruh indonesia|semua indonesia|se-?indonesia|nusantara|semua provinsi|semua wilayah|semua lokasi|semua kota)\b/.test(
       lower,
     )
   ) {
     return {
-      scope: 'all_kalimantan',
+      scope: 'all_indonesia',
       provinceIds: cache.provinces.map((p) => p.id),
+      regencyIds: [],
+      matchedLabels: ['Seluruh Indonesia'],
+      isNearbyQuery,
+      isComparisonQuery,
+    };
+  }
+
+  if (/\b(seluruh kalimantan|semua kalimantan|pulau kalimantan|se-?kalimantan)\b/.test(lower)) {
+    return {
+      scope: 'all_kalimantan',
+      provinceIds: ['61', '62', '63', '64', '65'],
       regencyIds: [],
       matchedLabels: ['Seluruh Pulau Kalimantan'],
       isNearbyQuery,
@@ -351,34 +410,64 @@ export async function parseKalimantanLocationsFromText(
 
   const regencyHits: CachedRegency[] = [];
   const regencySeen = new Set<string>();
-  // Match longer names first to avoid e.g. "banjar" swallowing "banjarmasin" or "banjarbaru"
+  const matchedBaseNames = new Set<string>();
+
+  // Match longer full names first to avoid e.g. "bandung" swallowing "bandung barat",
+  // "tangerang" swallowing "tangerang selatan", or "banjar" swallowing "banjarmasin".
   const sortedRegs = [...cache.regencies].sort((a, b) => b.name.length - a.name.length);
   for (const r of sortedRegs) {
     const shortName = normalizeRegionSearchTerm(r.name.replace(/^(kota|kabupaten)\s+/i, ''));
     const fullNorm = normalizeRegionSearchTerm(r.name);
     const capitalNorm = r.capital ? normalizeRegionSearchTerm(r.capital) : '';
 
-    // Avoid overly generic short matches colliding with substring of longer city names
-    const escapedShort = shortName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const escapedFull = fullNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const matchFull = new RegExp(`\\b${escapedFull}\\b`).test(lower);
-    const matchShort = shortName.length >= 4 && new RegExp(`\\b${escapedShort}\\b`).test(lower);
+    // Special guards for ambiguous common Indonesian nouns
+    if (shortName === 'batu') {
+      if (!/\b(?:kota\s+batu|di\s+batu|batu\s+jawa\s+timur|batu\s+malang)\b/.test(lower)) continue;
+    }
+    if (shortName === 'buru') {
+      if (!/\b(?:kabupaten\s+buru|pulau\s+buru|di\s+buru)\b/.test(lower)) continue;
+    }
+    if (shortName === 'banjar' && (lower.includes('banjarmasin') || lower.includes('banjarbaru') || lower.includes('banjarnegara'))) {
+      if (!/\bkabupaten\s+banjar\b|\bkab\.?\s*banjar\b|\bkota\s+banjar\b/.test(lower)) continue;
+    }
+    if (shortName === 'paser' && lower.includes('penajam paser utara')) {
+      if (!/\bkabupaten\s+paser\b|\bkab\.?\s*paser\b/.test(lower)) continue;
+    }
+
+    const matchFull = new RegExp(`\\b${escapeRegex(fullNorm)}\\b`).test(lower);
+    const matchShort = shortName.length >= 4 && new RegExp(`\\b${escapeRegex(shortName)}\\b`).test(lower);
     const matchCapital =
       capitalNorm.length >= 5 &&
-      new RegExp(`\\b${capitalNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(lower);
+      new RegExp(`\\b${escapeRegex(capitalNorm)}\\b`).test(lower);
+
+    // If a longer prefix/suffix variant already matched (e.g. "bandung barat", "tangerang selatan", "jakarta selatan"),
+    // skip bare "bandung"/"tangerang" UNLESS text explicitly says "kota bandung" or another occurrence.
+    if (
+      !matchFull &&
+      ((shortName === 'bandung' && matchedBaseNames.has('bandung barat') && !/\b(?:kota|kabupaten)\s+bandung\b/.test(lower)) ||
+        (shortName === 'tangerang' && matchedBaseNames.has('tangerang selatan') && !/\b(?:kota|kabupaten)\s+tangerang\b/.test(lower)) ||
+        (shortName === 'bekasi' && matchedBaseNames.has('kota bekasi') && /\bkota\s+bekasi\b/.test(lower)) ||
+        (shortName === 'malang' && /\bkota\s+malang\b/.test(lower) && r.type !== 'kota') ||
+        (shortName === 'malang' && /\bkabupaten\s+malang\b/.test(lower) && r.type !== 'kabupaten'))
+    ) {
+      continue;
+    }
+
+    // If text explicitly qualified "Kota X" or "Kabupaten X", respect exact type when another type shares the short name
+    const explicitKota = new RegExp(`\\bkota\\s+${escapeRegex(shortName)}\\b`).test(lower);
+    const explicitKab = new RegExp(`\\bkabupaten\\s+${escapeRegex(shortName)}\\b`).test(lower);
+    if (explicitKota && !explicitKab && r.type !== 'kota') continue;
+    if (explicitKab && !explicitKota && r.type !== 'kabupaten') continue;
+
+    // Avoid matching Kota Yogyakarta alone if user wrote general "jogja" / "yogyakarta" without "kota yogyakarta"
+    if (r.id === '34.71' && !explicitKota && /\b(?:jogja|yogyakarta|diy)\b/.test(rawLower)) {
+      continue;
+    }
 
     if ((matchFull || matchShort || matchCapital) && !regencySeen.has(r.id)) {
-      // Special guard: "banjar" only counts if neither "banjarmasin" nor "banjarbaru" matched at the exact word
-      if (shortName === 'banjar' && (lower.includes('banjarmasin') || lower.includes('banjarbaru'))) {
-        if (!/\bkabupaten\s+banjar\b|\bkab\.?\s*banjar\b/.test(lower)) continue;
-      }
-      // Special guard: "kutai" requires full name
-      if (shortName === 'paser' && lower.includes('penajam paser utara')) {
-        if (!/\bkabupaten\s+paser\b|\bkab\.?\s*paser\b/.test(lower)) continue;
-      }
-      // Special guard: "barito" etc. already full names (e.g. "barito utara"), safe
       regencySeen.add(r.id);
       regencyHits.push(r);
+      matchedBaseNames.add(shortName);
     }
   }
 
@@ -386,32 +475,68 @@ export async function parseKalimantanLocationsFromText(
   const provSeen = new Set<string>();
   for (const p of cache.provinces) {
     const pNorm = normalizeRegionSearchTerm(p.name);
-    if (new RegExp(`\\b${pNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(lower)) {
+    const meta = INDONESIA_PROVINCES.find((ip) => ip.id === p.id);
+    const nameHit = new RegExp(`\\b${escapeRegex(pNorm)}\\b`).test(lower);
+    const rawJakartaHit = p.id === '31' && /\bjakarta\b/.test(rawLower) && !regencyHits.some((r) => r.provinceId === '31');
+    const rawBaliHit = p.id === '51' && /\bbali\b/.test(rawLower);
+    const rawJogjaHit = p.id === '34' && /\b(?:jogja|jogjakarta|yogyakarta|diy)\b/.test(rawLower) && !regencyHits.some((r) => r.id === '34.71');
+    const aliasHit = Boolean(
+      meta &&
+        meta.aliases.some((alias) => {
+          const a = alias.toLowerCase();
+          // Don't let capital city alias (e.g. 'surabaya', 'bandung', 'medan') promote a city query into whole-province unless province word is matched
+          const cap = meta.capital.toLowerCase();
+          if (a === cap && regencyHits.some((r) => r.provinceId === p.id)) return false;
+          return new RegExp(`\\b${escapeRegex(a)}\\b`).test(rawLower);
+        }),
+    );
+
+    if ((nameHit || rawJakartaHit || rawBaliHit || rawJogjaHit || aliasHit) && !provSeen.has(p.id)) {
       provSeen.add(p.id);
       provHits.push(p);
     }
   }
 
-  if (regencyHits.length >= 2) {
+  const distinctRegencyGroups = Array.from(
+    new Set(regencyHits.map((r) => normalizeRegionSearchTerm(r.name.replace(/^(kota|kabupaten)\s+/i, '')))),
+  );
+
+  // Multiple distinct cities (e.g. Surabaya & Denpasar / Bandung) or explicit province + city cross-region search
+  if (distinctRegencyGroups.length >= 2 || (distinctRegencyGroups.length >= 1 && provHits.some((p) => !regencyHits.some((r) => r.provinceId === p.id)))) {
+    const regLabels = distinctRegencyGroups.map((base) => {
+      const groupRegs = regencyHits.filter(
+        (r) => normalizeRegionSearchTerm(r.name.replace(/^(kota|kabupaten)\s+/i, '')) === base,
+      );
+      return groupRegs.length === 1 ? groupRegs[0].name : `${cleanRegionName(base)} (Kota/Kabupaten)`;
+    });
+    const extraProvLabels = provHits
+      .filter((p) => !regencyHits.some((r) => r.provinceId === p.id))
+      .map((p) => p.name);
+
     return {
       scope: 'multi_regency',
       provinceIds: Array.from(new Set([...provHits.map((p) => p.id), ...regencyHits.map((r) => r.provinceId)])),
       regencyIds: regencyHits.map((r) => r.id),
-      matchedLabels: regencyHits.map((r) => r.name),
+      matchedLabels: [...regLabels, ...extraProvLabels],
       isNearbyQuery,
       isComparisonQuery,
     };
   }
-  if (regencyHits.length === 1) {
+
+  if (regencyHits.length >= 1) {
     return {
       scope: 'regency',
-      provinceIds: [regencyHits[0].provinceId],
-      regencyIds: [regencyHits[0].id],
-      matchedLabels: [regencyHits[0].name],
+      provinceIds: Array.from(new Set(regencyHits.map((r) => r.provinceId))),
+      regencyIds: regencyHits.map((r) => r.id),
+      matchedLabels:
+        regencyHits.length === 1
+          ? [regencyHits[0].name]
+          : [formatPublicAreaLabel({ regencyName: regencyHits[0].name.replace(/^(Kota|Kabupaten)\s+/i, '') })],
       isNearbyQuery,
       isComparisonQuery,
     };
   }
+
   if (provHits.length >= 1) {
     return {
       scope: 'province',
@@ -432,6 +557,8 @@ export async function parseKalimantanLocationsFromText(
     isComparisonQuery,
   };
 }
+
+export const parseKalimantanLocationsFromText = parseIndonesianLocationsFromText;
 
 export async function getUserPrivateCoordinates(userId: number): Promise<{
   latitude: number;

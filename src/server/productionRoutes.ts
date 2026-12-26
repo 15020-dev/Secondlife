@@ -1133,7 +1133,7 @@ productionRouter.get('/api/messages/conversations', resolveUserContext, requireV
         ...c,
         otherUserName: uMap.get(c.otherUserId)?.name || 'Pengguna SECOND LIFE',
         otherUserOrg: uMap.get(c.otherUserId)?.organization || '',
-        otherUserLocation: uMap.get(c.otherUserId)?.location || 'samarinda',
+        otherUserLocation: uMap.get(c.otherUserId)?.location || '',
         materialName: c.materialId ? mMap.get(c.materialId)?.name || '' : '',
         listingGroup: c.materialId ? mMap.get(c.materialId)?.listingGroup || 'ITEMS' : 'ITEMS',
       })),

@@ -183,7 +183,7 @@ export function IdentitySection({
                 onClick={onJumpToLocation}
                 className="text-xs font-semibold text-[#6EE7B7] underline-offset-4 hover:underline"
               >
-                Sesuaikan wilayah Kalimantan lengkap di Bab 06 →
+                Sesuaikan wilayah Indonesia lengkap di Bab 06 →
               </button>
             </div>
           </div>
@@ -362,7 +362,7 @@ const CATEGORY_SHOWCASE: Array<{
     key: 'SERVICE',
     title: 'Repair & Service',
     editorialTag: '03 · Keahlian Lokal',
-    description: 'Penjahit, bengkel perbaikan, upcycling, dan mitra pengolahan di Kalimantan.',
+    description: 'Penjahit, bengkel perbaikan, upcycling, dan mitra pengolahan di seluruh Indonesia.',
   },
 ];
 
@@ -465,7 +465,7 @@ export function PersonalizationSection({
         </div>
       </div>
 
-      {/* 2. Asymmetric Split: Preferred Kalimantan Scope + Language, Date Format & Interface Density */}
+      {/* 2. Asymmetric Split: Preferred Indonesia Scope + Language, Date Format & Interface Density */}
       <div className="grid gap-8 border-t border-[#064E3B]/12 pt-8 lg:grid-cols-12 dark:border-[#A7F3D0]/12">
         <div className="space-y-4 lg:col-span-5">
           <div>
@@ -481,14 +481,14 @@ export function PersonalizationSection({
             onChange={(e) => setAppPrefs((p) => ({ ...p, preferredLocation: e.target.value }))}
             className="w-full rounded-2xl border border-[#064E3B]/20 bg-white px-4 py-3 text-sm font-semibold text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
           >
-            <optgroup label="Pulau & 5 Provinsi Kalimantan">
+            <optgroup label="Seluruh Indonesia &amp; 38 Provinsi">
               {LOCATION_FILTER_OPTIONS.map((loc) => (
                 <option key={loc.value} value={loc.value}>
                   {loc.label}
                 </option>
               ))}
             </optgroup>
-            <optgroup label="Kota Utama Kalimantan">
+            <optgroup label="Kota &amp; Hub Utama Indonesia">
               {LOCATION_OPTIONS.map((loc) => (
                 <option key={loc.value} value={loc.value}>
                   {loc.fullLabel}

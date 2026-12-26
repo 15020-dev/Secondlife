@@ -124,7 +124,7 @@ smartMaterialRouter.post(
       }
 
       const loc: SupportedLocation =
-        d.location || (normalizeLocation(user.location) ?? 'samarinda');
+        d.location || user.regencyId || normalizeLocation(user.location) || 'semua';
 
       const result = await analyze_material({
         method: d.method as AnalysisMethod,
@@ -403,7 +403,7 @@ smartMaterialRouter.post(
           sizeNote: item.sizeNote,
           quantity: item.quantity,
           unit: item.unit,
-          location: (normalizeLocation(item.location) || 'samarinda') as SupportedLocation,
+          location: (normalizeLocation(item.location) || 'semua') as SupportedLocation,
         },
         excludeUserId: user.id,
       });
@@ -591,7 +591,9 @@ smartMaterialRouter.post(
           condition: item.condition || 'Baik',
           cleanliness: item.cleanliness || 'Belum dikonfirmasi',
           qualityGrade: item.sortingClass === 'REUSABLE' ? 'A' : item.sortingClass === 'REPAIRABLE' ? 'B' : 'C',
-          location: normalizeLocation(item.location) || 'samarinda',
+          location: normalizeLocation(item.location) || user.regencyId || normalizeLocation(user.location) || 'indonesia',
+          provinceId: user.provinceId ?? null,
+          regencyId: user.regencyId ?? null,
           imageUrl: item.imageUrl || '',
           verificationStatus:
             item.sortingClass === 'NEEDS_VERIFICATION' ? 'Belum Diverifikasi' : 'Identifikasi Awal AI',

@@ -171,7 +171,7 @@ export function CategoryView({
           <h1 className="sl-h1 text-[#064E3B] dark:text-[#ECFDF5]">
             {meta.title}
           </h1>
-          <p className="max-w-xl text-sm font-medium leading-relaxed text-[#3F5951] sm:text-base">
+          <p className="max-w-xl text-sm font-medium leading-relaxed text-[#3F5951] sm:text-base dark:text-[#B4CDC6]">
             {meta.description}
           </p>
           <div className="pt-1">

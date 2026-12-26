@@ -202,6 +202,12 @@ export function DashboardShell({
   }, []);
 
   React.useEffect(() => {
+    setExploreOpen(false);
+    setProfileOpen(false);
+    setDrawerOpen(false);
+  }, [activeTab, selectedGroup]);
+
+  React.useEffect(() => {
     if (!drawerOpen && !exploreOpen && !profileOpen && !logoutConfirmOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -268,7 +274,7 @@ export function DashboardShell({
 
   const locationLabel =
     activeLocation === 'semua'
-      ? 'Samarinda, Kalimantan Timur'
+      ? 'Seluruh Indonesia'
       : formatLocationLabel(activeLocation);
 
   const userInitial = user?.name
@@ -427,8 +433,8 @@ export function DashboardShell({
                         onClick: () => handleGroupNav('SERVICE'),
                       },
                       {
-                        label: 'Peta Kalimantan',
-                        desc: 'Jaringan sumber daya lima provinsi',
+                        label: 'Peta Indonesia',
+                        desc: 'Jaringan sumber daya 38 provinsi',
                         icon: MapPin,
                         onClick: () => handleNav('map'),
                       },
@@ -533,6 +539,7 @@ export function DashboardShell({
                 if (!user) {
                   onOpenAuth();
                 } else {
+                  setExploreOpen(false);
                   setProfileOpen((v) => !v);
                 }
               }}

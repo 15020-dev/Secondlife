@@ -37,7 +37,7 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
   },
   {
     name: 'filter_by_location',
-    description: 'Membatasi hasil berdasarkan hierarki Pulau Kalimantan (Provinsi, Kabupaten/Kota, Kecamatan).',
+    description: 'Menyaring hasil berdasarkan wilayah resmi Indonesia (Provinsi, Kabupaten/Kota, Kecamatan).',
     mutating: false,
     requiresApproval: false,
   },
@@ -157,7 +157,7 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
   },
   {
     name: 'search_material_needs',
-    description: 'Mencari kebutuhan pengguna nyata di seluruh 5 provinsi Pulau Kalimantan.',
+    description: 'Mencari kebutuhan pengguna nyata di seluruh 38 provinsi Indonesia.',
     mutating: false,
     requiresApproval: false,
   },
@@ -219,9 +219,11 @@ export async function match_materials(params: {
   const rawLoc = (params.location || 'semua').trim().toLowerCase();
   const candidates: MaterialCandidate[] = rows
     .filter((r) => {
-      if (!rawLoc || rawLoc === 'semua' || rawLoc === 'all_kalimantan') return true;
-      if (/^6[1-5]$/.test(rawLoc)) return r.provinceId === rawLoc;
-      if (/^6[1-5]\.\d{2}$/.test(rawLoc)) return r.regencyId === rawLoc;
+      if (!rawLoc || rawLoc === 'semua' || rawLoc === 'indonesia' || rawLoc === 'all_indonesia' || rawLoc === 'all_kalimantan') {
+        return true;
+      }
+      if (/^\d{2}$/.test(rawLoc)) return r.provinceId === rawLoc;
+      if (/^\d{2}\.\d{2}$/.test(rawLoc)) return r.regencyId === rawLoc;
       return normalizeLocation(r.location) === normalizeLocation(rawLoc);
     })
     .map((r) => ({
@@ -241,7 +243,7 @@ export async function match_materials(params: {
       preferredColor: 'Bebas',
       requiredCondition: 'Baik',
       minimumQuality: 'C',
-      locationPreference: rawLoc === 'semua' ? 'all_kalimantan' : params.location,
+      locationPreference: rawLoc === 'semua' ? 'all_indonesia' : params.location,
     },
     candidates,
   );

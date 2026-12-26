@@ -33,7 +33,7 @@ import { ChapterHeader, EditorialSwitch, SETTINGS_CHAPTERS } from './SettingsSha
 const FAQ_ITEMS = [
   {
     q: 'Wilayah mana saja yang dilayani SECOND LIFE?',
-    a: 'SECOND LIFE mencakup seluruh 5 provinsi di Pulau Kalimantan (Kalimantan Barat, Kalimantan Tengah, Kalimantan Selatan, Kalimantan Timur, dan Kalimantan Utara) dengan data resmi 56 kabupaten/kota.',
+    a: 'SECOND LIFE mencakup seluruh 38 provinsi di Indonesia dengan data resmi 514 kabupaten/kota, 7.285 kecamatan, dan 83.762 kelurahan/desa.',
   },
   {
     q: 'Apakah semua material atau barang harus gratis?',
@@ -149,13 +149,13 @@ export function LocationChapterSection({
       <ChapterHeader chapter={chapter} />
 
       <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
-        {/* Left: Official Kalimantan Hierarchy Form (7 cols) */}
+        {/* Left: Official Indonesia Hierarchy Form (7 cols) */}
         <form
           onSubmit={onSaveLocationProfile}
           className="space-y-5 rounded-[26px] border border-[#064E3B]/14 bg-white p-6 lg:col-span-7 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]"
         >
           <LocationPicker
-            label="Hierarki Wilayah Resmi Pulau Kalimantan"
+            label="Hierarki Wilayah Resmi Indonesia"
             value={{
               provinceId: profileForm.provinceId,
               regencyId: profileForm.regencyId,
@@ -174,13 +174,13 @@ export function LocationChapterSection({
                 regencyId: next.regencyId || '',
                 districtId: next.districtId || '',
                 villageId: next.villageId || '',
-                location: slug || next.provinceName || prev.location,
+                location: next.regencyId || next.provinceId || slug || next.provinceName || prev.location,
               }));
             }}
             showDistrict
             showVillage
             allowAutocomplete
-            helperText="Hanya 5 provinsi resmi Kalimantan (56 kab/kota). Publik hanya melihat hingga level kota/kabupaten."
+            helperText="Mencakup seluruh 38 provinsi & 514 kabupaten/kota resmi Indonesia. Publik hanya melihat hingga level kota/kabupaten."
           />
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#064E3B]/12 pt-4 dark:border-[#A7F3D0]/12">
@@ -367,7 +367,7 @@ export function AccessibilityHelpSection({
             Contoh Keterbacaan Langsung
           </span>
           <h3 className="font-serif-editorial text-2xl font-semibold text-[#064E3B] dark:text-white">
-            Sisa Kain Linen — Samarinda Ulu
+            Sisa Kain Linen — Studio Nusantara
           </h3>
           <p className="text-sm leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
             Aktifkan salah satu kontrol di sebelah kiri untuk merasakan perubahan ukuran teks, pengurangan animasi, ketajaman garis tepi, serta sorotan fokus tombol ini secara langsung.
@@ -598,7 +598,7 @@ export function AccountManagementSection({
 
       {/* Institutional Footer Links */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#064E3B]/12 pt-5 text-xs text-[#3F5951] dark:border-[#A7F3D0]/12 dark:text-[#9BBDB3]">
-        <span>SECOND LIFE · Platform Sirkular Ekologis Kalimantan</span>
+        <span>SECOND LIFE · Platform Sirkular Ekologis Indonesia</span>
         <div className="flex flex-wrap items-center gap-4 font-semibold">
           <button type="button" onClick={() => onOpenInfoModal('privacy')} className="hover:underline">
             Privasi

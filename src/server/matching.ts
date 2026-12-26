@@ -147,26 +147,33 @@ function scoreCategory(reqCat: string, matCat: string): { score: number; note?: 
 }
 
 function scoreLocation(reqLoc: string, matLoc: string): { score: number; note?: string } {
-  const r = normalize(reqLoc);
-  const m = normalize(matLoc);
-  if (!r || r === 'bebas' || r === 'semua' || r === 'semua lokasi') {
-    return { score: 10 };
-  }
-  const reqCity = r.includes('balikpapan') ? 'balikpapan' : r.includes('samarinda') ? 'samarinda' : r;
-  const matCity = m.includes('balikpapan') ? 'balikpapan' : m.includes('samarinda') ? 'samarinda' : m;
-  if (reqCity === matCity) {
-    return { score: 10 };
-  }
+  const r = normalize(reqLoc)
+    .replace(/^(kota|kabupaten|kab\.)\s+/i, '')
+    .trim();
+  const m = normalize(matLoc)
+    .replace(/^(kota|kabupaten|kab\.)\s+/i, '')
+    .trim();
   if (
-    (reqCity === 'samarinda' && matCity === 'balikpapan') ||
-    (reqCity === 'balikpapan' && matCity === 'samarinda')
+    !r ||
+    r === 'bebas' ||
+    r === 'semua' ||
+    r === 'semua lokasi' ||
+    r === 'indonesia' ||
+    r === 'all_indonesia' ||
+    r === 'all_kalimantan'
   ) {
-    return {
-      score: 6,
-      note: 'Berada di kota layanan sebelah (Samarinda ↔ Balikpapan) — pertimbangkan waktu & ongkos pengantaran.',
-    };
+    return { score: 10 };
   }
-  return { score: 0, note: 'Di luar wilayah layanan Samarinda dan Balikpapan.' };
+  if (!m) {
+    return { score: 5, note: 'Lokasi material belum terinci — konfirmasi penjemputan atau pengiriman langsung.' };
+  }
+  if (r === m || r.includes(m) || m.includes(r)) {
+    return { score: 10 };
+  }
+  return {
+    score: 5,
+    note: `Material berada di wilayah berbeda (${matLoc} vs ${reqLoc}) — koordinasikan ongkos kirim atau penjemputan lintas wilayah.`,
+  };
 }
 
 export function evaluateCompatibility(

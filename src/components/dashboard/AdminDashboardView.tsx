@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -43,6 +43,7 @@ interface AdminDashboardViewProps {
 export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProps) {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [stats, setStats] = useState<Record<string, number>>({});
   const [usersList, setUsersList] = useState<Array<{
     id: number;
@@ -137,78 +138,138 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
   const [catName, setCatName] = useState('');
   const [catDesc, setCatDesc] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [busyActionKey, setBusyActionKey] = useState<string | null>(null);
+  const [confirmDeleteItem, setConfirmDeleteItem] = useState<{ id: number; name: string } | null>(null);
+  const loadAbortRef = useRef<AbortController | null>(null);
 
   const loadTab = useCallback(async () => {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
     setLoading(true);
+    setLoadError(null);
     try {
-      const ov = await apiRequest<{ stats: Record<string, number> }>(session, '/api/admin/overview');
+      const ov = await apiRequest<{ stats: Record<string, number> }>(session, '/api/admin/overview', {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
       setStats(ov.stats);
 
       if (tab === 'users') {
-        const res = await apiRequest<{ users: typeof usersList }>(session, '/api/admin/users');
-        setUsersList(res.users);
+        const res = await apiRequest<{ users: typeof usersList }>(session, '/api/admin/users', {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setUsersList(res.users);
       } else if (tab === 'listings') {
-        const res = await apiRequest<{ listings: typeof listings }>(session, '/api/admin/listings');
-        setListings(res.listings);
+        const res = await apiRequest<{ listings: typeof listings }>(session, '/api/admin/listings', {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setListings(res.listings);
       } else if (tab === 'categories') {
-        const res = await apiRequest<{ categories: typeof categories }>(session, '/api/admin/categories');
-        setCategories(res.categories);
+        const res = await apiRequest<{ categories: typeof categories }>(session, '/api/admin/categories', {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setCategories(res.categories);
       } else if (tab === 'reports') {
-        const res = await apiRequest<{ reports: typeof reports }>(session, '/api/admin/reports');
-        setReports(res.reports);
+        const res = await apiRequest<{ reports: typeof reports }>(session, '/api/admin/reports', {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setReports(res.reports);
       } else if (tab === 'requests') {
-        const res = await apiRequest<{ directRequests: typeof directRequests }>(session, '/api/admin/requests');
-        setDirectRequests(res.directRequests);
+        const res = await apiRequest<{ directRequests: typeof directRequests }>(session, '/api/admin/requests', {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setDirectRequests(res.directRequests);
       } else if (tab === 'audit') {
-        const res = await apiRequest<{ logs: typeof auditLogs }>(session, '/api/admin/audit-logs');
-        setAuditLogs(res.logs);
+        const res = await apiRequest<{ logs: typeof auditLogs }>(session, '/api/admin/audit-logs', {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setAuditLogs(res.logs);
       } else if (tab === 'agent') {
-        const res = await apiRequest<{ logs: typeof agentLogs }>(session, '/api/admin/agent-logs');
-        setAgentLogs(res.logs);
+        const res = await apiRequest<{ logs: typeof agentLogs }>(session, '/api/admin/agent-logs', {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setAgentLogs(res.logs);
       } else if (tab === 'approvals') {
-        const res = await apiRequest<{ approvals: typeof agentApprovals }>(session, '/api/admin/approvals');
-        setAgentApprovals(res.approvals);
+        const res = await apiRequest<{ approvals: typeof agentApprovals }>(session, '/api/admin/approvals', {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setAgentApprovals(res.approvals);
       } else if (tab === 'deletions') {
-        const res = await apiRequest<{ requests: typeof deletionReqs }>(session, '/api/admin/deletion-requests');
-        setDeletionReqs(res.requests);
+        const res = await apiRequest<{ requests: typeof deletionReqs }>(session, '/api/admin/deletion-requests', {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setDeletionReqs(res.requests);
       }
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Belum bisa memuat data admin.', 'error');
+      if ((err instanceof Error && err.name === 'AbortError') || controller.signal.aborted) {
+        return;
+      }
+      const msg = err instanceof Error ? err.message : 'Belum bisa memuat data admin.';
+      setLoadError(msg);
+      onNotify(msg, 'error');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+      }
     }
   }, [session, tab, onNotify]);
 
   useEffect(() => {
     loadTab();
+    return () => {
+      loadAbortRef.current?.abort();
+    };
   }, [loadTab]);
 
+  useEffect(() => {
+    if (!confirmDeleteItem) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busyActionKey) {
+        setConfirmDeleteItem(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmDeleteItem, busyActionKey]);
+
   const toggleUserActive = async (id: number, current: boolean) => {
+    const key = `user-${id}`;
+    if (busyActionKey) return;
+    setBusyActionKey(key);
     try {
       await apiRequest(session, `/api/admin/users/${id}`, {
         method: 'PATCH',
         body: { isActive: !current },
       });
       onNotify(current ? 'Akun pengguna dinonaktifkan.' : 'Akun pengguna diaktifkan kembali.', 'success');
-      loadTab();
+      await loadTab();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal mengubah status pengguna.', 'error');
+    } finally {
+      setBusyActionKey(null);
     }
   };
 
   const deleteListing = async (id: number, name: string) => {
+    const key = `listing-${id}`;
+    if (busyActionKey) return;
+    setBusyActionKey(key);
     try {
       await apiRequest(session, `/api/admin/listings/${id}`, { method: 'DELETE' });
       onNotify(`Listing "${name}" dihapus.`, 'success');
-      loadTab();
+      setConfirmDeleteItem(null);
+      await loadTab();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal menghapus listing.', 'error');
+    } finally {
+      setBusyActionKey(null);
     }
   };
 
   const addCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!catName.trim()) return;
+    if (!catName.trim() || submitting) return;
     setSubmitting(true);
     try {
       await apiRequest(session, '/api/admin/categories', {
@@ -218,7 +279,7 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
       setCatName('');
       setCatDesc('');
       onNotify('Kategori baru berhasil ditambahkan.', 'success');
-      loadTab();
+      await loadTab();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal menambah kategori.', 'error');
     } finally {
@@ -227,31 +288,44 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
   };
 
   const toggleCategory = async (id: number, current: boolean) => {
+    const key = `cat-${id}`;
+    if (busyActionKey) return;
+    setBusyActionKey(key);
     try {
       await apiRequest(session, `/api/admin/categories/${id}`, {
         method: 'PATCH',
         body: { isActive: !current },
       });
-      loadTab();
+      await loadTab();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal memperbarui kategori.', 'error');
+    } finally {
+      setBusyActionKey(null);
     }
   };
 
   const updateReportStatus = async (id: number, status: 'resolved' | 'dismissed') => {
+    const key = `rep-${id}`;
+    if (busyActionKey) return;
+    setBusyActionKey(key);
     try {
       await apiRequest(session, `/api/admin/reports/${id}`, {
         method: 'PATCH',
         body: { status, adminNote: status === 'resolved' ? 'Sudah ditindaklanjuti admin.' : 'Tidak ditemukan pelanggaran.' },
       });
       onNotify('Status laporan diperbarui.', 'success');
-      loadTab();
+      await loadTab();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal memperbarui laporan.', 'error');
+    } finally {
+      setBusyActionKey(null);
     }
   };
 
   const decideDeletionRequest = async (id: number, status: 'approved' | 'rejected') => {
+    const key = `del-${id}`;
+    if (busyActionKey) return;
+    setBusyActionKey(key);
     try {
       await apiRequest(session, `/api/admin/deletion-requests/${id}`, {
         method: 'PATCH',
@@ -267,9 +341,11 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
         status === 'approved' ? 'Permintaan hapus akun disetujui (akun dinonaktifkan).' : 'Permintaan hapus akun ditolak.',
         'success',
       );
-      loadTab();
+      await loadTab();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal memproses permintaan hapus akun.', 'error');
+    } finally {
+      setBusyActionKey(null);
     }
   };
 
@@ -327,6 +403,17 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
 
       {loading ? (
         <ContextualSkeleton variant="dashboard" label="Memuat ringkasan admin..." />
+      ) : loadError ? (
+        <div className="sl-bento-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center dark:bg-[#0E2720]">
+          <p className="text-sm font-semibold text-[#B81D3B] dark:text-[#FDA4AF]">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => void loadTab()}
+            className="sl-btn-secondary min-h-[40px] rounded-xl px-4 text-xs font-bold"
+          >
+            Coba Lagi
+          </button>
+        </div>
       ) : (
         <>
           {tab === 'overview' && (
@@ -376,8 +463,9 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                       <td className="px-4 py-3">
                         <button
                           type="button"
+                          disabled={busyActionKey !== null}
                           onClick={() => toggleUserActive(u.id, u.isActive)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-[#FAF8F2] px-2.5 py-1 text-[11px] font-bold text-[#172B25] hover:bg-white dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#ECFDF5] dark:hover:bg-[#184035]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-[#FAF8F2] px-2.5 py-1 text-[11px] font-bold text-[#172B25] hover:bg-white disabled:opacity-50 dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#ECFDF5] dark:hover:bg-[#184035]"
                         >
                           {u.isActive ? <Ban className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />}
                           {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
@@ -417,8 +505,9 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                         <td className="px-4 py-3">
                           <button
                             type="button"
-                            onClick={() => deleteListing(item.id, item.name)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#D12C4A]/20 bg-[#FDE8EC] px-2.5 py-1 text-[11px] font-bold text-[#A11D38] dark:bg-[#3A161F] dark:text-[#FECDD3]"
+                            disabled={busyActionKey !== null}
+                            onClick={() => setConfirmDeleteItem({ id: item.id, name: item.name })}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#D12C4A]/20 bg-[#FDE8EC] px-2.5 py-1 text-[11px] font-bold text-[#A11D38] disabled:opacity-50 dark:bg-[#3A161F] dark:text-[#FECDD3]"
                           >
                             <Trash2 className="h-3.5 w-3.5" /> Hapus
                           </button>
@@ -477,8 +566,9 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                     </div>
                     <button
                       type="button"
+                      disabled={busyActionKey !== null}
                       onClick={() => toggleCategory(cat.id, cat.isActive)}
-                      className={`mt-2 rounded-lg border px-2.5 py-1 text-xs font-bold ${
+                      className={`mt-2 rounded-lg border px-2.5 py-1 text-xs font-bold disabled:opacity-50 ${
                         cat.isActive
                           ? 'border-[#064E3B]/15 bg-[#ECFDF5] text-[#064E3B] dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#A7F3D0]'
                           : 'border-[#D12C4A]/20 bg-[#FDE8EC] text-[#A11D38] dark:bg-[#3A161F] dark:text-[#FECDD3]'
@@ -514,15 +604,17 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                       <div className="flex gap-2">
                         <button
                           type="button"
+                          disabled={busyActionKey !== null}
                           onClick={() => updateReportStatus(rep.id, 'resolved')}
-                          className="sl-btn-primary rounded-lg px-3 py-1.5 text-xs font-bold"
+                          className="sl-btn-primary rounded-lg px-3 py-1.5 text-xs font-bold disabled:opacity-50"
                         >
                           Selesaikan
                         </button>
                         <button
                           type="button"
+                          disabled={busyActionKey !== null}
                           onClick={() => updateReportStatus(rep.id, 'dismissed')}
-                          className="sl-btn-secondary rounded-lg px-3 py-1.5 text-xs font-bold"
+                          className="sl-btn-secondary rounded-lg px-3 py-1.5 text-xs font-bold disabled:opacity-50"
                         >
                           Abaikan
                         </button>
@@ -676,15 +768,17 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                       <div className="flex gap-2">
                         <button
                           type="button"
+                          disabled={busyActionKey !== null}
                           onClick={() => decideDeletionRequest(d.id, 'approved')}
-                          className="rounded-lg bg-[#D12C4A] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#B91C3C]"
+                          className="rounded-lg bg-[#D12C4A] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#B91C3C] disabled:opacity-50"
                         >
                           Setujui Nonaktif
                         </button>
                         <button
                           type="button"
+                          disabled={busyActionKey !== null}
                           onClick={() => decideDeletionRequest(d.id, 'rejected')}
-                          className="sl-btn-secondary rounded-lg px-3 py-1.5 text-xs font-bold"
+                          className="sl-btn-secondary rounded-lg px-3 py-1.5 text-xs font-bold disabled:opacity-50"
                         >
                           Tolak
                         </button>
@@ -696,6 +790,47 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
             </div>
           )}
         </>
+      )}
+
+      {confirmDeleteItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-[6px]"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            if (!busyActionKey) setConfirmDeleteItem(null);
+          }}
+        >
+          <div
+            className="sl-modal-surface w-full max-w-sm space-y-4 rounded-2xl p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">
+              Hapus Listing?
+            </h3>
+            <p className="text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
+              Listing <strong>{confirmDeleteItem.name}</strong> akan dihapus permanen dari platform. Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={Boolean(busyActionKey)}
+                onClick={() => setConfirmDeleteItem(null)}
+                className="sl-btn-secondary min-h-[40px] rounded-xl px-4 text-xs font-bold disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(busyActionKey)}
+                onClick={() => void deleteListing(confirmDeleteItem.id, confirmDeleteItem.name)}
+                className="min-h-[40px] rounded-xl bg-[#D12C4A] px-4 text-xs font-bold text-white transition-colors hover:bg-[#A11D38] disabled:opacity-50"
+              >
+                {busyActionKey === `listing-${confirmDeleteItem.id}` ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

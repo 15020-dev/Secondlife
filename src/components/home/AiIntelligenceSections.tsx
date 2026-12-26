@@ -20,23 +20,23 @@ const AGENT_SCENARIOS = [
   {
     id: 'cotton',
     label: 'Kebutuhan Tekstil',
-    prompt: 'Carikan kain katun bersih warna lembut sekitar 5 kg di area Samarinda atau terdekat.',
-    attributes: ['Jenis: Katun', 'Warna: Lembut', 'Kondisi: Bersih', 'Jumlah: 5 kg', 'Lokasi: Samarinda'],
-    reasonNote: 'Memprioritaskan kesesuaian serat, kecukupan stok atau opsi kombinasi, serta jarak terdekat.',
+    prompt: 'Carikan kain katun bersih warna lembut sekitar 5 kg di area Surabaya atau Jawa Timur.',
+    attributes: ['Jenis: Katun', 'Warna: Lembut', 'Kondisi: Bersih', 'Jumlah: 5 kg', 'Wilayah: Surabaya / Jatim'],
+    reasonNote: 'Memprioritaskan kesesuaian serat, kecukupan stok atau opsi kombinasi, serta jarak wilayah.',
   },
   {
     id: 'organic',
     label: 'Sumber Organik',
-    prompt: 'Carikan bahan organik atau pangan layak olah yang tersedia untuk komunitas lokal.',
-    attributes: ['Kategori: Organic', 'Pemilahan: Layak / Kompos', 'Status: Tersedia', 'Prioritas: Terdekat'],
+    prompt: 'Carikan bahan organik atau pangan layak olah yang tersedia di Bandung atau Jawa Barat.',
+    attributes: ['Kategori: Organic', 'Pemilahan: Layak / Kompos', 'Status: Tersedia', 'Wilayah: Bandung / Jabar'],
     reasonNote: 'Membedakan kebutuhan pangan layak bagi dan bahan kompos agar penanganan tetap tepat.',
   },
   {
     id: 'service',
     label: 'Jasa & Upcycling',
-    prompt: 'Bantu temukan layanan upcycling atau perbaikan material kain di Kalimantan.',
-    attributes: ['Kategori: Service', 'Fokus: Upcycling', 'Wilayah: Kalimantan', 'Status: Aktif'],
-    reasonNote: 'Menghubungkan jenis material yang perlu diolah dengan penyedia layanan yang sesuai.',
+    prompt: 'Bantu temukan layanan upcycling atau perbaikan material kain di seluruh Indonesia.',
+    attributes: ['Kategori: Service', 'Fokus: Upcycling', 'Wilayah: Seluruh Indonesia', 'Status: Aktif'],
+    reasonNote: 'Menghubungkan jenis material yang perlu diolah dengan penyedia layanan lintas wilayah.',
   },
 ] as const;
 
@@ -557,7 +557,7 @@ export function SmartMatchingFlow({ onOpenTab }: SmartMatchingFlowProps) {
                 Smart Distance
               </h3>
               <p className="mt-3 text-[14px] leading-[1.7] text-[#456057] dark:text-[#A8C4BA]">
-                Jarak dihitung menggunakan formula geografis Haversine berdasarkan koordinat wilayah sumber dan tujuan.
+                Menghitung estimasi jarak garis lurus antar titik wilayah (formula geografis Haversine) di seluruh Indonesia saat koordinat tersedia.
               </p>
 
               {/* Calm Abstract Concentric Distance Diagram */}

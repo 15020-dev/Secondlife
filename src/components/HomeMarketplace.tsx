@@ -158,7 +158,7 @@ const BRAND_PILLARS = [
     num: '03',
     key: 'EMPOWER',
     title: 'Mendukung peluang dan pertumbuhan usaha.',
-    desc: 'Membuka efisiensi penggunaan sumber daya dan mendorong kolaborasi usaha lokal di seluruh Kalimantan.',
+    desc: 'Membuka efisiensi penggunaan sumber daya dan mendorong kolaborasi usaha lokal di seluruh Indonesia.',
   },
 ] as const;
 
@@ -349,7 +349,7 @@ export function HomeMarketplace({
                 <div className="aspect-[3/4] w-full overflow-hidden">
                   <img
                     src={GENERATED_IMAGES.storyNature}
-                    alt="Dedaunan hutan tropis Kalimantan dengan embun pagi dan cahaya matahari lembut"
+                    alt="Dedaunan hutan tropis Indonesia dengan embun pagi dan cahaya matahari lembut"
                     loading="lazy"
                     decoding="async"
                     referrerPolicy="no-referrer"
@@ -371,7 +371,7 @@ export function HomeMarketplace({
                   </div>
                 </div>
                 <p className="text-[12px] leading-[1.55] text-[#557067] dark:text-[#96B5AA]">
-                  Alam Kalimantan dan kreativitas usaha lokal dalam satu alur ekosistem.
+                  Kekayaan alam Nusantara dan kreativitas usaha lokal dalam satu alur ekosistem.
                 </p>
               </div>
             </div>
@@ -391,16 +391,16 @@ export function HomeMarketplace({
               </span>
             </h2>
             <p className="mt-6 max-w-xl text-[16.5px] leading-[1.78] text-[#3B554C] dark:text-[#B4CEC5]">
-              SECOND LIFE hadir untuk membantu UMKM menemukan potensi yang sering terlewat. Melalui teknologi dan konektivitas, sumber daya yang tersedia dapat dipertemukan dengan kebutuhan yang tepat.
+              SECOND LIFE hadir untuk membantu UMKM menemukan potensi yang sering terlewat. Melalui teknologi dan konektivitas, sumber daya yang tersedia dapat dipertemukan dengan kebutuhan yang tepat di seluruh Indonesia.
             </p>
 
             <div className="mt-10 grid max-w-md grid-cols-2 gap-8 border-t border-[#064E3B]/12 pt-8 dark:border-[#A7F3D0]/14">
               <div>
                 <p className="font-serif text-[26px] leading-tight text-[#0D261F] dark:text-[#EEF7F3]">
-                  5 Provinsi
+                  38 Provinsi
                 </p>
                 <p className="mt-1 text-[13px] text-[#557067] dark:text-[#95B4A9]">
-                  Cakupan jaringan wilayah Pulau Kalimantan
+                  Cakupan jaringan 514 kab./kota seluruh Indonesia
                 </p>
               </div>
               <div>
@@ -566,7 +566,7 @@ export function HomeMarketplace({
                 Belum ada penawaran yang cocok.
               </p>
               <p className="mx-auto mt-2.5 max-w-md text-[14.5px] leading-[1.68] text-[#4F6B61] dark:text-[#A2BFB4]">
-                Ubah kata kunci, perluas wilayah ke semua Kalimantan, atau minta bantuan AI Agent untuk mencari alternatif yang relevan.
+                Ubah kata kunci, perluas wilayah ke Seluruh Indonesia, atau minta bantuan AI Agent untuk mencari alternatif yang relevan.
               </p>
               <div className="mt-7 flex flex-wrap justify-center gap-3">
                 {hasActiveFilters && (
@@ -914,7 +914,7 @@ export function HomeMarketplace({
                 Live. Explore. Be Yourself.
               </p>
               <p className="mt-4 max-w-sm text-[13.5px] leading-[1.72] text-[#A8C6BB]">
-                Platform ekosistem berkelanjutan berbasis AI yang menghubungkan material, produk organik, dan keahlian lokal di seluruh Pulau Kalimantan.
+                Platform ekosistem berkelanjutan berbasis AI yang menghubungkan material, produk organik, dan keahlian lokal di seluruh Indonesia.
               </p>
             </div>
 
@@ -958,7 +958,7 @@ export function HomeMarketplace({
                       onClick={() => onOpenTab('map')}
                       className="transition-colors hover:text-white"
                     >
-                      Peta Kalimantan
+                      Peta Indonesia
                     </button>
                   </li>
                 </ul>
@@ -1056,7 +1056,7 @@ export function HomeMarketplace({
 
           <div className="mt-14 flex flex-col items-start justify-between gap-3 border-t border-white/12 pt-7 text-[12px] text-[#8FB0A5] sm:flex-row sm:items-center">
             <p>© {new Date().getFullYear()} Second Life. Seluruh hak dilindungi.</p>
-            <p>Ekosistem AI &amp; keberlanjutan di Kalimantan.</p>
+            <p>Ekosistem AI &amp; keberlanjutan di Indonesia.</p>
           </div>
         </div>
       </footer>
