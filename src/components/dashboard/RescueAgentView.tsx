@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Bot,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -14,6 +15,7 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   XCircle,
 } from 'lucide-react';
 import {
@@ -36,13 +38,12 @@ import {
   formatDateTimeId,
   formatLocationLabel,
   formatWeight,
-  getGroupColor,
   LOCATION_OPTIONS,
   normalizeLocation,
   toFriendlyErrorMessage,
   type SupportedLocation,
 } from '../../shared/constants.ts';
-import { CategoryPlaceholderArt, LeafMascot } from '../SketchDoodles.tsx';
+import { CategoryPlaceholderArt } from '../SketchDoodles.tsx';
 import { SecondLifeInlineLoader } from '../SecondLifeLoader.tsx';
 
 interface RescueAgentViewProps {
@@ -164,9 +165,9 @@ function ConfirmationCard({
 
   if (status === 'approved') {
     return (
-      <div className="rounded-xl border border-[#287A70]/15 bg-[#E8F6F3] p-3.5 text-xs font-bold text-[#133A35]">
+      <div className="rounded-xl border border-[#064E3B]/16 bg-[#ECFDF5] p-3.5 text-xs font-semibold text-[#064E3B] dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#A7F3D0]">
         <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#17675F]" />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
           <span>Sudah dikonfirmasi dan dikirim: {confirmation.title}</span>
         </div>
       </div>
@@ -175,7 +176,7 @@ function ConfirmationCard({
 
   if (status === 'cancelled') {
     return (
-      <div className="rounded-xl border border-[#064E3B]/15 bg-[#F8FAF8] p-3.5 text-xs font-bold text-[#3F5951]">
+      <div className="rounded-xl border border-[#064E3B]/15 bg-[#F8FAF8] p-3.5 text-xs font-semibold text-[#3F5951] dark:border-[#A7F3D0]/14 dark:bg-[#092019] dark:text-[#A7D3C5]">
         <div className="flex items-center gap-2">
           <XCircle className="h-4 w-4 shrink-0" />
           <span>Tindakan dibatalkan. Tidak ada data yang disimpan.</span>
@@ -185,15 +186,15 @@ function ConfirmationCard({
   }
 
   return (
-    <div className="sl-bento-card space-y-3 rounded-2xl border border-[#064E3B]/14 bg-[#FAF8F2] p-4 text-[#172B25]">
+    <div className="sl-bento-card space-y-3 rounded-2xl border border-[#064E3B]/14 bg-[#FAF8F2] p-4 text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#122921] dark:text-[#ECFDF5]">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-start gap-2.5">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#047857]" />
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
           <div>
-            <p className="font-heading text-lg font-bold leading-snug text-[#064E3B]">
+            <p className="font-heading text-base font-bold leading-snug text-[#064E3B] dark:text-[#6EE7B7]">
               {confirmation.title || 'Konfirmasi Sebelum Lanjut'}
             </p>
-            <p className="mt-0.5 text-xs font-medium text-[#3F5951]">
+            <p className="mt-0.5 text-xs font-medium text-[#3F5951] dark:text-[#A7D3C5]">
               {confirmation.summary}
             </p>
           </div>
@@ -201,37 +202,39 @@ function ConfirmationCard({
       </div>
 
       {!editing ? (
-        <div className="grid gap-2 rounded-lg border border-[#287A70]/15 bg-white p-3 text-xs font-bold sm:grid-cols-2">
+        <div className="grid gap-2.5 rounded-xl border border-[#064E3B]/12 bg-white p-3 text-xs font-semibold sm:grid-cols-2 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
           <div>
-            <span className="block text-[10px] uppercase tracking-wide text-[#4D4D46]">
+            <span className="block text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
               {confirmation.actionType === 'create_inquiry' ? 'Barang Dipilih' : 'Barang / Bahan'}
             </span>
             <span>{confirmation.materialName || confirmation.requiredMaterial}</span>
           </div>
           <div>
-            <span className="block text-[10px] uppercase tracking-wide text-[#4D4D46]">
+            <span className="block text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
               Jumlah
             </span>
-            <span>{formatWeight(Number(quantity) || confirmation.quantity, confirmation.unit)}</span>
+            <span className="font-mono tabular-nums">
+              {formatWeight(Number(quantity) || confirmation.quantity, confirmation.unit)}
+            </span>
           </div>
           <div>
-            <span className="block text-[10px] uppercase tracking-wide text-[#4D4D46]">
+            <span className="block text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
               Lokasi
             </span>
             <span>{formatLocationLabel(location)}</span>
           </div>
           <div>
-            <span className="block text-[10px] uppercase tracking-wide text-[#4D4D46]">
+            <span className="block text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
               Catatan
             </span>
             <span className="break-words">{notes.trim() || '—'}</span>
           </div>
         </div>
       ) : (
-        <div className="space-y-2.5 rounded-lg border border-[#287A70]/15 bg-white p-3 text-xs font-bold">
+        <div className="space-y-2.5 rounded-xl border border-[#064E3B]/12 bg-white p-3 text-xs font-semibold dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
           <div className="grid gap-2.5 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-[11px] font-extrabold">
+              <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                 Jumlah ({confirmation.unit})
               </label>
               <input
@@ -240,15 +243,15 @@ function ConfirmationCard({
                 step="0.1"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className="sketch-input w-full rounded-lg bg-[#E8F6F3]/30 px-2.5 py-1.5 text-xs font-bold outline-none"
+                className="w-full rounded-lg border border-[#064E3B]/16 bg-[#F8FAF8] px-2.5 py-1.5 text-xs font-semibold text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-extrabold">Lokasi</label>
+              <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">Lokasi</label>
               <select
                 value={location}
                 onChange={(e) => setLocation(e.target.value as SupportedLocation)}
-                className="sketch-input w-full rounded-lg bg-[#E8F6F3]/30 px-2.5 py-1.5 text-xs font-bold outline-none"
+                className="w-full rounded-lg border border-[#064E3B]/16 bg-[#F8FAF8] px-2.5 py-1.5 text-xs font-semibold text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
               >
                 {LOCATION_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -259,7 +262,7 @@ function ConfirmationCard({
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-extrabold">
+            <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
               Catatan tambahan
             </label>
             <textarea
@@ -267,16 +270,16 @@ function ConfirmationCard({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Contoh: Bisa diambil akhir pekan atau butuh kondisi kering."
-              className="sketch-input w-full rounded-lg bg-[#E8F6F3]/30 px-2.5 py-1.5 text-xs font-bold outline-none"
+              className="w-full rounded-lg border border-[#064E3B]/16 bg-[#F8FAF8] px-2.5 py-1.5 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
             />
           </div>
           {formError && (
-            <p className="text-[11px] font-extrabold text-[#B81D3B]">{formError}</p>
+            <p className="text-xs font-semibold text-[#D12C4A] dark:text-[#FDA4AF]">{formError}</p>
           )}
         </div>
       )}
 
-      <p className="text-[11px] font-bold text-[#133A35]/80">
+      <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
         Belum ada data yang dikirim sebelum kamu menekan Lanjutkan.
       </p>
 
@@ -288,7 +291,7 @@ function ConfirmationCard({
             const payload = buildPayload();
             if (payload) onConfirm(payload);
           }}
-          className="sketch-btn inline-flex items-center gap-1.5 rounded-lg bg-[#17675F] px-3.5 py-2 text-xs font-extrabold text-white disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-60"
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
           {busy ? 'Menyimpan...' : 'Lanjutkan'}
@@ -298,7 +301,7 @@ function ConfirmationCard({
           type="button"
           disabled={busy}
           onClick={() => setEditing((v) => !v)}
-          className="sketch-btn inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-extrabold text-[#133A35] disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#064E3B]/15 bg-white px-4 py-2 text-xs font-semibold text-[#172B25] transition-colors hover:bg-[#ECFDF5] disabled:opacity-60 dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#ECFDF5] dark:hover:bg-[#123128]"
         >
           <Edit3 className="h-3.5 w-3.5" />
           {editing ? 'Tutup Ubah' : 'Ubah'}
@@ -315,7 +318,7 @@ function ConfirmationCard({
               notes: notes.trim(),
             })
           }
-          className="sketch-btn inline-flex items-center gap-1.5 rounded-lg bg-[#FDE8EC] px-3.5 py-2 text-xs font-extrabold text-[#B81D3B] disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#D12C4A]/20 bg-[#FDE8EC] px-4 py-2 text-xs font-semibold text-[#A11D38] transition-colors hover:bg-[#FBD4DC] disabled:opacity-60 dark:border-[#FDA4AF]/20 dark:bg-[#3A1620] dark:text-[#FDA4AF]"
         >
           <XCircle className="h-3.5 w-3.5" />
           Batalkan
@@ -337,7 +340,12 @@ function AgentItemCard({
   onRequestItem: (item: AgentItemResult) => void;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const groupColors = getGroupColor(item.listingGroup);
+  const badgeClass =
+    item.listingGroup === 'FOOD'
+      ? 'bg-[#FAF8F2] text-[#5D4E2E] dark:bg-[#192820] dark:text-[#E8DFC0]'
+      : item.listingGroup === 'SERVICE'
+        ? 'bg-[#EFE8D2] text-[#4C3F23] dark:bg-[#232016] dark:text-[#E8DFC0]'
+        : 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]';
   const showImage =
     Boolean(item.imageUrl) &&
     !imgFailed &&
@@ -347,12 +355,12 @@ function AgentItemCard({
 
   return (
     <div
-      className={`flex flex-col overflow-hidden rounded-xl border border-[#287A70]/15 bg-white ${
+      className={`flex flex-col overflow-hidden rounded-2xl border border-[#064E3B]/14 bg-white dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] ${
         isAlternative ? 'border-dashed' : ''
       }`}
     >
       <div className="flex gap-3 p-3">
-        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[#287A70]/15 bg-[#E8F6F3]">
+        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-[#064E3B]/12 bg-[#ECFDF5] dark:border-[#A7F3D0]/14 dark:bg-[#123128]">
           {showImage ? (
             <img
               src={item.imageUrl}
@@ -361,7 +369,7 @@ function AgentItemCard({
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="h-full w-full [&>div]:p-1.5 [&_span]:hidden [&_svg]:h-10 [&_svg]:w-10">
+            <div className="h-full w-full [&>div]:p-1.5 [&_span]:hidden [&_svg]:h-8 [&_svg]:w-8">
               <CategoryPlaceholderArt group={item.listingGroup} category={item.category} />
             </div>
           )}
@@ -370,38 +378,37 @@ function AgentItemCard({
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
-              className="rounded border border-[#287A70]/18 px-1.5 py-0.5 text-[10px] font-extrabold leading-none"
-              style={{ backgroundColor: groupColors.bg, color: groupColors.text }}
+              className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-none ${badgeClass}`}
             >
-              {item.listingGroup === 'FOOD' ? 'FOOD' : item.listingGroup}
+              {item.listingGroup === 'FOOD' ? 'Organic' : item.listingGroup === 'SERVICE' ? 'Service' : 'Textile'}
             </span>
-            <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#4D4D46]">
-              <MapPin className="h-3 w-3 text-[#17675F]" />
+            <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
+              <MapPin className="h-3 w-3 text-[#047857] dark:text-[#6EE7B7]" />
               {item.locationLabel || formatLocationLabel(item.location)}
             </span>
           </div>
 
-          <h4 className="line-clamp-2 text-sm font-extrabold leading-snug text-[#133A35]">
+          <h4 className="line-clamp-2 text-sm font-bold leading-snug text-[#172B25] dark:text-[#ECFDF5]">
             {item.name}
           </h4>
 
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-bold text-[#4D4D46]">
-            <span>{formatWeight(item.quantity, item.unit)}</span>
-            <span className="font-extrabold text-[#133A35]">{item.priceText}</span>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
+            <span className="font-mono tabular-nums">{formatWeight(item.quantity, item.unit)}</span>
+            <span className="font-mono font-bold text-[#064E3B] dark:text-[#6EE7B7]">{item.priceText}</span>
             <span>{item.condition}</span>
           </div>
-          <p className="truncate text-[11px] font-semibold text-[#4D4D46]">
+          <p className="truncate text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
             Dari: {item.ownerName}
           </p>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-t border-[#064E3B]/10 bg-[#ECFDF5]/45 px-3 py-2">
+      <div className="flex flex-wrap gap-2 border-t border-[#064E3B]/10 bg-[#ECFDF5]/45 px-3 py-2 dark:border-[#A7F3D0]/12 dark:bg-[#092019]">
         {onOpenDetail && (
           <button
             type="button"
             onClick={() => onOpenDetail(item.id)}
-            className="rounded-lg border border-[#064E3B]/14 bg-white px-2.5 py-1 text-[11px] font-bold text-[#172B25] transition-colors hover:bg-[#D1FAE5]"
+            className="rounded-lg border border-[#064E3B]/14 bg-white px-2.5 py-1 text-[11px] font-bold text-[#172B25] transition-colors hover:bg-[#D1FAE5] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#ECFDF5] dark:hover:bg-[#123128]"
           >
             Lihat Detail
           </button>
@@ -424,11 +431,11 @@ function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
   if (!steps.length) return null;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#064E3B]/14 bg-[#F8FAF8]">
+    <div className="overflow-hidden rounded-xl border border-[#064E3B]/14 bg-[#F8FAF8] dark:border-[#A7F3D0]/16 dark:bg-[#092019]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[11px] font-bold text-[#172B25]"
+        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[11px] font-bold text-[#172B25] dark:text-[#ECFDF5]"
       >
         <span>Lihat langkah yang dijalankan ({steps.length} langkah)</span>
         {open ? (
@@ -438,28 +445,28 @@ function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
         )}
       </button>
       {open && (
-        <div className="space-y-2 border-t border-[#064E3B]/10 bg-white p-3">
+        <div className="space-y-2 border-t border-[#064E3B]/10 bg-white p-3 dark:border-[#A7F3D0]/12 dark:bg-[#0E2720]">
           {steps.map((step) => (
             <div
               key={`${step.stepNumber}-${step.label}`}
-              className="flex items-start justify-between gap-2 border-b border-dashed border-[#064E3B]/12 pb-2 last:border-b-0 last:pb-0"
+              className="flex items-start justify-between gap-2 border-b border-dashed border-[#064E3B]/12 pb-2 last:border-b-0 last:pb-0 dark:border-[#A7F3D0]/14"
             >
               <div className="flex items-start gap-2 text-xs">
                 {step.status === 'warning' ? (
-                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#B45309] dark:text-[#FCD34D]" />
                 ) : (
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#047857]" />
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                 )}
                 <div>
-                  <p className="font-bold text-[#172B25]">
+                  <p className="font-bold text-[#172B25] dark:text-[#ECFDF5]">
                     {step.stepNumber}. {step.label}
                   </p>
-                  <p className="mt-0.5 text-[11px] font-medium text-[#3F5951]">
+                  <p className="mt-0.5 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                     {step.detail}
                   </p>
                 </div>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[10px] font-bold text-[#3F5951] tabular-nums">
+              <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[11px] font-bold text-[#3F5951] tabular-nums dark:text-[#A7D3C5]">
                 <Clock className="h-3 w-3" />
                 {Math.max(1, Math.round(step.durationMs))} ms
               </span>
@@ -753,14 +760,14 @@ export function RescueAgentView({
       {/* Header SECOND LIFE Agent */}
       <div className="sl-dark-forest-panel flex flex-col justify-between gap-4 rounded-3xl p-5 text-white sm:flex-row sm:items-center sm:p-6">
         <div className="flex items-center gap-3.5">
-          <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl border border-[#6EE7B7]/30 bg-[#ECFDF5]">
-            <LeafMascot className="h-10 w-10" />
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#6EE7B7]/35 bg-[#ECFDF5]/12 text-[#A7F3D0]">
+            <Sparkles className="h-6 w-6" strokeWidth={1.8} />
           </div>
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#A7F3D0]">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A7F3D0]">
               {providerStatus?.label || 'Asisten SECOND LIFE'} · Samarinda &amp; Balikpapan
             </p>
-            <h1 className="font-heading text-xl font-bold tracking-tight sm:text-2xl">
+            <h1 className="sl-h2 text-white">
               Second Life AI Workspace
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-[#D1FAE5]/90">
@@ -773,7 +780,7 @@ export function RescueAgentView({
           type="button"
           onClick={handleResetConversation}
           disabled={sending}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-full bg-white px-4 py-2 text-xs font-bold text-[#064E3B] shadow-sm transition-colors hover:bg-[#D1FAE5] disabled:opacity-60 sm:self-center"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#064E3B] shadow-sm transition-colors hover:bg-[#D1FAE5] disabled:opacity-60 sm:self-center dark:bg-[#123128] dark:text-[#ECFDF5] dark:hover:bg-[#184034]"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Mulai Percakapan Baru
@@ -782,32 +789,32 @@ export function RescueAgentView({
 
       {/* Ringkasan konteks yang sedang diingat */}
       {hasMemoryContext(conversationState) && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#287A70]/15 bg-[#F6F3E9]/75 px-3.5 py-2 text-xs font-bold text-[#133A35]">
-          <span className="font-extrabold">Sedang diingat:</span>
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#064E3B]/14 bg-[#FAF8F2] px-3.5 py-2.5 text-xs font-semibold text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#122921] dark:text-[#ECFDF5]">
+          <span className="font-bold">Sedang diingat:</span>
           {conversationState?.keyword && (
-            <span className="rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5">
+            <span className="rounded-lg border border-[#064E3B]/14 bg-white px-2.5 py-0.5 dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
               {conversationState.keyword}
             </span>
           )}
           {conversationState?.listingGroup && (
-            <span className="rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5">
+            <span className="rounded-lg border border-[#064E3B]/14 bg-white px-2.5 py-0.5 dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
               {conversationState.listingGroup}
             </span>
           )}
           {conversationState?.location && (
-            <span className="rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5">
+            <span className="rounded-lg border border-[#064E3B]/14 bg-white px-2.5 py-0.5 dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
               {conversationState.location === 'semua'
                 ? 'Samarinda & Balikpapan'
                 : formatLocationLabel(conversationState.location)}
             </span>
           )}
           {conversationState?.minQuantity && (
-            <span className="rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5">
+            <span className="rounded-lg border border-[#064E3B]/14 bg-white px-2.5 py-0.5 font-mono tabular-nums dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
               min. {formatWeight(conversationState.minQuantity, conversationState.unit || 'kg')}
             </span>
           )}
           {conversationState?.isFreeOnly && (
-            <span className="rounded-md border border-[#287A70]/18 bg-white px-2 py-0.5">
+            <span className="rounded-lg border border-[#064E3B]/14 bg-white px-2.5 py-0.5 dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
               Gratis
             </span>
           )}
@@ -815,7 +822,7 @@ export function RescueAgentView({
       )}
 
       {/* Area Chat */}
-      <div className="sl-bento-card flex flex-col overflow-hidden rounded-3xl border border-[#064E3B]/12 bg-[#F8FAF8]">
+      <div className="sl-bento-card flex flex-col overflow-hidden rounded-3xl border border-[#064E3B]/12 bg-[#F8FAF8] dark:border-[#A7F3D0]/14 dark:bg-[#092019]">
         <div className="max-h-[62vh] min-h-[380px] space-y-4 overflow-y-auto p-4 sm:p-5">
           {messages.map((msg) => {
             if (msg.role === 'user') {
@@ -823,7 +830,7 @@ export function RescueAgentView({
                 <div key={msg.id} className="flex justify-end">
                   <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-gradient-to-br from-[#064E3B] to-[#047857] px-4 py-2.5 text-sm font-medium leading-relaxed text-white shadow-sm">
                     <p className="whitespace-pre-wrap">{msg.text}</p>
-                    <p className="mt-1 text-right text-[10px] font-medium text-white/80 tabular-nums">
+                    <p className="mt-1 text-right text-[11px] font-medium text-white/80 tabular-nums">
                       {formatDateTimeId(msg.timestamp)}
                     </p>
                   </div>
@@ -833,14 +840,14 @@ export function RescueAgentView({
 
             return (
               <div key={msg.id} className="flex items-start gap-2.5">
-                <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#064E3B]/12 bg-white">
-                  <LeafMascot className="h-7 w-7" />
+                <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#064E3B]/14 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#A7F3D0]">
+                  <Bot className="h-4.5 w-4.5" />
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-3">
                   <div
-                    className={`rounded-2xl rounded-tl-sm border border-[#064E3B]/12 p-4 shadow-[0_6px_18px_rgba(6,78,59,0.06)] ${
-                      msg.isError ? 'bg-[#FDE8EC] text-[#A11D38]' : 'bg-white text-[#172B25]'
+                    className={`rounded-2xl rounded-tl-sm border border-[#064E3B]/12 p-4 shadow-[0_6px_18px_rgba(6,78,59,0.06)] dark:border-[#A7F3D0]/14 ${
+                      msg.isError ? 'bg-[#FDE8EC] text-[#A11D38] dark:bg-[#3A1620] dark:text-[#FDA4AF]' : 'bg-white text-[#172B25] dark:bg-[#0E2720] dark:text-[#ECFDF5]'
                     }`}
                   >
                     <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed">
@@ -848,7 +855,7 @@ export function RescueAgentView({
                     </p>
 
                     {msg.notice && (
-                      <div className="mt-3 rounded-lg border border-[#064E3B]/12 bg-[#FAF8F2] px-3 py-2 text-xs font-semibold text-[#172B25]">
+                      <div className="mt-3 rounded-lg border border-[#064E3B]/12 bg-[#FAF8F2] px-3 py-2 text-xs font-semibold text-[#172B25] dark:border-[#A7F3D0]/14 dark:bg-[#122921] dark:text-[#ECFDF5]">
                         {msg.notice}
                       </div>
                     )}
@@ -856,8 +863,8 @@ export function RescueAgentView({
                     {/* Kartu Hasil Barang */}
                     {msg.items && msg.items.length > 0 && (
                       <div className="mt-3 space-y-2">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-[#064E3B]">
-                          <Package className="h-3.5 w-3.5 text-[#047857]" />
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-[#064E3B] dark:text-[#6EE7B7]">
+                          <Package className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
                           <span>Ditemukan ({msg.items.length})</span>
                         </div>
                         <div className="grid gap-2.5 sm:grid-cols-2">
@@ -875,8 +882,8 @@ export function RescueAgentView({
 
                     {/* Alternatif */}
                     {msg.alternatives && msg.alternatives.length > 0 && (
-                      <div className="mt-4 space-y-2 rounded-xl border border-dashed border-[#047857]/30 bg-[#ECFDF5]/40 p-3">
-                        <p className="text-xs font-bold text-[#064E3B]">
+                      <div className="mt-4 space-y-2 rounded-xl border border-dashed border-[#047857]/30 bg-[#ECFDF5]/40 p-3 dark:border-[#6EE7B7]/25 dark:bg-[#123128]/60">
+                        <p className="text-xs font-bold text-[#064E3B] dark:text-[#6EE7B7]">
                           {msg.alternativesHeading || 'Pilihan lain yang bisa dipertimbangkan'}
                         </p>
                         <div className="grid gap-2.5 sm:grid-cols-2">
@@ -899,26 +906,26 @@ export function RescueAgentView({
                         {msg.recommendations.map((rec) => (
                           <div
                             key={rec.materialKey}
-                            className="space-y-2 rounded-xl border border-[#064E3B]/12 bg-[#FAF8F2] p-3.5"
+                            className="space-y-2 rounded-xl border border-[#064E3B]/12 bg-[#FAF8F2] p-3.5 dark:border-[#A7F3D0]/14 dark:bg-[#122921]"
                           >
                             <div className="flex items-center gap-2">
-                              <Lightbulb className="h-4 w-4 shrink-0 text-[#047857]" />
-                              <h4 className="font-heading text-base font-bold leading-snug text-[#064E3B]">
+                              <Lightbulb className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
+                              <h4 className="font-heading text-base font-bold leading-snug text-[#064E3B] dark:text-[#6EE7B7]">
                                 {rec.title}
                               </h4>
                             </div>
-                            <ul className="space-y-1 pl-4 text-xs font-medium leading-relaxed text-[#172B25] list-disc">
+                            <ul className="space-y-1 pl-4 text-xs font-medium leading-relaxed text-[#172B25] list-disc dark:text-[#ECFDF5]">
                               {rec.ideas.map((idea, idx) => (
                                 <li key={idx}>{idea}</li>
                               ))}
                             </ul>
-                            <div className="space-y-1 border-t border-[#064E3B]/10 pt-2 text-[11px] font-medium text-[#3F5951]">
+                            <div className="space-y-1 border-t border-[#064E3B]/10 pt-2 text-[11px] font-medium text-[#3F5951] dark:border-[#A7F3D0]/12 dark:text-[#A7D3C5]">
                               <p>
-                                <span className="font-bold text-[#172B25]">Catatan kondisi:</span>{' '}
+                                <span className="font-bold text-[#172B25] dark:text-[#ECFDF5]">Catatan kondisi:</span>{' '}
                                 {rec.conditionNote}
                               </p>
                               <p>
-                                <span className="font-bold text-[#172B25]">Keamanan:</span>{' '}
+                                <span className="font-bold text-[#172B25] dark:text-[#ECFDF5]">Keamanan:</span>{' '}
                                 {rec.safetyNote}
                               </p>
                             </div>
@@ -931,12 +938,12 @@ export function RescueAgentView({
                     {msg.requestStatuses && msg.requestStatuses.length > 0 && (
                       <div className="mt-3 space-y-2">
                         {msg.requestStatuses.map((st) => {
-                          const badgeBg =
+                          const badgeClass =
                             st.kind === 'proposal'
-                              ? '#D1FAE5'
+                              ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]'
                               : st.kind === 'inquiry'
-                                ? '#FEF3C7'
-                                : '#ECFDF5';
+                                ? 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#2E2511] dark:text-[#FDE68A]'
+                                : 'bg-[#ECFDF5] text-[#047857] dark:bg-[#123128] dark:text-[#A7F3D0]';
                           const kindLabel =
                             st.kind === 'proposal'
                               ? 'Proposal'
@@ -946,34 +953,33 @@ export function RescueAgentView({
                           return (
                             <div
                               key={`${st.kind}-${st.id}`}
-                              className="rounded-xl border border-[#064E3B]/12 bg-[#F8FAF8] p-3 text-xs"
+                              className="rounded-xl border border-[#064E3B]/12 bg-[#F8FAF8] p-3 text-xs dark:border-[#A7F3D0]/14 dark:bg-[#092019]"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="flex flex-wrap items-center gap-1.5 font-bold text-[#172B25]">
+                                <span className="flex flex-wrap items-center gap-1.5 font-bold text-[#172B25] dark:text-[#ECFDF5]">
                                   <span
-                                    className="rounded border border-[#064E3B]/14 px-1.5 py-0.5 text-[10px] text-[#064E3B]"
-                                    style={{ backgroundColor: badgeBg }}
+                                    className={`rounded-md border border-[#064E3B]/14 px-1.5 py-0.5 text-[11px] font-semibold dark:border-[#A7F3D0]/16 ${badgeClass}`}
                                   >
                                     {kindLabel}
                                   </span>
                                   {st.code && (
-                                    <span className="font-mono text-[10px] text-[#3F5951]">
+                                    <span className="font-mono text-[11px] text-[#3F5951] dark:text-[#A7D3C5]">
                                       {st.code}
                                     </span>
                                   )}
                                   <span>{st.title}</span>
                                 </span>
-                                <span className="rounded-md border border-[#064E3B]/14 bg-white px-2 py-0.5 text-[10px] font-bold text-[#064E3B]">
+                                <span className="rounded-md border border-[#064E3B]/14 bg-white px-2 py-0.5 text-[11px] font-bold text-[#064E3B] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#6EE7B7]">
                                   {st.statusLabel}
                                 </span>
                               </div>
-                              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-medium text-[#3F5951]">
+                              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                                 {st.quantityText && <span>{st.quantityText}</span>}
                                 {st.locationLabel && <span>{st.locationLabel}</span>}
                                 <span>{formatDateTimeId(st.updatedAt)}</span>
                               </div>
                               {st.note && (
-                                <p className="mt-1 text-[11px] font-medium text-[#3F5951]">
+                                <p className="mt-1 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                                   {st.note}
                                 </p>
                               )}
@@ -995,7 +1001,7 @@ export function RescueAgentView({
                                 ? handleNavigateAction(qa.value)
                                 : handleSendMessage(qa.value)
                             }
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[#064E3B]/16 bg-[#ECFDF5] px-3 py-1.5 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#064E3B] hover:text-white"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[#064E3B]/16 bg-[#ECFDF5] px-3 py-1.5 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#064E3B] hover:text-white dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#047857] dark:hover:text-white"
                           >
                             <span>{qa.label}</span>
                             <ArrowRight className="h-3.5 w-3.5" />
@@ -1004,7 +1010,7 @@ export function RescueAgentView({
                       </div>
                     )}
 
-                    <p className="mt-2 text-[10px] font-medium text-[#3F5951] tabular-nums">
+                    <p className="mt-2 text-[11px] font-medium text-[#3F5951] tabular-nums dark:text-[#A7D3C5]">
                       {formatDateTimeId(msg.timestamp)}
                     </p>
                   </div>
@@ -1033,7 +1039,7 @@ export function RescueAgentView({
                           type="button"
                           disabled={sending}
                           onClick={() => handleSendMessage(s)}
-                          className="rounded-full border border-[#064E3B]/16 bg-[#ECFDF5] px-3 py-1 text-[11px] font-bold text-[#064E3B] transition-colors hover:bg-[#D1FAE5] disabled:opacity-60"
+                          className="rounded-full border border-[#064E3B]/16 bg-[#ECFDF5] px-3 py-1 text-[11px] font-bold text-[#064E3B] transition-colors hover:bg-[#D1FAE5] disabled:opacity-60 dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184034]"
                         >
                           {s}
                         </button>
@@ -1043,18 +1049,18 @@ export function RescueAgentView({
 
                   {/* Rencana Otonom Multi-Langkah */}
                   {msg.plan && msg.plan.length > 0 && (
-                    <div className="rounded-xl border border-[#064E3B]/12 bg-[#ECFDF5]/45 p-3 text-xs">
-                      <p className="mb-1.5 text-[11px] font-bold text-[#064E3B]">
+                    <div className="rounded-xl border border-[#064E3B]/12 bg-[#ECFDF5]/45 p-3 text-xs dark:border-[#A7F3D0]/14 dark:bg-[#123128]/60">
+                      <p className="mb-1.5 text-[11px] font-bold text-[#064E3B] dark:text-[#6EE7B7]">
                         Rencana Agen ({msg.plan.length} langkah):
                       </p>
                       <div className="flex flex-wrap gap-1.5">
                         {msg.plan.map((p) => (
                           <span
                             key={`${p.step}-${p.toolName}`}
-                            className={`rounded-md border border-[#064E3B]/14 px-2 py-0.5 text-[10px] font-bold ${
+                            className={`rounded-md border border-[#064E3B]/14 px-2 py-0.5 text-[11px] font-bold dark:border-[#A7F3D0]/16 ${
                               p.status === 'waiting_approval'
-                                ? 'bg-[#FEF3C7] text-[#92400E]'
-                                : 'bg-white text-[#172B25]'
+                                ? 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#2E2511] dark:text-[#FDE68A]'
+                                : 'bg-white text-[#172B25] dark:bg-[#0E2720] dark:text-[#ECFDF5]'
                             }`}
                           >
                             {p.step}. {p.label}
@@ -1074,8 +1080,8 @@ export function RescueAgentView({
           })}
 
           {showInitialSuggestions && (
-            <div className="rounded-2xl border border-[#064E3B]/12 bg-white/90 p-4">
-              <p className="font-heading mb-2.5 text-sm font-bold text-[#064E3B]">
+            <div className="rounded-2xl border border-[#064E3B]/12 bg-white/90 p-4 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
+              <p className="font-heading mb-2.5 text-sm font-bold text-[#064E3B] dark:text-[#6EE7B7]">
                 Pertanyaan yang bisa langsung dicoba:
               </p>
               <div className="flex flex-wrap gap-2">
@@ -1084,7 +1090,7 @@ export function RescueAgentView({
                     key={q}
                     type="button"
                     onClick={() => handleSendMessage(q)}
-                    className="rounded-full border border-[#064E3B]/14 bg-[#ECFDF5]/70 px-3.5 py-2 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#D1FAE5]"
+                    className="rounded-full border border-[#064E3B]/14 bg-[#ECFDF5]/70 px-3.5 py-2 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#D1FAE5] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184034]"
                   >
                     {q}
                   </button>
@@ -1095,10 +1101,10 @@ export function RescueAgentView({
 
           {sending && (
             <div className="flex items-start gap-2.5">
-              <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#064E3B]/12 bg-white">
-                <LeafMascot className="h-7 w-7" />
+              <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#064E3B]/14 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#A7F3D0]">
+                <Bot className="h-4.5 w-4.5" />
               </div>
-              <div className="rounded-2xl rounded-tl-sm border border-[#064E3B]/12 bg-white px-4 py-2">
+              <div className="rounded-2xl rounded-tl-sm border border-[#064E3B]/12 bg-white px-4 py-2 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
                 <SecondLifeInlineLoader
                   variant="search"
                   compact
@@ -1117,7 +1123,7 @@ export function RescueAgentView({
             e.preventDefault();
             handleSendMessage();
           }}
-          className="border-t border-[#064E3B]/10 bg-white p-3 sm:p-4"
+          className="border-t border-[#064E3B]/10 bg-white p-3 sm:p-4 dark:border-[#A7F3D0]/12 dark:bg-[#0E2720]"
         >
           <div className="flex items-end gap-2.5">
             <textarea
@@ -1127,7 +1133,7 @@ export function RescueAgentView({
               onKeyDown={handleComposerKeyDown}
               disabled={sending}
               placeholder='Tulis kebutuhanmu, contoh: "Aku butuh kardus di Samarinda" atau "Cara memanfaatkan botol plastik"'
-              className="sketch-input flex-1 resize-none rounded-xl bg-[#F8FAF8] px-3.5 py-2.5 text-sm font-medium leading-relaxed text-[#172B25] placeholder:text-[#3F5951]/70 outline-none disabled:opacity-60"
+              className="flex-1 resize-none rounded-xl border border-[#064E3B]/15 bg-[#F8FAF8] px-3.5 py-2.5 text-sm font-medium leading-relaxed text-[#172B25] placeholder:text-[#3F5951]/70 outline-none focus:border-[#047857] focus:ring-2 focus:ring-[#047857]/15 disabled:opacity-60 dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#8FB0A6]"
             />
             <button
               type="submit"
@@ -1138,7 +1144,7 @@ export function RescueAgentView({
               <span className="hidden sm:inline">Kirim</span>
             </button>
           </div>
-          <p className="mt-2 text-[11px] font-medium text-[#3F5951]">
+          <p className="mt-2 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
             Berjalan lokal menggunakan pencarian berbasis aturan langsung ke database komunitas. Setiap permintaan butuh konfirmasimu sebelum dikirim.
           </p>
         </form>

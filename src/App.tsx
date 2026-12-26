@@ -46,6 +46,11 @@ const ExploreEcosystemView = lazy(() =>
     default: m.ExploreEcosystemView,
   })),
 );
+const AboutView = lazy(() =>
+  import('./components/AboutView.tsx').then((m) => ({
+    default: m.AboutView,
+  })),
+);
 const ItemDetailModal = lazy(() =>
   import('./components/ItemDetailModal.tsx').then((m) => ({
     default: m.ItemDetailModal,
@@ -782,7 +787,7 @@ export default function App() {
               ? 'border-[#D12C4A]/25 bg-[#FDE8EC]/96 text-[#A11D38]'
               : toast.tone === 'favorite'
                 ? 'border-[#915466]/20 bg-[#915466] text-white'
-                : 'border-[#17675F]/20 bg-[#17675F] text-white'
+                : 'border-[#064E3B]/20 bg-[#064E3B] text-white'
           }`}
         >
           {toast.tone === 'error' ? (
@@ -790,7 +795,7 @@ export default function App() {
           ) : toast.tone === 'favorite' ? (
             <Heart className="h-4 w-4 shrink-0 fill-white" />
           ) : (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#DDF1EA]" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#D1FAE5]" />
           )}
           <span className="flex-1">{toast.msg}</span>
           <button
@@ -1069,6 +1074,16 @@ export default function App() {
               onToggleSave={handleToggleSave}
               onOpenTab={(t) => handleChangeTab(t as NavTab)}
               onRequireAuth={() => navigateUrl('/login', true)}
+            />
+          </Suspense>
+        )}
+
+        {activeTab === 'about' && (
+          <Suspense fallback={<ContextualSkeleton variant="dashboard" label="Menyiapkan kisah SECOND LIFE..." />}>
+            <AboutView
+              onOpenTab={(t) => handleChangeTab(t)}
+              onSelectGroup={handleOpenGroup}
+              onOpenAgent={(preset) => handleOpenAgent(preset)}
             />
           </Suspense>
         )}

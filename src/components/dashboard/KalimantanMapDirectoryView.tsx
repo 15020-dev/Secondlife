@@ -46,8 +46,6 @@ import {
 import { LocationPicker } from '../LocationPicker.tsx';
 import {
   CategoryPlaceholderArt,
-  EmptyBoxMascot,
-  LeafMascot,
   StarDoodle,
 } from '../SketchDoodles.tsx';
 
@@ -273,12 +271,12 @@ function StatCard({
 }) {
   const animated = useCountUp(value, ready);
   return (
-    <div className="sl-bento-card sl-card-interactive flex flex-col justify-between rounded-2xl bg-white p-3.5">
-      <p className="text-[11px] font-bold leading-tight text-[#3F5951]">{label}</p>
+    <div className="sl-bento-card sl-card-interactive flex flex-col justify-between rounded-2xl bg-white p-3.5 dark:bg-[#0E2720]">
+      <p className="text-[11px] font-semibold leading-tight text-[#3F5951] dark:text-[#B4CDC6]">{label}</p>
       <p className={`mt-1.5 text-2xl font-bold leading-none tabular-nums ${accentClass}`}>
         {ready ? animated.toLocaleString('id-ID') : '—'}
       </p>
-      <p className="mt-1.5 text-[10px] font-medium text-[#3F5951]/80">{helper}</p>
+      <p className="mt-1.5 text-[11px] font-medium text-[#3F5951]/80 dark:text-[#B4CDC6]/80">{helper}</p>
     </div>
   );
 }
@@ -329,7 +327,7 @@ function MapViewportController({
       radius: highlight.radiusMeters,
       fillColor: highlight.color,
       fillOpacity: 0.16,
-      strokeColor: '#17675F',
+      strokeColor: '#064E3B',
       strokeOpacity: 0.65,
       strokeWeight: 2,
       clickable: false,
@@ -347,20 +345,20 @@ function MapViewportController({
 function VerificationBadge({ status }: { status: string }) {
   if (status === 'verified') {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#064E3B]/15 bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold text-[#064E3B]">
-        <CheckCircle2 className="h-3 w-3 text-[#047857]" /> Terverifikasi
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#064E3B]/15 bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-bold text-[#064E3B] dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#6EE7B7]">
+        <CheckCircle2 className="h-3 w-3 text-[#047857] dark:text-[#6EE7B7]" /> Terverifikasi
       </span>
     );
   }
   if (status === 'rejected') {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#D12C4A]/20 bg-[#FDE8EC] px-2 py-0.5 text-[10px] font-bold text-[#A11D38]">
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#D12C4A]/20 bg-[#FDE8EC] px-2 py-0.5 text-[11px] font-bold text-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#3A1620] dark:text-[#FDA4AF]">
         <XCircle className="h-3 w-3" /> Ditolak
       </span>
     );
   }
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#92400E]/20 bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#92400E]/20 bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-bold text-[#92400E] dark:border-[#FCD34D]/25 dark:bg-[#2F210B] dark:text-[#FCD34D]">
       <Clock className="h-3 w-3" /> Menunggu Review
     </span>
   );
@@ -615,7 +613,7 @@ export function KalimantanMapDirectoryView({
         return {
           center: { lat, lng },
           zoom: 10,
-          highlight: { lat, lng, radiusMeters: 28_000, color: '#287A70' },
+          highlight: { lat, lng, radiusMeters: 28_000, color: '#047857' },
         };
       }
     }
@@ -629,7 +627,7 @@ export function KalimantanMapDirectoryView({
             lat: prov.latitude,
             lng: prov.longitude,
             radiusMeters: PROVINCE_HIGHLIGHT_RADIUS_METERS[prov.id] || 220_000,
-            color: '#287A70',
+            color: '#047857',
           },
         };
       }
@@ -881,27 +879,27 @@ export function KalimantanMapDirectoryView({
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 pb-10 sl-page-enter overflow-x-hidden">
       {/* 1. HERO HEADER */}
-      <section className="sl-bento-card relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#FAF8F2] via-white to-[#ECFDF5]/85 p-5 sm:p-7">
+      <section className="sl-bento-card relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#FAF8F2] via-white to-[#ECFDF5]/85 p-5 sm:p-7 dark:from-[#0E2720] dark:via-[#0B221B] dark:to-[#123128]">
         <StarDoodle className="pointer-events-none absolute top-4 right-5 hidden h-5 w-5 opacity-15 sm:block sl-float" />
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#064E3B]/15 bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#064E3B]">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#064E3B]/15 bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#064E3B] dark:border-[#6EE7B7]/20 dark:bg-[#123128] dark:text-[#A7F3D0]">
                 <MapPin className="h-3.5 w-3.5" />
                 Explore · Pulau Kalimantan
               </span>
-              <span className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#172B25]">
-                <Globe className="h-3.5 w-3.5 text-[#047857]" />
+              <span className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]">
+                <Globe className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
                 5 Provinsi · {totals.regencies} Kab/Kota · {totals.districts} Kec
               </span>
             </div>
 
-            <h1 className="font-heading text-2xl font-bold leading-tight text-[#064E3B] sm:text-3xl">
+            <h1 className="font-heading text-2xl font-bold leading-tight text-[#064E3B] sm:text-3xl dark:text-[#ECFDF5]">
               Peta Sebaran &amp; Direktori Pengolahan Material
             </h1>
-            <p className="max-w-2xl text-sm font-medium leading-relaxed text-[#3F5951]">
+            <p className="max-w-2xl text-sm font-medium leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
               Pantau sebaran nyata material, kebutuhan komunitas, dan fasilitas pengolahan terverifikasi di seluruh{' '}
-              <strong className="text-[#172B25]">{totals.villages.toLocaleString('id-ID')} desa/kelurahan</strong> resmi Kepmendagri 2025.
+              <strong className="text-[#172B25] dark:text-[#EAF4F1]">{totals.villages.toLocaleString('id-ID')} desa/kelurahan</strong> resmi Kepmendagri 2025.
               Alamat rumah pribadi tidak pernah ditampilkan ke publik.
             </p>
           </div>
@@ -911,9 +909,9 @@ export function KalimantanMapDirectoryView({
               <button
                 type="button"
                 onClick={handleRevokeGeolocation}
-                className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#172B25]"
+                className="sl-btn-secondary inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
               >
-                <Trash2 className="h-3.5 w-3.5 text-[#D12C4A]" />
+                <Trash2 className="h-3.5 w-3.5 text-[#D12C4A] dark:text-[#FDA4AF]" />
                 Hapus Lokasi Saya
               </button>
             ) : (
@@ -921,7 +919,7 @@ export function KalimantanMapDirectoryView({
                 type="button"
                 disabled={geoBusy}
                 onClick={handleEnableGeolocation}
-                className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#ECFDF5] px-4 py-2 text-xs font-bold text-[#064E3B] disabled:opacity-60"
+                className="sl-btn-secondary inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#ECFDF5] px-4 py-2 text-xs font-bold text-[#064E3B] disabled:opacity-60 dark:bg-[#123128] dark:text-[#A7F3D0]"
               >
                 {geoBusy ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -934,7 +932,7 @@ export function KalimantanMapDirectoryView({
             <button
               type="button"
               onClick={openProposalModal}
-              className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-bold text-white hover:bg-[#047857]"
+              className="sl-btn-primary inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
             >
               <Plus className="h-4 w-4" />
               Usulkan Fasilitas
@@ -950,18 +948,18 @@ export function KalimantanMapDirectoryView({
       >
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div>
-            <h2 className="text-sm font-bold tracking-tight text-[#064E3B] sm:text-base">
+            <h2 className="text-sm font-bold tracking-tight text-[#064E3B] sm:text-base dark:text-[#ECFDF5]">
               Statistik Distribusi Material
             </h2>
-            <p className="text-xs font-medium text-[#3F5951]">
-              Data langsung dari database untuk wilayah: <strong className="text-[#172B25]">{activeRegionLabel}</strong>
+            <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
+              Data langsung dari database untuk wilayah: <strong className="text-[#172B25] dark:text-[#EAF4F1]">{activeRegionLabel}</strong>
             </p>
           </div>
           {selectedProvinceId && (
             <button
               type="button"
               onClick={() => handleSelectProvince('')}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1 text-[11px] font-bold text-[#064E3B] hover:bg-[#ECFDF5]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1 text-[11px] font-bold text-[#064E3B] hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
             >
               <RotateCcw className="h-3 w-3" /> Lihat Semua Provinsi
             </button>
@@ -973,42 +971,42 @@ export function KalimantanMapDirectoryView({
             label="Available Materials"
             value={displayStats.availableMaterials}
             ready={statsReady}
-            accentClass="text-[#064E3B]"
+            accentClass="text-[#064E3B] dark:text-[#6EE7B7]"
             helper="Material siap dimanfaatkan"
           />
           <StatCard
             label="Open Material Requests"
             value={displayStats.openMaterialRequests}
             ready={statsReady}
-            accentClass="text-[#172B25]"
+            accentClass="text-[#172B25] dark:text-[#ECFDF5]"
             helper="Kebutuhan terbuka"
           />
           <StatCard
             label="Verified Facilities"
             value={displayStats.verifiedFacilities}
             ready={statsReady}
-            accentClass="text-[#D97706]"
+            accentClass="text-[#D97706] dark:text-[#FBBF24]"
             helper="Fasilitas terverifikasi"
           />
           <StatCard
             label="Active Regions"
             value={displayStats.activeRegions}
             ready={statsReady}
-            accentClass="text-[#047857]"
+            accentClass="text-[#047857] dark:text-[#34D399]"
             helper="Kab/Kota beraktivitas"
           />
           <StatCard
             label="Successful Matches"
             value={displayStats.successfulMatches}
             ready={statsReady}
-            accentClass="text-[#064E3B]"
+            accentClass="text-[#064E3B] dark:text-[#6EE7B7]"
             helper="Pencocokan berhasil"
           />
           <StatCard
             label="Confirmed Reuse"
             value={displayStats.confirmedReuse}
             ready={statsReady}
-            accentClass="text-[#047857]"
+            accentClass="text-[#047857] dark:text-[#34D399]"
             helper="Pemanfaatan terkonfirmasi"
           />
         </div>
@@ -1018,10 +1016,10 @@ export function KalimantanMapDirectoryView({
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div>
-            <h2 className="text-sm font-extrabold tracking-tight text-[#133A35] sm:text-base">
+            <h2 className="text-sm font-bold tracking-tight text-[#064E3B] sm:text-base dark:text-[#ECFDF5]">
               Cakupan 5 Provinsi Pulau Kalimantan
             </h2>
-            <p className="text-xs font-medium text-[#4D4D46]">
+            <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
               Ketuk kartu provinsi untuk menyorot wilayah di peta dan membuka detail statistiknya.
             </p>
           </div>
@@ -1032,22 +1030,22 @@ export function KalimantanMapDirectoryView({
           <button
             type="button"
             onClick={() => handleSelectProvince('')}
-            className={`sl-card-interactive flex flex-col justify-between rounded-2xl border border-[#287A70]/15 p-4 text-left ${
+            className={`sl-card-interactive flex flex-col justify-between rounded-2xl border border-[#064E3B]/15 p-4 text-left dark:border-[#A7F3D0]/14 ${
               !selectedProvinceId
-                ? 'bg-[#17675F] text-white shadow-[0_8px_20px_rgba(23,103,95,0.22)]'
-                : 'bg-white text-[#133A35] hover:bg-[#E8F6F3]/60 shadow-[0_6px_18px_rgba(23,103,95,0.08)]'
+                ? 'bg-[#064E3B] text-white shadow-[0_8px_20px_rgba(6,78,59,0.22)] dark:bg-[#047857]'
+                : 'bg-white text-[#172B25] hover:bg-[#ECFDF5]/60 shadow-[0_6px_18px_rgba(6,78,59,0.08)] dark:bg-[#0E2720] dark:text-[#EAF4F1] dark:hover:bg-[#123128]'
             }`}
           >
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wide opacity-80">
+                <span className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
                   Semua Wilayah
                 </span>
-                <Globe className={`h-4 w-4 shrink-0 ${!selectedProvinceId ? 'text-[#287A70]' : 'text-[#17675F]'}`} />
+                <Globe className={`h-4 w-4 shrink-0 ${!selectedProvinceId ? 'text-[#A7F3D0]' : 'text-[#064E3B] dark:text-[#6EE7B7]'}`} />
               </div>
-              <p className="mt-1 text-base font-black leading-tight">Pulau Kalimantan</p>
+              <p className="mt-1 text-base font-bold leading-tight">Pulau Kalimantan</p>
             </div>
-            <div className="mt-3 space-y-1 border-t border-current/15 pt-2.5 text-[11px] font-bold">
+            <div className="mt-3 space-y-1 border-t border-current/15 pt-2.5 text-[11px] font-semibold">
               <div className="flex justify-between gap-2">
                 <span className="opacity-75">Material</span>
                 <span className="tabular-nums">{summary.availableMaterials}</span>
@@ -1073,33 +1071,33 @@ export function KalimantanMapDirectoryView({
                 key={prov.id}
                 type="button"
                 onClick={() => handleSelectProvince(prov.id)}
-                className={`sl-card-interactive flex flex-col justify-between rounded-2xl border border-[#287A70]/15 p-4 text-left ${
+                className={`sl-card-interactive flex flex-col justify-between rounded-2xl border border-[#064E3B]/15 p-4 text-left dark:border-[#A7F3D0]/14 ${
                   active
-                    ? 'bg-[#DDF1EA] text-[#17675F] shadow-[0_6px_18px_rgba(23,103,95,0.08)]'
-                    : 'bg-white text-[#133A35] hover:bg-[#F6F3E9]/70 shadow-[0_6px_18px_rgba(23,103,95,0.08)]'
+                    ? 'bg-[#D1FAE5] text-[#064E3B] shadow-[0_6px_18px_rgba(6,78,59,0.08)] dark:bg-[#123128] dark:text-[#A7F3D0]'
+                    : 'bg-white text-[#172B25] hover:bg-[#FAF8F2]/80 shadow-[0_6px_18px_rgba(6,78,59,0.08)] dark:bg-[#0E2720] dark:text-[#EAF4F1] dark:hover:bg-[#123128]'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wide opacity-75">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide opacity-75">
                       {prov.shortName} · {stat?.regencyCount ?? prov.regencyCount} Kab/Kota
                     </span>
                     <span
-                      className={`shrink-0 rounded-md border border-[#287A70]/18 px-1.5 py-0.5 text-[9px] font-extrabold ${
+                      className={`shrink-0 rounded-md border border-[#064E3B]/16 px-1.5 py-0.5 text-[11px] font-semibold dark:border-[#A7F3D0]/20 ${
                         isActiveRegion
-                          ? 'bg-[#DDF1EA] text-[#17675F]'
+                          ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#047857] dark:text-white'
                           : active
-                            ? 'bg-white text-[#133A35]'
-                            : 'bg-[#F5F5F2] text-[#4D4D46]'
+                            ? 'bg-white text-[#172B25] dark:bg-[#0E2720] dark:text-[#EAF4F1]'
+                            : 'bg-[#F8FAF8] text-[#3F5951] dark:bg-[#123128] dark:text-[#B4CDC6]'
                       }`}
                     >
                       {isActiveRegion ? 'Aktif' : 'Belum aktif'}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm font-black leading-tight">{prov.name}</p>
+                  <p className="mt-1 text-sm font-bold leading-tight">{prov.name}</p>
                 </div>
 
-                <div className="mt-3 space-y-1 border-t border-[#287A70]/12 pt-2.5 text-[11px] font-bold">
+                <div className="mt-3 space-y-1 border-t border-[#064E3B]/12 pt-2.5 text-[11px] font-semibold dark:border-[#A7F3D0]/12">
                   <div className="flex justify-between gap-2">
                     <span className="opacity-75">Material</span>
                     <span className="tabular-nums">{stat?.availableMaterialCount ?? 0}</span>
@@ -1120,27 +1118,27 @@ export function KalimantanMapDirectoryView({
 
         {/* Selected Province Detail Drawer / Panel */}
         {activeProvinceStat && (
-          <div className="sl-bento-card sl-drawer-in rounded-3xl bg-[#ECFDF5]/80 p-4 sm:p-5">
+          <div className="sl-bento-card sl-drawer-in rounded-3xl bg-[#ECFDF5]/80 p-4 sm:p-5 dark:bg-[#0E2720]">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md border border-[#064E3B]/15 bg-[#D1FAE5] px-2 py-0.5 text-[10px] font-bold uppercase text-[#064E3B]">
+                  <span className="rounded-md border border-[#064E3B]/15 bg-[#D1FAE5] px-2 py-0.5 text-[11px] font-semibold uppercase text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]">
                     Detail Provinsi
                   </span>
                   <span
-                    className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                    className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
                       activeProvinceStat.activityStatus === 'Aktif'
-                        ? 'border-[#064E3B]/15 bg-white text-[#047857]'
-                        : 'border-[#064E3B]/12 bg-[#FAF8F2] text-[#3F5951]'
+                        ? 'border-[#064E3B]/15 bg-white text-[#047857] dark:bg-[#123128] dark:text-[#6EE7B7]'
+                        : 'border-[#064E3B]/12 bg-[#FAF8F2] text-[#3F5951] dark:bg-[#123128] dark:text-[#B4CDC6]'
                     }`}
                   >
                     Status: {activeProvinceStat.activityStatus}
                   </span>
                 </div>
-                <h3 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl">
+                <h3 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl dark:text-[#ECFDF5]">
                   {activeProvinceStat.name}
                 </h3>
-                <p className="text-xs font-semibold text-[#3F3F3A]">
+                <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                   Ibu kota: <strong>{activeProvinceStat.capital || '—'}</strong> ·{' '}
                   {activeProvinceStat.regencyCount} kab/kota · {activeProvinceStat.districtCount} kecamatan ·{' '}
                   {activeProvinceStat.villageCount.toLocaleString('id-ID')} desa/kelurahan
@@ -1153,9 +1151,9 @@ export function KalimantanMapDirectoryView({
                     onClick={() =>
                       onFilterCatalogByRegion({ provinceId: activeProvinceStat.id })
                     }
-                    className="sketch-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-[#133A35]"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#064E3B]/15 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#ECFDF5]"
                   >
-                    <Compass className="h-3.5 w-3.5 text-[#17675F]" />
+                    <Compass className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
                     Buka di Katalog
                   </button>
                 )}
@@ -1163,7 +1161,7 @@ export function KalimantanMapDirectoryView({
                   type="button"
                   onClick={() => setDetailProvinceId(null)}
                   aria-label="Tutup detail provinsi"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#287A70]/15 bg-white hover:bg-[#F5F5F2]"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#064E3B]/15 bg-white text-[#172B25] hover:bg-[#F8FAF8] dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1180,10 +1178,10 @@ export function KalimantanMapDirectoryView({
               ].map((m) => (
                 <div
                   key={m.k}
-                  className="rounded-xl border-[1.5px] border-[#287A70]/18 bg-white px-3 py-2"
+                  className="rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 dark:border-[#A7F3D0]/14 dark:bg-[#123128]"
                 >
-                  <p className="text-[10px] font-bold text-[#4D4D46]">{m.k}</p>
-                  <p className="text-xl font-black text-[#133A35] tabular-nums">{m.v}</p>
+                  <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">{m.k}</p>
+                  <p className="text-xl font-bold text-[#064E3B] tabular-nums dark:text-[#ECFDF5]">{m.v}</p>
                 </div>
               ))}
             </div>
@@ -1194,25 +1192,25 @@ export function KalimantanMapDirectoryView({
       {/* 4. INTERACTIVE KALIMANTAN MAP + SIDEBAR */}
       <section
         ref={mapReveal.ref}
-        className={`sketch-card overflow-hidden rounded-3xl bg-white sl-reveal ${
+        className={`sl-bento-card overflow-hidden rounded-3xl bg-white sl-reveal dark:bg-[#0E2720] ${
           mapReveal.visible ? 'sl-reveal-visible' : ''
         }`}
       >
         {/* Map Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#287A70]/12 bg-[#F5F5F2] px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#064E3B]/10 bg-[#F8FAF8] px-4 py-3 sm:px-5 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
           <div className="flex flex-wrap items-center gap-2">
             {(['ALL', 'ITEMS', 'FOOD', 'SERVICE'] as const).map((grp) => (
               <button
                 key={grp}
                 type="button"
                 onClick={() => setListingGroupFilter(grp)}
-                className={`min-h-[34px] rounded-lg border-[1.5px] border-[#287A70]/18 px-3 py-1 text-xs font-extrabold transition ${
+                className={`min-h-[34px] rounded-lg border border-[#064E3B]/15 px-3 py-1 text-xs font-semibold transition dark:border-[#A7F3D0]/16 ${
                   listingGroupFilter === grp
-                    ? 'bg-[#17675F] text-white shadow-[0_6px_16px_rgba(23,103,95,0.2)]'
-                    : 'bg-white text-[#133A35] hover:bg-[#A5DCD0]'
+                    ? 'bg-[#064E3B] text-white shadow-[0_6px_16px_rgba(6,78,59,0.2)] dark:bg-[#047857]'
+                    : 'bg-white text-[#172B25] hover:bg-[#ECFDF5] dark:bg-[#0E2720] dark:text-[#EAF4F1] dark:hover:bg-[#123128]'
                 }`}
               >
-                {grp === 'ALL' ? 'Semua' : grp}
+                {grp === 'ALL' ? 'Semua' : grp === 'ITEMS' ? 'Textile' : grp === 'FOOD' ? 'Organic' : 'Service'}
               </button>
             ))}
           </div>
@@ -1220,15 +1218,15 @@ export function KalimantanMapDirectoryView({
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Map / Satellite Toggle */}
             <div
-              className="inline-flex rounded-lg border-[1.5px] border-[#287A70]/18 bg-white p-0.5"
+              className="inline-flex rounded-lg border border-[#064E3B]/15 bg-white p-0.5 dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]"
               role="group"
               aria-label="Pilihan tampilan peta"
             >
               <button
                 type="button"
                 onClick={() => setMapType('roadmap')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-extrabold transition ${
-                  mapType === 'roadmap' ? 'bg-[#DDF1EA] text-[#17675F]' : 'text-[#4D4D46] hover:bg-[#F5F5F2]'
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                  mapType === 'roadmap' ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]' : 'text-[#3F5951] hover:bg-[#F8FAF8] dark:text-[#B4CDC6]'
                 }`}
               >
                 <Layers className="h-3 w-3" /> Peta
@@ -1236,8 +1234,8 @@ export function KalimantanMapDirectoryView({
               <button
                 type="button"
                 onClick={() => setMapType('satellite')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-extrabold transition ${
-                  mapType === 'satellite' ? 'bg-[#DDF1EA] text-[#17675F]' : 'text-[#4D4D46] hover:bg-[#F5F5F2]'
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                  mapType === 'satellite' ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]' : 'text-[#3F5951] hover:bg-[#F8FAF8] dark:text-[#B4CDC6]'
                 }`}
               >
                 <Globe className="h-3 w-3" /> Satelit
@@ -1253,7 +1251,7 @@ export function KalimantanMapDirectoryView({
                 setSelectedMarker(null);
                 setMapResetTick((t) => t + 1);
               }}
-              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border-[1.5px] border-[#287A70]/18 bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#133A35] hover:bg-[#F6F3E9]"
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
               title="Reset tampilan ke seluruh Pulau Kalimantan"
             >
               <RotateCcw className="h-3 w-3" /> Reset
@@ -1262,7 +1260,7 @@ export function KalimantanMapDirectoryView({
         </div>
 
         {/* Map Legend Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#064E3B]/10 bg-white px-4 py-2 text-[11px] font-semibold text-[#3F5951] sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#064E3B]/10 bg-white px-4 py-2 text-[11px] font-semibold text-[#3F5951] sm:px-5 dark:border-[#A7F3D0]/12 dark:bg-[#0E2720] dark:text-[#B4CDC6]">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-3 w-3 rounded-full border border-[#064E3B]/20 bg-[#047857]" />
@@ -1279,7 +1277,7 @@ export function KalimantanMapDirectoryView({
               </span>
             )}
           </div>
-          <span className="text-[10px] font-semibold text-[#3F5951]">
+          <span className="text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
             Fokus: {activeRegionLabel}
           </span>
         </div>
@@ -1325,22 +1323,22 @@ export function KalimantanMapDirectoryView({
                         >
                           <button
                             type="button"
-                            className="group relative flex items-center gap-1 rounded-full border border-[#287A70]/15 bg-white px-2.5 py-1 text-[10px] font-black text-[#133A35] shadow-[0_6px_18px_rgba(23,103,95,0.08)] transition-transform hover:scale-105"
+                            className="group relative flex items-center gap-1 rounded-full border border-[#064E3B]/15 bg-white px-2.5 py-1 text-[11px] font-bold text-[#064E3B] shadow-[0_6px_18px_rgba(6,78,59,0.08)] transition-transform hover:scale-105 dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#ECFDF5]"
                           >
                             {count > 0 && (
                               <span
                                 aria-hidden="true"
-                                className="sl-marker-pulse pointer-events-none absolute -inset-1 rounded-full border-2 border-[#287A70]/30"
+                                className="sl-marker-pulse pointer-events-none absolute -inset-1 rounded-full border-2 border-[#047857]/30"
                               />
                             )}
                             <span
-                              className={`h-2 w-2 rounded-full border border-[#287A70]/18 ${
-                                count > 0 ? 'bg-[#DDF1EA]' : 'bg-[#F6F3E9]'
+                              className={`h-2 w-2 rounded-full border border-[#064E3B]/18 dark:border-[#A7F3D0]/25 ${
+                                count > 0 ? 'bg-[#D1FAE5] dark:bg-[#047857]' : 'bg-[#FAF8F2] dark:bg-[#123128]'
                               }`}
                             />
                             <span>{prov.shortName}</span>
                             {count > 0 && (
-                              <span className="rounded bg-[#17675F] px-1 text-[9px] text-white tabular-nums">
+                              <span className="rounded bg-[#064E3B] px-1 text-[11px] text-white tabular-nums dark:bg-[#047857]">
                                 {count}
                               </span>
                             )}
@@ -1360,7 +1358,7 @@ export function KalimantanMapDirectoryView({
                       <div className="relative flex items-center justify-center transition-transform hover:scale-110">
                         <span
                           aria-hidden="true"
-                          className="sl-marker-pulse pointer-events-none absolute -inset-1 rounded-full bg-[#A5DCD0]/35"
+                          className="sl-marker-pulse pointer-events-none absolute -inset-1 rounded-full bg-[#A7F3D0]/35"
                         />
                         <Pin
                           background={cluster.materialCount > 0 ? '#047857' : '#FAF8F2'}
@@ -1395,9 +1393,9 @@ export function KalimantanMapDirectoryView({
                   {userCoords && (
                     <AdvancedMarker position={userCoords} title="Posisi perangkatmu (privat)">
                       <Pin
-                        background="#17675F"
+                        background="#064E3B"
                         borderColor="#FFFFFF"
-                        glyphColor="#287A70"
+                        glyphColor="#6EE7B7"
                         glyphText="●"
                       />
                     </AdvancedMarker>
@@ -1408,21 +1406,21 @@ export function KalimantanMapDirectoryView({
                       position={{ lat: selectedMarker.latitude, lng: selectedMarker.longitude }}
                       onCloseClick={() => setSelectedMarker(null)}
                     >
-                      <div className="max-w-[240px] space-y-1.5 p-1 text-[#133A35]">
+                      <div className="max-w-[240px] space-y-1.5 p-1 text-[#172B25]">
                         {selectedMarker.kind === 'area_cluster' ? (
                           <>
-                            <p className="text-sm font-black">{selectedMarker.regencyName}</p>
-                            <p className="text-[11px] font-semibold text-[#4B5563]">
+                            <p className="text-sm font-bold">{selectedMarker.regencyName}</p>
+                            <p className="text-[11px] font-medium text-[#3F5951]">
                               {selectedMarker.provinceName}
                               {selectedMarker.distanceKm !== null
                                 ? ` · ${formatDistanceKm(selectedMarker.distanceKm)}`
                                 : ''}
                             </p>
-                            <p className="text-xs font-bold">
+                            <p className="text-xs font-semibold">
                               {selectedMarker.materialCount} material · {selectedMarker.needCount} kebutuhan
                             </p>
                             {selectedMarker.sampleMaterials.slice(0, 3).map((m) => (
-                              <p key={m.id} className="truncate text-[11px] font-semibold">
+                              <p key={m.id} className="truncate text-[11px] font-medium">
                                 • {m.name} ({m.quantity} {m.unit})
                               </p>
                             ))}
@@ -1435,24 +1433,24 @@ export function KalimantanMapDirectoryView({
                                     regencyId: selectedMarker.regencyId,
                                   })
                                 }
-                                className="mt-1 rounded-md border border-[#287A70]/18 bg-[#DDF1EA] px-2.5 py-1 text-[11px] font-extrabold text-[#133A35]"
+                                className="mt-1 rounded-md border border-[#064E3B]/18 bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-semibold text-[#064E3B]"
                               >
                                 Lihat di Katalog
                               </button>
                             )}
-                            <p className="pt-1 text-[10px] text-[#6B7280]">
+                            <p className="pt-1 text-[11px] text-[#3F5951]">
                               {selectedMarker.privacyNote}
                             </p>
                           </>
                         ) : (
                           <>
-                            <p className="text-sm font-black">{selectedMarker.name}</p>
-                            <p className="text-[11px] font-bold text-[#D97706]">
+                            <p className="text-sm font-bold">{selectedMarker.name}</p>
+                            <p className="text-[11px] font-semibold text-[#D97706]">
                               {getServiceTypeLabel(selectedMarker.serviceType)}
                             </p>
-                            <p className="text-[11px] font-semibold">{selectedMarker.publicAddress}</p>
+                            <p className="text-[11px] font-medium">{selectedMarker.publicAddress}</p>
                             {selectedMarker.operatingHours && (
-                              <p className="text-[10px] text-[#4B5563]">
+                              <p className="text-[11px] text-[#3F5951]">
                                 Jam: {selectedMarker.operatingHours}
                               </p>
                             )}
@@ -1464,12 +1462,12 @@ export function KalimantanMapDirectoryView({
                 </GoogleMap>
               </APIProvider>
             ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-3 bg-[#F5F5F2] p-6 text-center">
-                <MapPin className="h-10 w-10 text-[#287A70]" />
-                <p className="text-sm font-extrabold text-[#133A35]">
+              <div className="flex h-full flex-col items-center justify-center gap-3 bg-[#F8FAF8] p-6 text-center dark:bg-[#123128]">
+                <MapPin className="h-10 w-10 text-[#047857] dark:text-[#6EE7B7]" />
+                <p className="text-sm font-bold text-[#172B25] dark:text-[#ECFDF5]">
                   Peta interaktif menunggu konfigurasi kunci peta.
                 </p>
-                <p className="max-w-sm text-xs font-semibold text-[#4B5563]">
+                <p className="max-w-sm text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                   Seluruh statistik dan direktori pengolahan tetap dapat digunakan normal.
                 </p>
               </div>
@@ -1477,44 +1475,46 @@ export function KalimantanMapDirectoryView({
 
             {/* Floating selected province badge on map */}
             {selectedProvinceId && activeProvinceStat && (
-              <div className="pointer-events-none absolute bottom-3 left-3 max-w-[230px] rounded-xl border border-[#287A70]/15 bg-white/95 px-3 py-2 shadow-[0_6px_18px_rgba(23,103,95,0.08)] backdrop-blur-sm">
-                <p className="text-[10px] font-extrabold uppercase text-[#17675F]">
+              <div className="pointer-events-none absolute bottom-3 left-3 max-w-[230px] rounded-xl border border-[#064E3B]/15 bg-white/95 px-3 py-2 shadow-[0_6px_18px_rgba(6,78,59,0.08)] backdrop-blur-sm dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]/95">
+                <p className="text-[11px] font-semibold uppercase text-[#047857] dark:text-[#6EE7B7]">
                   Wilayah Disorot
                 </p>
-                <p className="truncate text-xs font-black text-[#133A35]">
+                <p className="truncate text-xs font-bold text-[#172B25] dark:text-[#ECFDF5]">
                   {activeProvinceStat.name}
                 </p>
-                <p className="text-[10px] font-bold text-[#4D4D46]">
+                <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                   {activeProvinceStat.availableMaterialCount} material · {activeProvinceStat.openNeedCount} butuh · {activeProvinceStat.verifiedServiceCount} fasilitas
                 </p>
               </div>
             )}
 
             {loading && (
-              <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-lg border border-[#287A70]/15 bg-white px-2.5 py-1 text-xs font-extrabold text-[#133A35] shadow-[0_6px_18px_rgba(23,103,95,0.08)]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#17675F]" /> Memuat...
+              <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#064E3B] shadow-[0_6px_18px_rgba(6,78,59,0.08)] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#ECFDF5]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#047857] dark:text-[#6EE7B7]" /> Memuat...
               </div>
             )}
           </div>
 
           {/* Sidebar Area Summary */}
-          <div className="flex max-h-[340px] flex-col border-t border-[#287A70]/12 lg:max-h-[500px] lg:border-t-0 lg:border-l-2">
-            <div className="border-b border-[#287A70]/12 bg-[#E8F6F3]/60 px-4 py-3">
-              <h2 className="text-sm font-black text-[#133A35]">
+          <div className="flex max-h-[340px] flex-col border-t border-[#064E3B]/12 lg:max-h-[500px] lg:border-t-0 lg:border-l dark:border-[#A7F3D0]/12">
+            <div className="border-b border-[#064E3B]/12 bg-[#ECFDF5]/60 px-4 py-3 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
+              <h2 className="text-sm font-bold text-[#064E3B] dark:text-[#ECFDF5]">
                 Area Aktivitas Nyata ({clusters.length})
               </h2>
-              <p className="text-[11px] font-semibold text-[#3F3F3A]">
+              <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                 Ketuk area untuk zoom &amp; detail singkat
               </p>
             </div>
             <div className="flex-1 space-y-2 overflow-y-auto p-3">
               {clusters.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-[#8DBAB3] bg-[#F5F5F2] p-5 text-center">
-                  <EmptyBoxMascot className="h-14 w-14" />
-                  <p className="text-xs font-extrabold text-[#133A35]">
+                <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#064E3B]/20 bg-[#F8FAF8] p-5 text-center dark:border-[#A7F3D0]/20 dark:bg-[#123128]">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857] dark:bg-[#0E2720] dark:text-[#6EE7B7]">
+                    <MapPin className="h-5 w-5" strokeWidth={1.7} />
+                  </div>
+                  <p className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                     Belum ada sebaran material aktif di wilayah ini.
                   </p>
-                  <p className="text-[11px] font-medium text-[#4D4D46]">
+                  <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                     Semua angka berasal dari database nyata — tanpa listing simulasi.
                   </p>
                 </div>
@@ -1529,36 +1529,36 @@ export function KalimantanMapDirectoryView({
                       setDetailProvinceId(c.provinceId);
                       setSelectedMarker(c);
                     }}
-                    className={`w-full rounded-xl border border-[#287A70]/15 p-3 text-left transition hover:bg-[#E8F6F3]/50 ${
+                    className={`w-full rounded-xl border border-[#064E3B]/12 p-3 text-left transition hover:bg-[#ECFDF5]/60 dark:border-[#A7F3D0]/14 dark:hover:bg-[#123128] ${
                       selectedRegencyId === c.regencyId
-                        ? 'bg-[#A5DCD0]/35 shadow-[0_6px_18px_rgba(23,103,95,0.08)]'
-                        : 'bg-white'
+                        ? 'bg-[#D1FAE5]/55 shadow-[0_6px_18px_rgba(6,78,59,0.08)] dark:bg-[#123128]'
+                        : 'bg-white dark:bg-[#0E2720]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-black text-[#133A35]">
+                        <p className="truncate text-sm font-bold text-[#172B25] dark:text-[#ECFDF5]">
                           {c.regencyName}
                         </p>
-                        <p className="truncate text-[11px] font-semibold text-[#4D4D46]">
+                        <p className="truncate text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                           {c.provinceName}
                         </p>
                       </div>
                       {c.distanceKm !== null && (
-                        <span className="shrink-0 rounded-md border border-[#287A70]/18 bg-[#F6F3E9] px-1.5 py-0.5 text-[10px] font-extrabold text-[#133A35]">
+                        <span className="shrink-0 rounded-md border border-[#064E3B]/16 bg-[#FAF8F2] px-1.5 py-0.5 text-[11px] font-semibold text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#A7F3D0]">
                           {formatDistanceKm(c.distanceKm)}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 text-xs font-bold text-[#133A35]">
+                    <p className="mt-1.5 text-xs font-semibold text-[#064E3B] dark:text-[#6EE7B7]">
                       {c.materialCount} material · {c.needCount} kebutuhan
                     </p>
                   </button>
                 ))
               )}
             </div>
-            <div className="flex items-start gap-2 border-t border-[#287A70]/12 bg-[#F5F5F2] p-3 text-[11px] font-semibold text-[#3F3F3A]">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#17675F]" />
+            <div className="flex items-start gap-2 border-t border-[#064E3B]/10 bg-[#F8FAF8] p-3 text-[11px] font-medium text-[#3F5951] dark:border-[#A7F3D0]/12 dark:bg-[#123128] dark:text-[#B4CDC6]">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
               <span>
                 Privasi terjaga: tidak ada alamat rumah atau koordinat pribadi yang ditampilkan ke publik.
               </span>
@@ -1570,19 +1570,19 @@ export function KalimantanMapDirectoryView({
       {/* 5. RECYCLING FACILITY DIRECTORY & ADVANCED FILTER */}
       <section
         ref={directoryReveal.ref}
-        className={`sketch-card space-y-5 rounded-3xl bg-white p-5 sm:p-6 sl-reveal ${
+        className={`sl-bento-card space-y-5 rounded-3xl bg-white p-5 sm:p-6 sl-reveal dark:bg-[#0E2720] ${
           directoryReveal.visible ? 'sl-reveal-visible' : ''
         }`}
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#047857]">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[#047857] dark:text-[#6EE7B7]">
               <Sparkles className="h-3 w-3" /> Mitra Nyata Terverifikasi
             </span>
-            <h2 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl">
+            <h2 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl dark:text-[#ECFDF5]">
               Direktori Layanan Pengolahan Material
             </h2>
-            <p className="text-xs font-medium text-[#3F5951]">
+            <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
               Cari bank sampah, pusat daur ulang, jasa perbaikan, upcycling, hingga pengangkutan material di seluruh Kalimantan.
             </p>
           </div>
@@ -1590,7 +1590,7 @@ export function KalimantanMapDirectoryView({
             <button
               type="button"
               onClick={() => setFiltersOpenMobile((v) => !v)}
-              className="sketch-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#FAF8F2] px-3.5 py-2 text-xs font-bold text-[#172B25] lg:hidden"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#064E3B]/15 bg-[#FAF8F2] px-3.5 py-2 text-xs font-semibold text-[#172B25] lg:hidden dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#ECFDF5]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               Filter {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
@@ -1598,7 +1598,7 @@ export function KalimantanMapDirectoryView({
             <button
               type="button"
               onClick={openProposalModal}
-              className="sketch-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#ECFDF5] px-4 py-2 text-xs font-bold text-[#064E3B]"
+              className="sl-btn-secondary inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#ECFDF5] px-4 py-2 text-xs font-bold text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]"
             >
               <Plus className="h-4 w-4" />
               Usulkan Fasilitas
@@ -1608,17 +1608,17 @@ export function KalimantanMapDirectoryView({
 
         {/* Autocomplete Search Bar */}
         <div ref={searchWrapRef} className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#3F5951]" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#3F5951] dark:text-[#B4CDC6]" />
           <input
             type="text"
             value={directorySearch}
             onFocus={() => autoSuggestions.length > 0 && setAutoOpen(true)}
             onChange={(e) => setDirectorySearch(e.target.value)}
             placeholder="Cari fasilitas, kota/kabupaten, kecamatan, atau jenis material (mis. plastik, Samarinda, bank sampah)..."
-            className="sketch-input w-full rounded-xl bg-[#F8FAF8] py-2.5 pr-10 pl-10 text-sm font-medium text-[#172B25] placeholder:text-[#6B7280] focus:bg-white focus:outline-none"
+            className="sl-input w-full rounded-xl bg-[#F8FAF8] py-2.5 pr-10 pl-10 text-sm font-medium text-[#172B25] placeholder:text-[#6B7280] focus:bg-white focus:outline-none dark:bg-[#123128] dark:text-[#EAF4F1] dark:placeholder:text-[#8FB4A9] dark:focus:bg-[#0E2720]"
           />
           {autoBusy ? (
-            <Loader2 className="absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 animate-spin text-[#064E3B]" />
+            <Loader2 className="absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 animate-spin text-[#064E3B] dark:text-[#6EE7B7]" />
           ) : directorySearch ? (
             <button
               type="button"
@@ -1628,29 +1628,29 @@ export function KalimantanMapDirectoryView({
                 setAutoSuggestions([]);
                 setAutoOpen(false);
               }}
-              className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-0.5 text-[#172B25] hover:bg-[#E8EEEA]"
+              className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-0.5 text-[#172B25] hover:bg-[#E8EEEA] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
             >
               <X className="h-4 w-4" />
             </button>
           ) : null}
 
           {autoOpen && autoSuggestions.length > 0 && (
-            <div className="sl-dropdown-in absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-2xl border border-[#064E3B]/15 bg-white p-1.5 shadow-[0_6px_18px_rgba(6,78,59,0.08)]">
+            <div className="sl-dropdown-in absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-2xl border border-[#064E3B]/15 bg-white p-1.5 shadow-[0_6px_18px_rgba(6,78,59,0.08)] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
               {autoSuggestions.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => handleSuggestionPick(s)}
-                  className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#172B25] hover:bg-[#ECFDF5]"
+                  className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
                 >
                   <span className="min-w-0 flex-1 truncate">{s.label}</span>
                   <span
-                    className={`shrink-0 rounded-md border border-[#064E3B]/15 px-1.5 py-0.5 text-[10px] font-bold ${
+                    className={`shrink-0 rounded-md border border-[#064E3B]/15 px-1.5 py-0.5 text-[11px] font-bold dark:border-[#A7F3D0]/16 ${
                       s.kind === 'facility'
-                        ? 'bg-[#FEF3C7] text-[#92400E]'
+                        ? 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#2F210B] dark:text-[#FCD34D]'
                         : s.kind === 'material'
-                          ? 'bg-[#D1FAE5] text-[#064E3B]'
-                          : 'bg-[#FAF8F2] text-[#172B25]'
+                          ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]'
+                          : 'bg-[#FAF8F2] text-[#172B25] dark:bg-[#123128] dark:text-[#EAF4F1]'
                     }`}
                   >
                     {s.subtitle}
@@ -1663,19 +1663,19 @@ export function KalimantanMapDirectoryView({
 
         {/* Advanced Filter Grid */}
         <div
-          className={`space-y-3 rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8] p-4 ${
+          className={`space-y-3 rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8] p-4 dark:border-[#A7F3D0]/14 dark:bg-[#123128] ${
             filtersOpenMobile ? 'block' : 'hidden lg:block'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#064E3B]">
-              <Filter className="h-3.5 w-3.5 text-[#047857]" /> Filter Lanjutan
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#064E3B] dark:text-[#ECFDF5]">
+              <Filter className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" /> Filter Lanjutan
             </span>
             {activeFilterCount > 0 && (
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#D12C4A] hover:underline"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D12C4A] hover:underline dark:text-[#FECDD3]"
               >
                 <RotateCcw className="h-3 w-3" /> Reset Semua ({activeFilterCount})
               </button>
@@ -1685,11 +1685,11 @@ export function KalimantanMapDirectoryView({
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {/* Provinsi */}
             <div className="space-y-1">
-              <label className="text-[11px] font-extrabold text-[#3F3F3A]">Provinsi</label>
+              <label className="text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">Provinsi</label>
               <select
                 value={selectedProvinceId}
                 onChange={(e) => handleSelectProvince(e.target.value)}
-                className="w-full rounded-xl border-[1.5px] border-[#287A70]/18 bg-white px-3 py-2 text-xs font-bold text-[#133A35] focus:border-[#287A70]/30 focus:outline-none"
+                className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
               >
                 <option value="">Seluruh Pulau Kalimantan</option>
                 {KALIMANTAN_PROVINCES.map((p) => (
@@ -1702,7 +1702,7 @@ export function KalimantanMapDirectoryView({
 
             {/* Kabupaten/Kota */}
             <div className="space-y-1">
-              <label className="text-[11px] font-extrabold text-[#3F3F3A]">Kabupaten / Kota</label>
+              <label className="text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">Kabupaten / Kota</label>
               <select
                 value={selectedRegencyId}
                 disabled={!selectedProvinceId}
@@ -1711,7 +1711,7 @@ export function KalimantanMapDirectoryView({
                   setSelectedDistrictId('');
                   setSelectedMarker(null);
                 }}
-                className="w-full rounded-xl border-[1.5px] border-[#287A70]/18 bg-white px-3 py-2 text-xs font-bold text-[#133A35] focus:border-[#287A70]/30 focus:outline-none disabled:bg-[#E5E7EB]/60 disabled:opacity-65"
+                className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] focus:border-[#047857] focus:outline-none disabled:opacity-60 dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
               >
                 <option value="">
                   {selectedProvinceId ? 'Semua Kab/Kota' : 'Pilih provinsi dulu'}
@@ -1726,12 +1726,12 @@ export function KalimantanMapDirectoryView({
 
             {/* Kecamatan */}
             <div className="space-y-1">
-              <label className="text-[11px] font-extrabold text-[#3F3F3A]">Kecamatan</label>
+              <label className="text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">Kecamatan</label>
               <select
                 value={selectedDistrictId}
                 disabled={!selectedRegencyId}
                 onChange={(e) => setSelectedDistrictId(e.target.value)}
-                className="w-full rounded-xl border-[1.5px] border-[#287A70]/18 bg-white px-3 py-2 text-xs font-bold text-[#133A35] focus:border-[#287A70]/30 focus:outline-none disabled:bg-[#E5E7EB]/60 disabled:opacity-65"
+                className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] focus:border-[#047857] focus:outline-none disabled:opacity-60 dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
               >
                 <option value="">
                   {selectedRegencyId ? 'Semua Kecamatan' : 'Pilih kab/kota dulu'}
@@ -1746,28 +1746,28 @@ export function KalimantanMapDirectoryView({
 
             {/* Kategori Listing */}
             <div className="space-y-1">
-              <label className="text-[11px] font-extrabold text-[#3F3F3A]">Kategori Peta</label>
+              <label className="text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">Kategori Peta</label>
               <select
                 value={listingGroupFilter}
                 onChange={(e) =>
                   setListingGroupFilter(e.target.value as 'ALL' | 'ITEMS' | 'FOOD' | 'SERVICE')
                 }
-                className="w-full rounded-xl border-[1.5px] border-[#287A70]/18 bg-white px-3 py-2 text-xs font-bold text-[#133A35] focus:border-[#287A70]/30 focus:outline-none"
+                className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
               >
                 <option value="ALL">Semua Kategori</option>
-                <option value="ITEMS">ITEMS (Barang &amp; Bahan)</option>
-                <option value="FOOD">FOOD (Pangan &amp; Kompos)</option>
-                <option value="SERVICE">SERVICE (Jasa &amp; Olah)</option>
+                <option value="ITEMS">Textile (Barang &amp; Bahan)</option>
+                <option value="FOOD">Organic (Pangan &amp; Kompos)</option>
+                <option value="SERVICE">Service (Jasa &amp; Olah)</option>
               </select>
             </div>
 
             {/* Jenis Material */}
             <div className="space-y-1">
-              <label className="text-[11px] font-extrabold text-[#3F3F3A]">Jenis Material</label>
+              <label className="text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">Jenis Material</label>
               <select
                 value={materialTypeFilter}
                 onChange={(e) => setMaterialTypeFilter(e.target.value)}
-                className="w-full rounded-xl border-[1.5px] border-[#287A70]/18 bg-white px-3 py-2 text-xs font-bold text-[#133A35] focus:border-[#287A70]/30 focus:outline-none"
+                className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
               >
                 {MATERIAL_TYPE_FILTER_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -1779,11 +1779,11 @@ export function KalimantanMapDirectoryView({
 
             {/* Jenis Fasilitas */}
             <div className="space-y-1">
-              <label className="text-[11px] font-extrabold text-[#3F3F3A]">Jenis Fasilitas</label>
+              <label className="text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">Jenis Fasilitas</label>
               <select
                 value={serviceTypeFilter}
                 onChange={(e) => setServiceTypeFilter(e.target.value)}
-                className="w-full rounded-xl border-[1.5px] border-[#287A70]/18 bg-white px-3 py-2 text-xs font-bold text-[#133A35] focus:border-[#287A70]/30 focus:outline-none"
+                className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
               >
                 <option value="all">Semua Jenis Fasilitas</option>
                 {SERVICE_DIRECTORY_TYPES.map((t) => (
@@ -1796,11 +1796,11 @@ export function KalimantanMapDirectoryView({
 
             {/* Status Verifikasi */}
             <div className="space-y-1 lg:col-span-2">
-              <label className="text-[11px] font-extrabold text-[#3F3F3A]">Status Verifikasi</label>
+              <label className="text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">Status Verifikasi</label>
               <select
                 value={verificationFilter}
                 onChange={(e) => setVerificationFilter(e.target.value)}
-                className="w-full rounded-xl border-[1.5px] border-[#287A70]/18 bg-white px-3 py-2 text-xs font-bold text-[#133A35] focus:border-[#287A70]/30 focus:outline-none"
+                className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
               >
                 <option value="verified">Terverifikasi (Publik)</option>
                 <option value="pending_verification">
@@ -1820,10 +1820,10 @@ export function KalimantanMapDirectoryView({
           <button
             type="button"
             onClick={() => setServiceTypeFilter('all')}
-            className={`min-h-[34px] rounded-lg border-[1.5px] border-[#287A70]/18 px-3 py-1 text-xs font-extrabold transition ${
+            className={`min-h-[34px] rounded-lg border border-[#064E3B]/15 px-3 py-1 text-xs font-semibold transition dark:border-[#A7F3D0]/16 ${
               serviceTypeFilter === 'all'
-                ? 'bg-[#17675F] text-white'
-                : 'bg-[#F5F5F2] text-[#133A35] hover:bg-[#E8F6F3]'
+                ? 'bg-[#064E3B] text-white dark:bg-[#047857]'
+                : 'bg-[#F8FAF8] text-[#172B25] hover:bg-[#ECFDF5] dark:bg-[#123128] dark:text-[#EAF4F1]'
             }`}
           >
             Semua Layanan
@@ -1833,10 +1833,10 @@ export function KalimantanMapDirectoryView({
               key={t.key}
               type="button"
               onClick={() => setServiceTypeFilter(t.key)}
-              className={`min-h-[34px] rounded-lg border-[1.5px] border-[#287A70]/18 px-3 py-1 text-xs font-extrabold transition ${
+              className={`min-h-[34px] rounded-lg border border-[#064E3B]/15 px-3 py-1 text-xs font-semibold transition dark:border-[#A7F3D0]/16 ${
                 serviceTypeFilter === t.key
-                  ? 'bg-[#DDF1EA] text-[#17675F] shadow-[0_6px_18px_rgba(23,103,95,0.08)]'
-                  : 'bg-white text-[#133A35] hover:bg-[#F5F5F2]'
+                  ? 'bg-[#D1FAE5] text-[#064E3B] shadow-[0_6px_18px_rgba(6,78,59,0.08)] dark:bg-[#123128] dark:text-[#A7F3D0]'
+                  : 'bg-white text-[#172B25] hover:bg-[#F8FAF8] dark:bg-[#0E2720] dark:text-[#EAF4F1]'
               }`}
             >
               {t.label}
@@ -1855,16 +1855,15 @@ export function KalimantanMapDirectoryView({
             ))}
           </div>
         ) : directoryItems.length === 0 ? (
-          <div className="flex flex-col items-center gap-4 rounded-3xl border border-dashed border-[#047857]/30 bg-[#ECFDF5]/45 px-6 py-10 text-center">
-            <div className="flex items-end justify-center gap-1">
-              <EmptyBoxMascot className="h-20 w-20 sl-float" />
-              <LeafMascot className="-ml-5 h-14 w-14 sl-leaf-sway" />
+          <div className="flex flex-col items-center gap-4 rounded-3xl border border-dashed border-[#047857]/30 bg-[#ECFDF5]/45 px-6 py-10 text-center dark:border-[#A7F3D0]/20 dark:bg-[#123128]/60">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#047857] dark:bg-[#0E2720] dark:text-[#6EE7B7]">
+              <Building2 className="h-7 w-7" strokeWidth={1.7} />
             </div>
             <div className="max-w-md space-y-1.5">
-              <p className="font-heading text-lg font-bold leading-tight text-[#172B25] sm:text-xl">
+              <p className="font-heading text-lg font-bold leading-tight text-[#172B25] sm:text-xl dark:text-[#ECFDF5]">
                 Belum ada fasilitas terverifikasi di wilayah ini.
               </p>
-              <p className="text-xs font-medium leading-relaxed text-[#3F5951] sm:text-sm">
+              <p className="text-xs font-medium leading-relaxed text-[#3F5951] sm:text-sm dark:text-[#B4CDC6]">
                 Jadilah bagian dari perubahan. Bantu kami menemukan fasilitas pengolahan di daerahmu.
               </p>
             </div>
@@ -1872,7 +1871,7 @@ export function KalimantanMapDirectoryView({
               <button
                 type="button"
                 onClick={openProposalModal}
-                className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-5 py-2 text-xs font-bold text-white hover:bg-[#047857]"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857]"
               >
                 <Plus className="h-4 w-4" />
                 Usulkan Fasilitas
@@ -1881,7 +1880,7 @@ export function KalimantanMapDirectoryView({
                 <button
                   type="button"
                   onClick={resetAllFilters}
-                  className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#172B25]"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#064E3B]/15 bg-white px-4 py-2 text-xs font-semibold text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset Filter
@@ -1895,9 +1894,9 @@ export function KalimantanMapDirectoryView({
               <article
                 key={svc.id}
                 style={{ animationDelay: `${Math.min(idx, 6) * 55}ms` }}
-                className="sl-stagger-item sl-eco-card sl-card-interactive flex flex-col overflow-hidden rounded-2xl bg-white"
+                className="sl-stagger-item sl-eco-card sl-card-interactive flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-[#0E2720]"
               >
-                <div className="relative h-36 w-full border-b border-[#064E3B]/10 bg-[#ECFDF5]">
+                <div className="relative h-36 w-full border-b border-[#064E3B]/10 bg-[#ECFDF5] dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
                   {svc.photoUrl ? (
                     <img
                       src={svc.photoUrl}
@@ -1910,29 +1909,29 @@ export function KalimantanMapDirectoryView({
                   <div className="absolute top-2.5 right-2.5">
                     <VerificationBadge status={svc.verificationStatus} />
                   </div>
-                  <span className="absolute bottom-2.5 left-2.5 rounded-md border border-[#064E3B]/15 bg-white px-2 py-0.5 text-[10px] font-bold text-[#064E3B]">
+                  <span className="absolute bottom-2.5 left-2.5 rounded-md border border-[#064E3B]/15 bg-white px-2 py-0.5 text-[11px] font-bold text-[#064E3B] dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#A7F3D0]">
                     {getServiceTypeLabel(svc.serviceType)}
                   </span>
                 </div>
 
                 <div className="flex flex-1 flex-col justify-between gap-3 p-4">
                   <div className="space-y-1.5">
-                    <h3 className="text-base font-bold leading-snug text-[#172B25]">
+                    <h3 className="text-base font-bold leading-snug text-[#172B25] dark:text-[#ECFDF5]">
                       {svc.name}
                     </h3>
-                    <p className="inline-flex items-center gap-1 text-xs font-bold text-[#047857]">
+                    <p className="inline-flex items-center gap-1 text-xs font-bold text-[#047857] dark:text-[#6EE7B7]">
                       <MapPin className="h-3.5 w-3.5 shrink-0" />
                       {svc.districtName ? `Kec. ${svc.districtName}, ` : ''}
                       {svc.regencyName}, {svc.provinceName}
                     </p>
-                    <p className="text-xs font-medium text-[#3F5951]">{svc.publicAddress}</p>
+                    <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">{svc.publicAddress}</p>
 
                     {svc.acceptedMaterials?.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {svc.acceptedMaterials.slice(0, 5).map((mat) => (
                           <span
                             key={mat}
-                            className="rounded-md border border-[#064E3B]/15 bg-[#FAF8F2] px-1.5 py-0.5 text-[10px] font-bold text-[#172B25]"
+                            className="rounded-md border border-[#064E3B]/15 bg-[#FAF8F2] px-1.5 py-0.5 text-[11px] font-bold text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1]"
                           >
                             {mat}
                           </span>
@@ -1941,18 +1940,18 @@ export function KalimantanMapDirectoryView({
                     )}
                   </div>
 
-                  <div className="space-y-2 border-t border-[#064E3B]/10 pt-2.5">
+                  <div className="space-y-2 border-t border-[#064E3B]/10 pt-2.5 dark:border-[#A7F3D0]/12">
                     {(svc.operatingHours || svc.contactInfo) && (
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold text-[#3F5951]">
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
                         {svc.operatingHours && (
                           <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3 w-3 text-[#047857]" />
+                            <Clock className="h-3 w-3 text-[#047857] dark:text-[#6EE7B7]" />
                             {svc.operatingHours}
                           </span>
                         )}
                         {svc.contactInfo && (
                           <span className="inline-flex items-center gap-1">
-                            <Phone className="h-3 w-3 text-[#064E3B]" />
+                            <Phone className="h-3 w-3 text-[#064E3B] dark:text-[#6EE7B7]" />
                             {svc.contactInfo}
                           </span>
                         )}
@@ -1960,13 +1959,13 @@ export function KalimantanMapDirectoryView({
                     )}
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="truncate text-[10px] font-semibold text-[#3F5951]">
+                      <span className="truncate text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
                         Sumber: {svc.sourceNote || 'Pengajuan komunitas'}
                       </span>
                       <button
                         type="button"
                         onClick={() => setSelectedFacility(svc)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-bold text-[#064E3B] hover:bg-[#D1FAE5]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-bold text-[#064E3B] hover:bg-[#D1FAE5] dark:border-[#6EE7B7]/20 dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184034]"
                       >
                         Detail <ExternalLink className="h-3 w-3" />
                       </button>
@@ -1989,9 +1988,9 @@ export function KalimantanMapDirectoryView({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="sl-bento-card sl-drawer-in max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white"
+            className="sl-bento-card sl-drawer-in max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white dark:bg-[#0E2720]"
           >
-            <div className="relative h-48 border-b border-[#064E3B]/10 bg-[#ECFDF5]">
+            <div className="relative h-48 border-b border-[#064E3B]/10 bg-[#ECFDF5] dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
               {selectedFacility.photoUrl ? (
                 <img
                   src={selectedFacility.photoUrl}
@@ -2008,7 +2007,7 @@ export function KalimantanMapDirectoryView({
                 type="button"
                 onClick={() => setSelectedFacility(null)}
                 aria-label="Tutup detail fasilitas"
-                className="absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-xl border border-[#064E3B]/15 bg-white text-[#172B25] hover:bg-[#F8FAF8]"
+                className="absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-xl border border-[#064E3B]/15 bg-white text-[#172B25] hover:bg-[#F8FAF8] dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2016,10 +2015,10 @@ export function KalimantanMapDirectoryView({
             <div className="space-y-4 p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <span className="text-[11px] font-bold text-[#047857]">
+                  <span className="text-[11px] font-bold text-[#047857] dark:text-[#6EE7B7]">
                     {getServiceTypeLabel(selectedFacility.serviceType)}
                   </span>
-                  <h2 className="font-heading text-xl font-bold leading-tight text-[#064E3B]">
+                  <h2 className="font-heading text-xl font-bold leading-tight text-[#064E3B] dark:text-[#ECFDF5]">
                     {selectedFacility.name}
                   </h2>
                 </div>
@@ -2027,12 +2026,12 @@ export function KalimantanMapDirectoryView({
               </div>
 
               {selectedFacility.description && (
-                <p className="text-sm font-medium leading-relaxed text-[#3F5951]">
+                <p className="text-sm font-medium leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
                   {selectedFacility.description}
                 </p>
               )}
 
-              <div className="space-y-2 rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8] p-4 text-xs font-medium text-[#172B25]">
+              <div className="space-y-2 rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8] p-4 text-xs font-medium text-[#172B25] dark:border-[#A7F3D0]/14 dark:bg-[#123128] dark:text-[#EAF4F1]">
                 <p>
                   <strong>Wilayah:</strong>{' '}
                   {[
@@ -2060,12 +2059,12 @@ export function KalimantanMapDirectoryView({
 
               {selectedFacility.acceptedMaterials?.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-xs font-bold text-[#064E3B]">Material yang Diterima</p>
+                  <p className="text-xs font-bold text-[#064E3B] dark:text-[#ECFDF5]">Material yang Diterima</p>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedFacility.acceptedMaterials.map((m) => (
                       <span
                         key={m}
-                        className="rounded-lg border border-[#064E3B]/15 bg-[#FAF8F2] px-2.5 py-1 text-xs font-bold text-[#172B25]"
+                        className="rounded-lg border border-[#064E3B]/15 bg-[#FAF8F2] px-2.5 py-1 text-xs font-bold text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1]"
                       >
                         {m}
                       </span>
@@ -2075,12 +2074,12 @@ export function KalimantanMapDirectoryView({
               )}
 
               {user.isAdmin && selectedFacility.verificationStatus === 'pending_verification' && (
-                <div className="flex flex-wrap gap-2 border-t border-[#064E3B]/10 pt-3">
+                <div className="flex flex-wrap gap-2 border-t border-[#064E3B]/10 pt-3 dark:border-[#A7F3D0]/12">
                   <button
                     type="button"
                     disabled={verifyingId === selectedFacility.id}
                     onClick={() => handleAdminVerify(selectedFacility.id, 'verified')}
-                    className="sketch-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D1FAE5] px-4 py-2 text-xs font-bold text-[#064E3B]"
+                    className="sl-btn-primary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D1FAE5] px-4 py-2 text-xs font-bold text-[#064E3B] dark:bg-[#047857] dark:text-white"
                   >
                     <CheckCircle2 className="h-4 w-4" /> Verifikasi &amp; Terbitkan
                   </button>
@@ -2088,7 +2087,7 @@ export function KalimantanMapDirectoryView({
                     type="button"
                     disabled={verifyingId === selectedFacility.id}
                     onClick={() => handleAdminVerify(selectedFacility.id, 'rejected')}
-                    className="sketch-btn inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#FDE8EC] px-4 py-2 text-xs font-bold text-[#A11D38]"
+                    className="sl-btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#FDE8EC] px-4 py-2 text-xs font-bold text-[#A11D38] dark:bg-[#3A1620] dark:text-[#FDA4AF]"
                   >
                     <XCircle className="h-4 w-4" /> Tolak
                   </button>
@@ -2109,21 +2108,21 @@ export function KalimantanMapDirectoryView({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="sl-bento-card sl-drawer-in max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-5 sm:p-6"
+            className="sl-bento-card sl-drawer-in max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-5 sm:p-6 dark:bg-[#0E2720]"
           >
             <div className="mb-4 flex items-center justify-between gap-2">
               <div>
-                <h2 className="font-heading text-xl font-bold leading-tight text-[#064E3B]">
+                <h2 className="font-heading text-xl font-bold leading-tight text-[#064E3B] dark:text-[#ECFDF5]">
                   Usulkan Fasilitas Pengolahan
                 </h2>
-                <p className="text-xs font-medium text-[#3F5951]">
+                <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                   Usulan akan ditinjau admin sebelum tampil publik di direktori.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSubmitModal(false)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#064E3B]/15 text-[#172B25] hover:bg-[#F8FAF8]"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#064E3B]/15 text-[#172B25] hover:bg-[#F8FAF8] dark:border-[#A7F3D0]/16 dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
                 aria-label="Tutup modal"
               >
                 <X className="h-4 w-4" />
@@ -2132,12 +2131,12 @@ export function KalimantanMapDirectoryView({
 
             <form onSubmit={handleSubmitFacility} className="space-y-3.5">
               {/* Photo Upload / URL */}
-              <div className="rounded-2xl border-[1.5px] border-[#287A70]/18 bg-[#F5F5F2] p-3.5">
-                <p className="mb-2 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#133A35]">
-                  <ImageIcon className="h-3.5 w-3.5 text-[#17675F]" /> Foto Fasilitas (opsional)
+              <div className="rounded-2xl border border-[#064E3B]/14 bg-[#F8FAF8] p-3.5 dark:border-[#A7F3D0]/14 dark:bg-[#123128]">
+                <p className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
+                  <ImageIcon className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" /> Foto Fasilitas (opsional)
                 </p>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border-[1.5px] border-[#287A70]/18 bg-white">
+                  <div className="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#064E3B]/14 bg-white dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
                     {formPhotoUrl ? (
                       <img
                         src={formPhotoUrl}
@@ -2145,11 +2144,11 @@ export function KalimantanMapDirectoryView({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <Building2 className="h-7 w-7 text-[#8DBAB3]" />
+                      <Building2 className="h-7 w-7 text-[#047857]/60 dark:text-[#6EE7B7]/60" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1 space-y-2">
-                    <label className="sketch-btn inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#F6F3E9] px-3 py-1.5 text-xs font-extrabold text-[#133A35]">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#064E3B]/14 bg-[#FAF8F2] px-3 py-1.5 text-xs font-semibold text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]">
                       <Upload className="h-3.5 w-3.5" /> Unggah JPG/PNG/WebP
                       <input
                         type="file"
@@ -2163,7 +2162,7 @@ export function KalimantanMapDirectoryView({
                       value={formPhotoUrl.startsWith('data:') ? '' : formPhotoUrl}
                       onChange={(e) => setFormPhotoUrl(e.target.value)}
                       placeholder="atau tempel tautan foto https://..."
-                      className="w-full rounded-lg border-[1.5px] border-[#287A70]/18 bg-white px-2.5 py-1.5 text-xs font-semibold focus:border-[#287A70]/30 focus:outline-none"
+                      className="w-full rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1.5 text-xs font-medium focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
                     />
                   </div>
                 </div>
@@ -2171,21 +2170,21 @@ export function KalimantanMapDirectoryView({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-[#133A35]">Nama Fasilitas *</label>
+                  <label className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">Nama Fasilitas *</label>
                   <input
                     required
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
                     placeholder="Contoh: Bank Sampah Induk / Bengkel Servis"
-                    className="w-full rounded-xl border border-[#287A70]/15 px-3 py-2 text-sm font-semibold focus:border-[#287A70]/30 focus:outline-none"
+                    className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-sm font-medium focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-[#133A35]">Jenis Layanan *</label>
+                  <label className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">Jenis Layanan *</label>
                   <select
                     value={formType}
                     onChange={(e) => setFormType(e.target.value)}
-                    className="w-full rounded-xl border border-[#287A70]/15 bg-white px-3 py-2 text-sm font-bold focus:border-[#287A70]/30 focus:outline-none"
+                    className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-sm font-semibold focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1]"
                   >
                     {SERVICE_DIRECTORY_TYPES.map((t) => (
                       <option key={t.key} value={t.key}>
@@ -2197,13 +2196,13 @@ export function KalimantanMapDirectoryView({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-extrabold text-[#133A35]">Deskripsi Singkat</label>
+                <label className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">Deskripsi Singkat</label>
                 <textarea
                   rows={2}
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
                   placeholder="Jelaskan layanan utama atau syarat penerimaan material..."
-                  className="w-full rounded-xl border border-[#287A70]/15 px-3 py-2 text-sm font-semibold focus:border-[#287A70]/30 focus:outline-none"
+                  className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-sm font-medium focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1]"
                 />
               </div>
 
@@ -2216,73 +2215,73 @@ export function KalimantanMapDirectoryView({
               />
 
               <div className="space-y-1">
-                <label className="text-xs font-extrabold text-[#133A35]">Alamat Publik Fasilitas *</label>
+                <label className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">Alamat Publik Fasilitas *</label>
                 <input
                   required
                   value={formAddress}
                   onChange={(e) => setFormAddress(e.target.value)}
                   placeholder="Nama jalan umum / area kantor atau gedung fasilitas"
-                  className="w-full rounded-xl border border-[#287A70]/15 px-3 py-2 text-sm font-semibold focus:border-[#287A70]/30 focus:outline-none"
+                  className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-sm font-medium focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1]"
                 />
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-[#133A35]">Kontak Resmi</label>
+                  <label className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">Kontak Resmi</label>
                   <input
                     value={formContact}
                     onChange={(e) => setFormContact(e.target.value)}
                     placeholder="Telepon / tautan resmi"
-                    className="w-full rounded-xl border border-[#287A70]/15 px-3 py-2 text-sm font-semibold focus:border-[#287A70]/30 focus:outline-none"
+                    className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-sm font-medium focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-extrabold text-[#133A35]">Jam Operasional</label>
+                  <label className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">Jam Operasional</label>
                   <input
                     value={formHours}
                     onChange={(e) => setFormHours(e.target.value)}
                     placeholder="Senin–Sabtu, 08.00–16.00"
-                    className="w-full rounded-xl border border-[#287A70]/15 px-3 py-2 text-sm font-semibold focus:border-[#287A70]/30 focus:outline-none"
+                    className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-sm font-medium focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1]"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-extrabold text-[#133A35]">
+                <label className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                   Material yang Diterima (pisahkan dengan koma)
                 </label>
                 <input
                   value={formMaterials}
                   onChange={(e) => setFormMaterials(e.target.value)}
                   placeholder="Plastik PET, Kardus, Logam, Kaca"
-                  className="w-full rounded-xl border border-[#287A70]/15 px-3 py-2 text-sm font-semibold focus:border-[#287A70]/30 focus:outline-none"
+                  className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-sm font-medium focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1]"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-extrabold text-[#133A35]">
+                <label className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                   Sumber Data / Tautan Verifikasi
                 </label>
                 <input
                   value={formSource}
                   onChange={(e) => setFormSource(e.target.value)}
                   placeholder="Situs dinas / media sosial resmi / sumber verifikasi"
-                  className="w-full rounded-xl border border-[#287A70]/15 px-3 py-2 text-sm font-semibold focus:border-[#287A70]/30 focus:outline-none"
+                  className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-sm font-medium focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1]"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#064E3B]/10 pt-3">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#064E3B]/10 pt-3 dark:border-[#A7F3D0]/12">
                 <button
                   type="button"
                   onClick={() => setShowSubmitModal(false)}
-                  className="min-h-[40px] rounded-xl border border-[#064E3B]/15 px-4 py-2 text-xs font-bold text-[#172B25] hover:bg-[#F8FAF8]"
+                  className="min-h-[40px] rounded-xl border border-[#064E3B]/15 px-4 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#F8FAF8] dark:border-[#A7F3D0]/16 dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="sketch-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-5 py-2 text-xs font-bold text-white hover:bg-[#047857] disabled:opacity-60"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-60"
                 >
                   {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Kirim untuk Verifikasi

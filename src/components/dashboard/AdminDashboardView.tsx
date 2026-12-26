@@ -312,8 +312,10 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
               key={item.key}
               type="button"
               onClick={() => setTab(item.key)}
-              className={`sketch-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-                active ? 'bg-[#064E3B] text-white' : 'bg-white text-[#172B25]'
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
+                active
+                  ? 'border-[#064E3B] bg-[#064E3B] text-white dark:border-[#047857] dark:bg-[#047857]'
+                  : 'border-[#064E3B]/14 bg-white text-[#172B25] hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#ECFDF5] dark:hover:bg-[#123128]'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -330,26 +332,26 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
           {tab === 'overview' && (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { label: 'Pengguna Aktif', value: `${stats['activeUsers'] ?? 0} / ${stats['totalUsers'] ?? 0}`, bg: '#FFFFFF' },
-                { label: 'Barang Tersedia', value: `${stats['availableListings'] ?? 0} / ${stats['totalListings'] ?? 0}`, bg: '#ECFDF5' },
-                { label: 'Permintaan Menunggu', value: String(stats['pendingRequests'] ?? 0), bg: '#FAF8F2' },
-                { label: 'Laporan Terbuka', value: String(stats['openReports'] ?? 0), bg: '#FEF3C7' },
-                { label: 'Eksekusi Tool Agen', value: String(stats['agentToolCalls'] ?? 0), bg: '#FFFFFF' },
-                { label: 'Persetujuan Menunggu', value: String(stats['pendingApprovals'] ?? 0), bg: '#D1FAE5' },
-                { label: 'Hapus Akun Menunggu', value: String(stats['pendingDeletions'] ?? 0), bg: '#FDE8EC' },
+                { label: 'Pengguna Aktif', value: `${stats['activeUsers'] ?? 0} / ${stats['totalUsers'] ?? 0}`, surface: 'bg-white dark:bg-[#0E2720]' },
+                { label: 'Barang Tersedia', value: `${stats['availableListings'] ?? 0} / ${stats['totalListings'] ?? 0}`, surface: 'bg-[#ECFDF5] dark:bg-[#123128]' },
+                { label: 'Permintaan Menunggu', value: String(stats['pendingRequests'] ?? 0), surface: 'bg-[#FAF8F2] dark:bg-[#152D25]' },
+                { label: 'Laporan Terbuka', value: String(stats['openReports'] ?? 0), surface: 'bg-[#FEF3C7] dark:bg-[#362910]' },
+                { label: 'Eksekusi Tool Agen', value: String(stats['agentToolCalls'] ?? 0), surface: 'bg-white dark:bg-[#0E2720]' },
+                { label: 'Persetujuan Menunggu', value: String(stats['pendingApprovals'] ?? 0), surface: 'bg-[#D1FAE5] dark:bg-[#123128]' },
+                { label: 'Hapus Akun Menunggu', value: String(stats['pendingDeletions'] ?? 0), surface: 'bg-[#FDE8EC] dark:bg-[#3A161F]' },
               ].map((c) => (
-                <div key={c.label} className="sl-bento-card rounded-xl p-4" style={{ backgroundColor: c.bg }}>
-                  <p className="text-xs font-bold text-[#3F5951]">{c.label}</p>
-                  <p className="font-mono mt-2 text-2xl font-bold text-[#064E3B] tabular-nums">{c.value}</p>
+                <div key={c.label} className={`sl-bento-card rounded-xl p-4 ${c.surface}`}>
+                  <p className="text-xs font-semibold text-[#3F5951] dark:text-[#B4CDC6]">{c.label}</p>
+                  <p className="font-mono mt-2 text-2xl font-bold text-[#064E3B] tabular-nums dark:text-[#ECFDF5]">{c.value}</p>
                 </div>
               ))}
             </div>
           )}
 
           {tab === 'users' && (
-            <div className="sl-bento-card overflow-x-auto rounded-2xl bg-white">
+            <div className="sl-bento-card overflow-x-auto rounded-2xl bg-white dark:bg-[#0E2720]">
               <table className="w-full min-w-[640px] text-left text-xs">
-                <thead className="border-b border-[#064E3B]/10 bg-[#ECFDF5] text-[#064E3B]">
+                <thead className="border-b border-[#064E3B]/10 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/12 dark:bg-[#123128] dark:text-[#A7F3D0]">
                   <tr>
                     <th className="px-4 py-3 font-bold">Nama</th>
                     <th className="px-4 py-3 font-bold">Email</th>
@@ -359,15 +361,15 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                     <th className="px-4 py-3 font-bold">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#064E3B]/10">
+                <tbody className="divide-y divide-[#064E3B]/10 dark:divide-[#A7F3D0]/12">
                   {usersList.map((u) => (
                     <tr key={u.id}>
-                      <td className="px-4 py-3 font-bold text-[#172B25]">{u.name}</td>
-                      <td className="px-4 py-3 font-medium text-[#3F5951]">{u.email}</td>
-                      <td className="px-4 py-3 font-semibold">{formatLocationLabel(u.location)}</td>
-                      <td className="px-4 py-3 font-semibold">{u.isAdmin ? 'Admin' : u.role}</td>
+                      <td className="px-4 py-3 font-bold text-[#172B25] dark:text-[#ECFDF5]">{u.name}</td>
+                      <td className="px-4 py-3 font-medium text-[#3F5951] dark:text-[#B4CDC6]">{u.email}</td>
+                      <td className="px-4 py-3 font-semibold dark:text-[#ECFDF5]">{formatLocationLabel(u.location)}</td>
+                      <td className="px-4 py-3 font-semibold dark:text-[#ECFDF5]">{u.isAdmin ? 'Admin' : u.role}</td>
                       <td className="px-4 py-3">
-                        <span className={`rounded border border-[#064E3B]/15 px-2 py-0.5 text-[10px] font-bold ${u.isActive ? 'bg-[#ECFDF5] text-[#064E3B]' : 'bg-[#FDE8EC] text-[#A11D38]'}`}>
+                        <span className={`rounded border border-[#064E3B]/15 px-2 py-0.5 text-[11px] font-semibold ${u.isActive ? 'bg-[#ECFDF5] text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]' : 'bg-[#FDE8EC] text-[#A11D38] dark:bg-[#3A161F] dark:text-[#FECDD3]'}`}>
                           {u.isActive ? 'Aktif' : 'Nonaktif'}
                         </span>
                       </td>
@@ -375,9 +377,9 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                         <button
                           type="button"
                           onClick={() => toggleUserActive(u.id, u.isActive)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-[#FAF8F2] px-2.5 py-1 text-[11px] font-bold text-[#172B25] hover:bg-white"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-[#FAF8F2] px-2.5 py-1 text-[11px] font-bold text-[#172B25] hover:bg-white dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#ECFDF5] dark:hover:bg-[#184035]"
                         >
-                          {u.isActive ? <Ban className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5 text-[#047857]" />}
+                          {u.isActive ? <Ban className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />}
                           {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
                         </button>
                       </td>
@@ -389,12 +391,12 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
           )}
 
           {tab === 'listings' && (
-            <div className="sl-bento-card overflow-x-auto rounded-2xl bg-white">
+            <div className="sl-bento-card overflow-x-auto rounded-2xl bg-white dark:bg-[#0E2720]">
               {listings.length === 0 ? (
-                <p className="p-8 text-center text-sm font-semibold text-[#3F5951]">Belum ada barang yang terdaftar.</p>
+                <p className="p-8 text-center text-sm font-semibold text-[#3F5951] dark:text-[#B4CDC6]">Belum ada barang yang terdaftar.</p>
               ) : (
                 <table className="w-full min-w-[640px] text-left text-xs">
-                  <thead className="border-b border-[#064E3B]/10 bg-[#ECFDF5] text-[#064E3B]">
+                  <thead className="border-b border-[#064E3B]/10 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/12 dark:bg-[#123128] dark:text-[#A7F3D0]">
                     <tr>
                       <th className="px-4 py-3 font-bold">Barang</th>
                       <th className="px-4 py-3 font-bold">Kategori</th>
@@ -404,19 +406,19 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                       <th className="px-4 py-3 font-bold">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#064E3B]/10">
+                  <tbody className="divide-y divide-[#064E3B]/10 dark:divide-[#A7F3D0]/12">
                     {listings.map((item) => (
                       <tr key={item.id}>
-                        <td className="px-4 py-3 font-bold text-[#172B25]">{item.name}</td>
-                        <td className="px-4 py-3 font-medium text-[#3F5951]">{item.listingGroup} · {item.category}</td>
-                        <td className="px-4 py-3 font-semibold tabular-nums">{formatWeight(item.quantity, item.unit)}</td>
-                        <td className="px-4 py-3 font-medium">{item.ownerName}</td>
-                        <td className="px-4 py-3 font-semibold">{formatLocationLabel(item.location)}</td>
+                        <td className="px-4 py-3 font-bold text-[#172B25] dark:text-[#ECFDF5]">{item.name}</td>
+                        <td className="px-4 py-3 font-medium text-[#3F5951] dark:text-[#B4CDC6]">{item.listingGroup} · {item.category}</td>
+                        <td className="px-4 py-3 font-semibold tabular-nums dark:text-[#ECFDF5]">{formatWeight(item.quantity, item.unit)}</td>
+                        <td className="px-4 py-3 font-medium dark:text-[#B4CDC6]">{item.ownerName}</td>
+                        <td className="px-4 py-3 font-semibold dark:text-[#ECFDF5]">{formatLocationLabel(item.location)}</td>
                         <td className="px-4 py-3">
                           <button
                             type="button"
                             onClick={() => deleteListing(item.id, item.name)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#D12C4A]/20 bg-[#FDE8EC] px-2.5 py-1 text-[11px] font-bold text-[#A11D38]"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#D12C4A]/20 bg-[#FDE8EC] px-2.5 py-1 text-[11px] font-bold text-[#A11D38] dark:bg-[#3A161F] dark:text-[#FECDD3]"
                           >
                             <Trash2 className="h-3.5 w-3.5" /> Hapus
                           </button>
@@ -431,11 +433,11 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
 
           {tab === 'categories' && (
             <div className="space-y-4">
-              <form onSubmit={addCategory} className="sl-bento-card grid gap-3 rounded-2xl bg-[#FAF8F2] p-4 sm:grid-cols-12">
+              <form onSubmit={addCategory} className="sl-bento-card grid gap-3 rounded-2xl bg-[#FAF8F2] p-4 sm:grid-cols-12 dark:bg-[#0E2720]">
                 <select
                   value={catGroup}
                   onChange={(e) => setCatGroup(e.target.value as ListingGroup)}
-                  className="sketch-input rounded-xl bg-white px-3 py-2 text-xs font-bold sm:col-span-3"
+                  className="rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-xs font-bold text-[#172B25] outline-none transition-colors focus:border-[#047857] sm:col-span-3 dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                 >
                   <option value="ITEMS">ITEMS</option>
                   <option value="FOOD">FOOD</option>
@@ -446,18 +448,18 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                   value={catName}
                   onChange={(e) => setCatName(e.target.value)}
                   placeholder="Nama kategori baru"
-                  className="sketch-input rounded-xl bg-white px-3 py-2 text-xs font-semibold sm:col-span-4"
+                  className="rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] sm:col-span-4 dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
                 />
                 <input
                   value={catDesc}
                   onChange={(e) => setCatDesc(e.target.value)}
                   placeholder="Deskripsi singkat"
-                  className="sketch-input rounded-xl bg-white px-3 py-2 text-xs font-semibold sm:col-span-3"
+                  className="rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] sm:col-span-3 dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
                 />
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="sketch-btn rounded-xl bg-[#064E3B] px-3 py-2 text-xs font-bold text-white hover:bg-[#047857] sm:col-span-2"
+                  className="sl-btn-primary rounded-xl px-3 py-2 text-xs font-bold sm:col-span-2 disabled:opacity-60"
                 >
                   Tambah
                 </button>
@@ -465,21 +467,21 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {categories.map((cat) => (
-                  <div key={cat.id} className="sl-bento-card flex flex-col justify-between gap-2 rounded-xl bg-white p-4">
+                  <div key={cat.id} className="sl-bento-card flex flex-col justify-between gap-2 rounded-xl bg-white p-4 dark:bg-[#0E2720]">
                     <div>
-                      <span className="rounded border border-[#064E3B]/15 bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold text-[#064E3B]">
+                      <span className="rounded border border-[#064E3B]/15 bg-[#ECFDF5] px-2 py-0.5 text-[11px] font-semibold text-[#064E3B] dark:border-[#A7F3D0]/15 dark:bg-[#123128] dark:text-[#6EE7B7]">
                         {cat.listingGroup}
                       </span>
-                      <h3 className="font-heading mt-1.5 text-base font-bold leading-tight text-[#172B25]">{cat.name}</h3>
-                      <p className="mt-0.5 text-xs font-medium text-[#3F5951]">{cat.description}</p>
+                      <h3 className="font-heading mt-1.5 text-base font-bold leading-tight text-[#172B25] dark:text-[#ECFDF5]">{cat.name}</h3>
+                      <p className="mt-0.5 text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">{cat.description}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => toggleCategory(cat.id, cat.isActive)}
                       className={`mt-2 rounded-lg border px-2.5 py-1 text-xs font-bold ${
                         cat.isActive
-                          ? 'border-[#064E3B]/15 bg-[#ECFDF5] text-[#064E3B]'
-                          : 'border-[#D12C4A]/20 bg-[#FDE8EC] text-[#A11D38]'
+                          ? 'border-[#064E3B]/15 bg-[#ECFDF5] text-[#064E3B] dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#A7F3D0]'
+                          : 'border-[#D12C4A]/20 bg-[#FDE8EC] text-[#A11D38] dark:bg-[#3A161F] dark:text-[#FECDD3]'
                       }`}
                     >
                       {cat.isActive ? 'Aktif (Klik untuk Nonaktifkan)' : 'Nonaktif (Klik untuk Aktifkan)'}
@@ -493,18 +495,18 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
           {tab === 'reports' && (
             <div className="space-y-3">
               {reports.length === 0 ? (
-                <div className="sl-bento-card rounded-2xl bg-white p-8 text-center text-sm font-semibold text-[#3F5951]">
+                <div className="sl-bento-card rounded-2xl bg-white p-8 text-center text-sm font-semibold text-[#3F5951] dark:bg-[#0E2720] dark:text-[#B4CDC6]">
                   Belum ada laporan pengguna.
                 </div>
               ) : (
                 reports.map((rep) => (
-                  <div key={rep.id} className="sl-bento-card flex flex-wrap items-start justify-between gap-3 rounded-xl bg-white p-4">
+                  <div key={rep.id} className="sl-bento-card flex flex-wrap items-start justify-between gap-3 rounded-xl bg-white p-4 dark:bg-[#0E2720]">
                     <div className="space-y-1 text-xs">
-                      <p className="font-bold text-[#172B25]">
-                        {rep.reason} · <span className="text-[#047857]">{rep.targetType} #{rep.targetId}</span>
+                      <p className="font-bold text-[#172B25] dark:text-[#ECFDF5]">
+                        {rep.reason} · <span className="text-[#047857] dark:text-[#6EE7B7]">{rep.targetType} #{rep.targetId}</span>
                       </p>
-                      <p className="font-medium text-[#3F5951]">{rep.details || 'Tidak ada rincian tambahan.'}</p>
-                      <p className="text-[11px] font-semibold text-[#3F5951]">
+                      <p className="font-medium text-[#3F5951] dark:text-[#B4CDC6]">{rep.details || 'Tidak ada rincian tambahan.'}</p>
+                      <p className="text-[11px] font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
                         Pelapor: {rep.reporterName} · {formatDateTimeId(rep.createdAt)} · Status: {rep.status}
                       </p>
                     </div>
@@ -513,14 +515,14 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                         <button
                           type="button"
                           onClick={() => updateReportStatus(rep.id, 'resolved')}
-                          className="sketch-btn rounded-lg bg-[#064E3B] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#047857]"
+                          className="sl-btn-primary rounded-lg px-3 py-1.5 text-xs font-bold"
                         >
                           Selesaikan
                         </button>
                         <button
                           type="button"
                           onClick={() => updateReportStatus(rep.id, 'dismissed')}
-                          className="sketch-btn rounded-lg bg-[#FAF8F2] px-3 py-1.5 text-xs font-bold text-[#172B25]"
+                          className="sl-btn-secondary rounded-lg px-3 py-1.5 text-xs font-bold"
                         >
                           Abaikan
                         </button>
@@ -533,12 +535,12 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
           )}
 
           {tab === 'requests' && (
-            <div className="sl-bento-card overflow-x-auto rounded-2xl bg-white">
+            <div className="sl-bento-card overflow-x-auto rounded-2xl bg-white dark:bg-[#0E2720]">
               {directRequests.length === 0 ? (
-                <p className="p-8 text-center text-sm font-semibold text-[#3F5951]">Belum ada permintaan barang.</p>
+                <p className="p-8 text-center text-sm font-semibold text-[#3F5951] dark:text-[#B4CDC6]">Belum ada permintaan barang.</p>
               ) : (
                 <table className="w-full min-w-[540px] text-left text-xs">
-                  <thead className="border-b border-[#064E3B]/10 bg-[#ECFDF5] text-[#064E3B]">
+                  <thead className="border-b border-[#064E3B]/10 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/12 dark:bg-[#123128] dark:text-[#A7F3D0]">
                     <tr>
                       <th className="px-4 py-3 font-bold">Barang</th>
                       <th className="px-4 py-3 font-bold">Jumlah</th>
@@ -546,13 +548,13 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                       <th className="px-4 py-3 font-bold">Waktu</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#064E3B]/10">
+                  <tbody className="divide-y divide-[#064E3B]/10 dark:divide-[#A7F3D0]/12">
                     {directRequests.map((r) => (
                       <tr key={r.id}>
-                        <td className="px-4 py-3 font-bold text-[#172B25]">{r.materialName}</td>
-                        <td className="px-4 py-3 font-semibold tabular-nums">{formatWeight(r.requestedQuantity, r.unit)}</td>
-                        <td className="px-4 py-3 font-bold text-[#064E3B]">{r.statusLabel}</td>
-                        <td className="px-4 py-3 font-medium text-[#3F5951]">{formatDateTimeId(r.createdAt)}</td>
+                        <td className="px-4 py-3 font-bold text-[#172B25] dark:text-[#ECFDF5]">{r.materialName}</td>
+                        <td className="px-4 py-3 font-semibold tabular-nums dark:text-[#ECFDF5]">{formatWeight(r.requestedQuantity, r.unit)}</td>
+                        <td className="px-4 py-3 font-bold text-[#064E3B] dark:text-[#6EE7B7]">{r.statusLabel}</td>
+                        <td className="px-4 py-3 font-medium text-[#3F5951] dark:text-[#A7D3C5]">{formatDateTimeId(r.createdAt)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -562,24 +564,24 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
           )}
 
           {tab === 'audit' && (
-            <div className="sl-bento-card overflow-x-auto rounded-2xl bg-white">
+            <div className="sl-bento-card overflow-x-auto rounded-2xl bg-white dark:bg-[#0E2720]">
               {auditLogs.length === 0 ? (
-                <p className="p-8 text-center text-sm font-semibold text-[#3F5951]">Belum ada catatan audit.</p>
+                <p className="p-8 text-center text-sm font-semibold text-[#3F5951] dark:text-[#B4CDC6]">Belum ada catatan audit.</p>
               ) : (
                 <table className="w-full min-w-[560px] text-left text-xs">
-                  <thead className="border-b border-[#064E3B]/10 bg-[#ECFDF5] text-[#064E3B]">
+                  <thead className="border-b border-[#064E3B]/10 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/12 dark:bg-[#123128] dark:text-[#A7F3D0]">
                     <tr>
                       <th className="px-4 py-3 font-bold">Waktu</th>
                       <th className="px-4 py-3 font-bold">Aktivitas</th>
                       <th className="px-4 py-3 font-bold">Oleh</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#064E3B]/10">
+                  <tbody className="divide-y divide-[#064E3B]/10 dark:divide-[#A7F3D0]/12">
                     {auditLogs.map((l) => (
                       <tr key={l.id}>
-                        <td className="px-4 py-3 whitespace-nowrap font-semibold text-[#3F5951]">{formatDateTimeId(l.createdAt)}</td>
-                        <td className="px-4 py-3 font-medium text-[#172B25]">{l.summary}</td>
-                        <td className="px-4 py-3 font-bold text-[#064E3B]">{l.actorName || 'Sistem'}</td>
+                        <td className="px-4 py-3 whitespace-nowrap font-semibold text-[#3F5951] dark:text-[#A7D3C5]">{formatDateTimeId(l.createdAt)}</td>
+                        <td className="px-4 py-3 font-medium text-[#172B25] dark:text-[#ECFDF5]">{l.summary}</td>
+                        <td className="px-4 py-3 font-bold text-[#064E3B] dark:text-[#6EE7B7]">{l.actorName || 'Sistem'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -588,12 +590,12 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
             </div>
           )}
           {tab === 'agent' && (
-            <div className="sl-bento-card overflow-x-auto rounded-2xl bg-white">
+            <div className="sl-bento-card overflow-x-auto rounded-2xl bg-white dark:bg-[#0E2720]">
               {agentLogs.length === 0 ? (
-                <p className="p-8 text-center text-sm font-semibold text-[#3F5951]">Belum ada log eksekusi tool Agen AI.</p>
+                <p className="p-8 text-center text-sm font-semibold text-[#3F5951] dark:text-[#B4CDC6]">Belum ada log eksekusi tool Agen AI.</p>
               ) : (
                 <table className="w-full min-w-[600px] text-left text-xs">
-                  <thead className="border-b border-[#064E3B]/10 bg-[#ECFDF5] text-[#064E3B]">
+                  <thead className="border-b border-[#064E3B]/10 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/12 dark:bg-[#123128] dark:text-[#A7F3D0]">
                     <tr>
                       <th className="px-4 py-3 font-bold">Waktu</th>
                       <th className="px-4 py-3 font-bold">Tool</th>
@@ -603,15 +605,15 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                       <th className="px-4 py-3 font-bold">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#064E3B]/10">
+                  <tbody className="divide-y divide-[#064E3B]/10 dark:divide-[#A7F3D0]/12">
                     {agentLogs.map((l) => (
                       <tr key={l.id}>
-                        <td className="px-4 py-3 whitespace-nowrap font-semibold text-[#3F5951]">{formatDateTimeId(l.createdAt)}</td>
-                        <td className="px-4 py-3 font-mono font-bold text-[#064E3B]">{l.toolName}</td>
-                        <td className="px-4 py-3 font-medium">{l.providerMode}</td>
-                        <td className="px-4 py-3 font-mono tabular-nums">{l.durationMs} ms</td>
-                        <td className="px-4 py-3 font-semibold">{l.userName || '—'}</td>
-                        <td className="px-4 py-3 font-bold">{l.status}</td>
+                        <td className="px-4 py-3 whitespace-nowrap font-semibold text-[#3F5951] dark:text-[#A7D3C5]">{formatDateTimeId(l.createdAt)}</td>
+                        <td className="px-4 py-3 font-mono font-bold text-[#064E3B] dark:text-[#6EE7B7]">{l.toolName}</td>
+                        <td className="px-4 py-3 font-medium dark:text-[#B4CDC6]">{l.providerMode}</td>
+                        <td className="px-4 py-3 font-mono tabular-nums dark:text-[#ECFDF5]">{l.durationMs} ms</td>
+                        <td className="px-4 py-3 font-semibold dark:text-[#ECFDF5]">{l.userName || '—'}</td>
+                        <td className="px-4 py-3 font-bold dark:text-[#ECFDF5]">{l.status}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -623,22 +625,22 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
           {tab === 'approvals' && (
             <div className="space-y-3">
               {agentApprovals.length === 0 ? (
-                <div className="sl-bento-card rounded-2xl bg-white p-8 text-center text-sm font-semibold text-[#3F5951]">
+                <div className="sl-bento-card rounded-2xl bg-white p-8 text-center text-sm font-semibold text-[#3F5951] dark:bg-[#0E2720] dark:text-[#B4CDC6]">
                   Belum ada catatan persetujuan Agen AI.
                 </div>
               ) : (
                 agentApprovals.map((a) => (
-                  <div key={a.id} className="sl-bento-card rounded-xl bg-white p-4 text-xs space-y-1">
+                  <div key={a.id} className="sl-bento-card space-y-1 rounded-xl bg-white p-4 text-xs dark:bg-[#0E2720]">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="font-bold text-[#172B25]">
-                        {a.title} <span className="font-mono text-[#047857]">({a.actionType})</span>
+                      <p className="font-bold text-[#172B25] dark:text-[#ECFDF5]">
+                        {a.title} <span className="font-mono text-[#047857] dark:text-[#6EE7B7]">({a.actionType})</span>
                       </p>
-                      <span className="rounded border border-[#064E3B]/15 bg-[#FAF8F2] px-2 py-0.5 text-[10px] font-bold text-[#064E3B]">
+                      <span className="rounded border border-[#064E3B]/15 bg-[#FAF8F2] px-2 py-0.5 text-[11px] font-semibold text-[#064E3B] dark:border-[#A7F3D0]/15 dark:bg-[#123128] dark:text-[#A7F3D0]">
                         {a.status}
                       </span>
                     </div>
-                    <p className="font-medium text-[#3F5951]">{a.summary}</p>
-                    <p className="text-[11px] font-semibold text-[#3F5951]">
+                    <p className="font-medium text-[#3F5951] dark:text-[#B4CDC6]">{a.summary}</p>
+                    <p className="text-[11px] font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
                       Oleh: {a.userName || '—'} · {formatDateTimeId(a.createdAt)}
                       {a.decisionNote ? ` · Catatan: ${a.decisionNote}` : ''}
                     </p>
@@ -651,18 +653,18 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
           {tab === 'deletions' && (
             <div className="space-y-3">
               {deletionReqs.length === 0 ? (
-                <div className="sl-bento-card rounded-2xl bg-white p-8 text-center text-sm font-semibold text-[#3F5951]">
+                <div className="sl-bento-card rounded-2xl bg-white p-8 text-center text-sm font-semibold text-[#3F5951] dark:bg-[#0E2720] dark:text-[#B4CDC6]">
                   Tidak ada pengajuan penghapusan akun.
                 </div>
               ) : (
                 deletionReqs.map((d) => (
-                  <div key={d.id} className="sl-bento-card flex flex-wrap items-start justify-between gap-3 rounded-xl bg-white p-4 text-xs">
+                  <div key={d.id} className="sl-bento-card flex flex-wrap items-start justify-between gap-3 rounded-xl bg-white p-4 text-xs dark:bg-[#0E2720]">
                     <div className="space-y-1">
-                      <p className="font-bold text-[#172B25]">
+                      <p className="font-bold text-[#172B25] dark:text-[#ECFDF5]">
                         {d.userName} ({d.userEmail})
                       </p>
-                      <p className="font-medium text-[#3F5951]">Alasan: {d.reason}</p>
-                      <p className="text-[11px] font-semibold text-[#3F5951]">
+                      <p className="font-medium text-[#3F5951] dark:text-[#B4CDC6]">Alasan: {d.reason}</p>
+                      <p className="text-[11px] font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
                         Status: {d.status} · {formatDateTimeId(d.createdAt)}
                       </p>
                     </div>
@@ -671,14 +673,14 @@ export function AdminDashboardView({ session, onNotify }: AdminDashboardViewProp
                         <button
                           type="button"
                           onClick={() => decideDeletionRequest(d.id, 'approved')}
-                          className="sketch-btn rounded-lg bg-[#D12C4A] px-3 py-1.5 text-xs font-bold text-white"
+                          className="rounded-lg bg-[#D12C4A] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#B91C3C]"
                         >
                           Setujui Nonaktif
                         </button>
                         <button
                           type="button"
                           onClick={() => decideDeletionRequest(d.id, 'rejected')}
-                          className="sketch-btn rounded-lg bg-[#FAF8F2] px-3 py-1.5 text-xs font-bold text-[#172B25]"
+                          className="sl-btn-secondary rounded-lg px-3 py-1.5 text-xs font-bold"
                         >
                           Tolak
                         </button>

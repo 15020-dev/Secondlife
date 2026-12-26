@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Bot, CheckCircle2, ClipboardList, Package, RefreshCw } from 'lucide-react';
+import { ArrowRight, Bot, CheckCircle2, ClipboardList, Leaf, Package, RefreshCw } from 'lucide-react';
 import {
   apiRequest,
   type ActivityLogRecord,
@@ -11,7 +11,6 @@ import {
   formatWeight,
   getFriendlyAgentStepLabel,
 } from '../../shared/constants.ts';
-import { LeafMascot } from '../SketchDoodles.tsx';
 import { ContextualSkeleton, SecondLifeErrorState } from '../SecondLifeLoader.tsx';
 
 interface OverviewResponse {
@@ -79,25 +78,25 @@ export function OverviewView({
             label: 'Barang & Material Saya',
             value: loading ? '—' : String(metrics?.totalMaterials ?? 0),
             sub: loading ? '—' : `Total ${formatWeight(metrics?.totalWeightKg ?? 0)}`,
-            bg: '#FFFFFF',
+            surface: 'bg-white dark:bg-[#0E2720]',
           },
           {
             label: 'Stok Tersedia',
             value: loading ? '—' : String(metrics?.availableMaterials ?? 0),
             sub: 'Siap dicocokkan',
-            bg: '#ECFDF5',
+            surface: 'bg-[#ECFDF5] dark:bg-[#123128]',
           },
           {
             label: 'Menunggu Persetujuan',
             value: loading ? '—' : String(metrics?.pendingProposals ?? 0),
             sub: 'Perlu keputusanmu',
-            bg: '#FAF8F2',
+            surface: 'bg-[#FAF8F2] dark:bg-[#152D25]',
           },
           {
             label: 'Penyelamatan Selesai',
             value: loading ? '—' : String(metrics?.completedRescues ?? 0),
             sub: loading ? '—' : `${metrics?.approvedProposals ?? 0} sedang jalan`,
-            bg: '#D1FAE5',
+            surface: 'bg-[#D1FAE5] dark:bg-[#123128]',
           },
         ]
       : [
@@ -105,19 +104,19 @@ export function OverviewView({
             label: 'Kebutuhan Aktif',
             value: loading ? '—' : String(metrics?.activeRequests ?? 0),
             sub: 'Permintaan tercatat',
-            bg: '#FFFFFF',
+            surface: 'bg-white dark:bg-[#0E2720]',
           },
           {
             label: 'Barang Cocok',
             value: loading ? '—' : String(metrics?.matchedMaterials ?? 0),
             sub: 'Lolos cek kecocokan',
-            bg: '#ECFDF5',
+            surface: 'bg-[#ECFDF5] dark:bg-[#123128]',
           },
           {
             label: 'Proposal Menunggu',
             value: loading ? '—' : String(metrics?.pendingProposals ?? 0),
             sub: 'Menunggu konfirmasi',
-            bg: '#FAF8F2',
+            surface: 'bg-[#FAF8F2] dark:bg-[#152D25]',
           },
           {
             label: 'Disetujui / Selesai',
@@ -125,18 +124,20 @@ export function OverviewView({
               ? '—'
               : String((metrics?.approvedProposals ?? 0) + (metrics?.completedRescues ?? 0)),
             sub: loading ? '—' : `${metrics?.completedRescues ?? 0} tuntas`,
-            bg: '#D1FAE5',
+            surface: 'bg-[#D1FAE5] dark:bg-[#123128]',
           },
         ];
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-12 sl-page-enter">
       {/* Header */}
-      <div className="sl-bento-card flex flex-col justify-between gap-4 rounded-3xl border border-[#064E3B]/12 bg-white p-5 sm:flex-row sm:items-center sm:p-6">
+      <div className="sl-bento-card flex flex-col justify-between gap-4 rounded-3xl border border-[#064E3B]/12 bg-white p-5 sm:flex-row sm:items-center sm:p-6 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
         <div className="flex items-center gap-3.5">
-          <LeafMascot className="hidden h-13 w-13 shrink-0 sm:block" />
+          <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#064E3B] to-[#047857] text-[#A7F3D0] shadow-sm sm:flex">
+            <Leaf className="h-6 w-6" />
+          </div>
           <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-[#047857]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#047857] dark:text-[#6EE7B7]">
               {user.role === 'seeker'
                 ? 'Pencari Barang'
                 : user.role === 'both'
@@ -144,10 +145,10 @@ export function OverviewView({
                   : 'Pemilik Barang'}{' '}
               · {user.location}
             </p>
-            <h1 className="font-heading text-xl font-bold tracking-tight text-[#172B25] sm:text-2xl">
+            <h1 className="font-heading text-xl font-bold tracking-tight text-[#172B25] sm:text-2xl dark:text-[#ECFDF5]">
               Halo, {user.name.split('—')[0].trim()}!
             </h1>
-            <p className="text-xs font-medium text-[#3F5951]">
+            <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
               Pantau stok barang, kecocokan, proposal agen, dan status pengiriman di satu tempat.
             </p>
           </div>
@@ -156,7 +157,7 @@ export function OverviewView({
           type="button"
           onClick={load}
           disabled={loading}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-[#064E3B]/16 bg-[#FAF8F2] px-4 py-2 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#D1FAE5] disabled:opacity-60"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border border-[#064E3B]/16 bg-[#FAF8F2] px-4 py-2 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#D1FAE5] disabled:opacity-60 dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#173D32]"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           Muat Ulang
@@ -172,14 +173,13 @@ export function OverviewView({
         {cards.map((c) => (
           <div
             key={c.label}
-            className="sl-bento-card rounded-2xl border border-[#064E3B]/12 p-4"
-            style={{ backgroundColor: c.bg }}
+            className={`sl-bento-card rounded-2xl border border-[#064E3B]/12 p-4 dark:border-[#A7F3D0]/14 ${c.surface}`}
           >
-            <p className="text-xs font-bold text-[#3F5951]">{c.label}</p>
-            <p className="font-mono mt-2 text-2xl font-bold text-[#064E3B] tabular-nums sm:text-3xl">
+            <p className="text-xs font-semibold text-[#3F5951] dark:text-[#B4CDC6]">{c.label}</p>
+            <p className="font-mono mt-2 text-2xl font-bold text-[#064E3B] tabular-nums sm:text-3xl dark:text-[#ECFDF5]">
               {c.value}
             </p>
-            <p className="mt-1 text-xs font-medium text-[#3F5951]">{c.sub}</p>
+            <p className="mt-1 text-xs font-medium text-[#3F5951] dark:text-[#9BBDB3]">{c.sub}</p>
           </div>
         ))}
       </div>
@@ -215,9 +215,9 @@ export function OverviewView({
             <button
               type="button"
               onClick={() => onNavigate(user.role === 'owner' ? 'materials' : 'requests')}
-              className="group flex flex-col justify-between rounded-2xl border border-[#064E3B]/12 bg-[#FAF8F2] p-4 text-left text-[#172B25] transition-colors hover:bg-[#ECFDF5]"
+              className="group flex flex-col justify-between rounded-2xl border border-[#064E3B]/12 bg-[#FAF8F2] p-4 text-left text-[#172B25] transition-colors hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/14 dark:bg-[#123128] dark:text-[#ECFDF5] dark:hover:bg-[#173D32]"
             >
-              <div className="flex items-center justify-between text-[#064E3B]">
+              <div className="flex items-center justify-between text-[#064E3B] dark:text-[#6EE7B7]">
                 {user.role === 'owner' ? (
                   <Package className="h-6 w-6" />
                 ) : (
@@ -226,10 +226,10 @@ export function OverviewView({
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </div>
               <div className="mt-3">
-                <p className="font-heading text-base font-bold leading-snug text-[#064E3B]">
+                <p className="font-heading text-base font-bold leading-snug text-[#064E3B] dark:text-[#ECFDF5]">
                   {user.role === 'owner' ? 'Tambah / Scan Barang' : 'Cek Kecocokan'}
                 </p>
-                <p className="mt-1 text-[11px] font-medium text-[#3F5951]">
+                <p className="mt-1 text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                   {user.role === 'owner'
                     ? 'Unggah foto barang biar AI bantu kenali.'
                     : 'Lihat skor kecocokan 7 kriteria & gabung stok kecil.'}
@@ -240,13 +240,13 @@ export function OverviewView({
             <button
               type="button"
               onClick={() => onNavigate('approvals')}
-              className="group flex items-center justify-between rounded-2xl border border-[#064E3B]/14 bg-[#ECFDF5] p-4 text-left text-[#064E3B] transition-colors hover:bg-[#D1FAE5] sm:col-span-2"
+              className="group flex items-center justify-between rounded-2xl border border-[#064E3B]/14 bg-[#ECFDF5] p-4 text-left text-[#064E3B] transition-colors hover:bg-[#D1FAE5] sm:col-span-2 dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#ECFDF5] dark:hover:bg-[#173D32]"
             >
               <div className="flex items-center gap-3">
-                <CheckCircle2 className="h-6 w-6 shrink-0 text-[#047857]" />
+                <CheckCircle2 className="h-6 w-6 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                 <div>
-                  <p className="font-heading text-base font-bold leading-snug">Persetujuan & Pelacakan 9 Tahap</p>
-                  <p className="mt-0.5 text-[11px] font-medium text-[#3F5951]">
+                  <p className="font-heading text-base font-bold leading-snug">Persetujuan &amp; Pelacakan 9 Tahap</p>
+                  <p className="mt-0.5 text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                     Setujui proposal, pantau pengiriman, dan kirim laporan pemanfaatan.
                   </p>
                 </div>

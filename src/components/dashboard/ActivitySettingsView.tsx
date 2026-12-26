@@ -455,12 +455,12 @@ export function ActivitySettingsView({
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span
-                          className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                          className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${
                             log.status === 'blocked'
-                              ? 'border-[#92400E]/20 bg-[#FEF3C7] text-[#92400E]'
+                              ? 'border-[#92400E]/20 bg-[#FEF3C7] text-[#92400E] dark:border-[#FCD34D]/25 dark:bg-[#2F210B] dark:text-[#FCD34D]'
                               : log.status === 'error'
-                                ? 'border-[#D12C4A]/20 bg-[#FDE8EC] text-[#A11D38]'
-                                : 'border-[#064E3B]/15 bg-[#ECFDF5] text-[#064E3B]'
+                                ? 'border-[#D12C4A]/20 bg-[#FDE8EC] text-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#3A1620] dark:text-[#FDA4AF]'
+                                : 'border-[#064E3B]/15 bg-[#ECFDF5] text-[#064E3B] dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#6EE7B7]'
                           }`}
                         >
                           {log.status === 'blocked'
@@ -510,7 +510,7 @@ export function ActivitySettingsView({
               <p className="text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                 {user.name}
               </p>
-              <p className="text-xs text-[#4B635E] dark:text-[#9BBDB3]">
+              <p className="text-xs text-[#3F5951] dark:text-[#9BBDB3]">
                 {formatLocationLabel(profileForm.location)} · {isVerified ? 'Terverifikasi' : 'Belum Verifikasi'}
               </p>
             </div>
@@ -538,7 +538,7 @@ export function ActivitySettingsView({
                 className={`relative shrink-0 px-3.5 py-2.5 text-left transition-colors whitespace-nowrap ${
                   isActive
                     ? 'text-[#064E3B] dark:text-[#ECFDF5]'
-                    : 'text-[#4B635E] hover:text-[#064E3B] dark:text-[#9BBDB3] dark:hover:text-white'
+                    : 'text-[#3F5951] hover:text-[#064E3B] dark:text-[#9BBDB3] dark:hover:text-white'
                 }`}
               >
                 <span className="flex items-baseline gap-2">
@@ -823,7 +823,7 @@ export function ActivitySettingsView({
               <button
                 type="button"
                 onClick={() => setInfoModal(null)}
-                className="rounded-full bg-[#F6F3E9] px-5 py-2 text-xs font-semibold text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]"
+                className="rounded-full bg-[#FAF8F2] px-5 py-2 text-xs font-semibold text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]"
               >
                 Tutup
               </button>

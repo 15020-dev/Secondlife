@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, Leaf, RefreshCw } from 'lucide-react';
-import { LeafMascot, StarDoodle } from './SketchDoodles.tsx';
+import { StarDoodle } from './SketchDoodles.tsx';
 import { BrightNatureStage } from './BrightNatureStage.tsx';
 
 export type LoadingVariant =
@@ -67,14 +67,14 @@ function HandDrawnArrow({ className = 'w-8 h-6' }: { className?: string }) {
     >
       <path
         d="M3 15C12 7 24 7 33 12"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.8"
         strokeLinecap="round"
         strokeDasharray="4 4"
       />
       <path
         d="M27 7L34 12.5L26 17"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.8"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -90,39 +90,39 @@ function CardboardBeforeSvg({ className = 'w-14 h-14' }: { className?: string })
       <path
         d="M12 24L32 16L52 24V46L32 54L12 46V24Z"
         fill="#E8D1A9"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
       <path
         d="M12 24L4 17L24 10L32 16"
         fill="#D9BD8B"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
       <path
         d="M52 24L60 17L40 10L32 16"
         fill="#D9BD8B"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
       <path
         d="M32 16V54"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.2"
         strokeLinecap="round"
       />
       <path
         d="M18 35L26 39"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2"
         strokeLinecap="round"
       />
       <path
         d="M38 38L46 35"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2"
         strokeLinecap="round"
       />
@@ -140,8 +140,8 @@ function CardboardAfterSvg({ className = 'w-14 h-14' }: { className?: string }) 
         width="44"
         height="30"
         rx="4"
-        fill="#287A70"
-        stroke="#17675F"
+        fill="#047857"
+        stroke="#064E3B"
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
@@ -152,7 +152,7 @@ function CardboardAfterSvg({ className = 'w-14 h-14' }: { className?: string }) 
         height="10"
         rx="3"
         fill="#E8D1A9"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
@@ -163,18 +163,18 @@ function CardboardAfterSvg({ className = 'w-14 h-14' }: { className?: string }) 
         height="11"
         rx="2.5"
         fill="#FFFFFF"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.2"
       />
       <path
         d="M27 39.5H37"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.2"
         strokeLinecap="round"
       />
       <path
         d="M26 21H38"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.4"
         strokeLinecap="round"
       />
@@ -193,20 +193,20 @@ function BottleBeforeSvg({ className = 'w-14 h-14' }: { className?: string }) {
         height="6"
         rx="1.5"
         fill="#D99BAE"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.6"
       />
       <path
         d="M26 14L20 24V50C20 53.3 22.7 56 26 56H38C41.3 56 44 53.3 44 50V24L38 14H26Z"
         fill="#D5ECE7"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
       <path
         d="M20 32H44V42H20V32Z"
         fill="#8DBAB3"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.2"
       />
       <path
@@ -225,21 +225,21 @@ function BottleAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
       {/* Pot tanaman lucu dari botol */}
       <path
         d="M32 34V18"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.6"
         strokeLinecap="round"
       />
       <path
         d="M32 23C25 22 20 17 21 11C27 11 32 16 32 23Z"
         fill="#7DB484"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
       <path
         d="M32 20C39 19 44 14 43 8C37 8 32 13 32 20Z"
-        fill="#287A70"
-        stroke="#17675F"
+        fill="#047857"
+        stroke="#064E3B"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
@@ -249,13 +249,13 @@ function BottleAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
         rx="14"
         ry="4.5"
         fill="#A37C52"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.4"
       />
       <path
         d="M18 34L20 51C20.4 53.8 22.8 56 25.6 56H38.4C41.2 56 43.6 53.8 44 51L46 34"
         fill="#E8D1A9"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
@@ -275,22 +275,22 @@ function FabricBeforeSvg({ className = 'w-14 h-14' }: { className?: string }) {
       {/* Potongan kain perca warna-warni */}
       <path
         d="M10 18L30 12L36 32L14 38L10 18Z"
-        fill="#287A70"
-        stroke="#17675F"
+        fill="#047857"
+        stroke="#064E3B"
         strokeWidth="2.6"
         strokeLinejoin="round"
       />
       <path
         d="M26 24L48 18L54 40L32 46L26 24Z"
         fill="#E8D1A9"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.6"
         strokeLinejoin="round"
       />
       <path
         d="M16 38L36 34L42 52L20 55L16 38Z"
         fill="#D99BAE"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.6"
         strokeLinejoin="round"
       />
@@ -311,21 +311,21 @@ function FabricAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
       {/* Tas kain kecil (tote bag) hasil jahit perca */}
       <path
         d="M23 24V15C23 10.5 27 8 32 8C37 8 41 10.5 41 15V24"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="3"
         strokeLinecap="round"
       />
       <path
         d="M14 24H50L47 54H17L14 24Z"
         fill="#E8D1A9"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.8"
         strokeLinejoin="round"
       />
       <path
         d="M16 39H48L47 54H17L16 39Z"
-        fill="#287A70"
-        stroke="#17675F"
+        fill="#047857"
+        stroke="#064E3B"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
@@ -336,12 +336,12 @@ function FabricAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
         height="14"
         rx="2"
         fill="#D99BAE"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.2"
       />
       <path
         d="M27 33H37"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="1.8"
         strokeDasharray="2.5 2.5"
         strokeLinecap="round"
@@ -362,7 +362,7 @@ function PaperBeforeSvg({ className = 'w-14 h-14' }: { className?: string }) {
         rx="2"
         transform="rotate(-8 16 10)"
         fill="#E8D1A9"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.5"
       />
       <rect
@@ -373,7 +373,7 @@ function PaperBeforeSvg({ className = 'w-14 h-14' }: { className?: string }) {
         rx="2"
         transform="rotate(6 20 14)"
         fill="#FFFFFF"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.8"
       />
       <path
@@ -384,7 +384,7 @@ function PaperBeforeSvg({ className = 'w-14 h-14' }: { className?: string }) {
       />
       <path
         d="M14 48C18 45 22 49 26 46"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2"
         strokeLinecap="round"
       />
@@ -402,8 +402,8 @@ function PaperAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
         width="35"
         height="44"
         rx="4"
-        fill="#287A70"
-        stroke="#17675F"
+        fill="#047857"
+        stroke="#064E3B"
         strokeWidth="2.8"
       />
       <rect
@@ -413,7 +413,7 @@ function PaperAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
         height="44"
         rx="2"
         fill="#E8D1A9"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.6"
       />
       <rect
@@ -423,12 +423,12 @@ function PaperAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
         height="11"
         rx="2"
         fill="#FFFFFF"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.1"
       />
       <path
         d="M32.5 24.5H41.5"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2"
         strokeLinecap="round"
       />
@@ -436,7 +436,7 @@ function PaperAfterSvg({ className = 'w-14 h-14' }: { className?: string }) {
       <path
         d="M39 54V43H45V54L42 50.5L39 54Z"
         fill="#D99BAE"
-        stroke="#17675F"
+        stroke="#064E3B"
         strokeWidth="2.2"
         strokeLinejoin="round"
       />
@@ -523,8 +523,8 @@ export function UpcycleMorphIllustration({
       >
         {/* Barang sebelum diolah */}
         <div
-          className={`flex items-center justify-center rounded-xl border border-[#287A70]/15 bg-white transition-all duration-300 ${
-            compact ? 'h-14 w-14' : 'h-20 w-20 shadow-[0_10px_28px_rgba(23,103,95,0.08)]'
+          className={`flex items-center justify-center rounded-xl border border-[#047857]/15 bg-white transition-all duration-300 dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] ${
+            compact ? 'h-14 w-14' : 'h-20 w-20 shadow-[0_10px_28px_rgba(6,78,59,0.08)]'
           } ${transformed ? 'scale-95 opacity-65' : 'scale-105 opacity-100'}`}
         >
           {pair.before}
@@ -536,8 +536,8 @@ export function UpcycleMorphIllustration({
 
         {/* Barang setelah dimanfaatkan kembali */}
         <div
-          className={`sl-float flex items-center justify-center rounded-xl border border-[#287A70]/15 bg-[#D5ECE7] transition-all duration-300 ${
-            compact ? 'h-14 w-14' : 'h-20 w-20 shadow-[0_10px_28px_rgba(23,103,95,0.08)]'
+          className={`sl-float flex items-center justify-center rounded-xl border border-[#047857]/15 bg-[#D1FAE5] transition-all duration-300 dark:border-[#A7F3D0]/18 dark:bg-[#123128] ${
+            compact ? 'h-14 w-14' : 'h-20 w-20 shadow-[0_10px_28px_rgba(6,78,59,0.08)]'
           } ${transformed ? 'scale-105 opacity-100' : 'scale-95 opacity-75'}`}
         >
           {pair.after}
@@ -545,7 +545,7 @@ export function UpcycleMorphIllustration({
       </div>
 
       {showCaption && (
-        <p className="font-heading text-base text-[#133A35]/85 sm:text-lg">
+        <p className="font-heading text-base text-[#172B25]/85 sm:text-lg dark:text-[#ECFDF5]/90">
           {STORY_CAPTIONS[activeStory]}
         </p>
       )}
@@ -563,32 +563,32 @@ export function SketchLoadingIndicator({
       className={`flex flex-col items-center ${compact ? 'gap-1.5' : 'gap-2.5'}`}
       aria-hidden="true"
     >
-      {/* Minimal teal dot indicator matching official Second Life palette */}
+      {/* Minimal emerald dot indicator matching official Second Life palette */}
       <div className="flex items-center gap-1.5">
         <span
-          className={`sl-dot-1 block rounded-full bg-[#17675F] ${
+          className={`sl-dot-1 block rounded-full bg-[#064E3B] dark:bg-[#6EE7B7] ${
             compact ? 'h-1.5 w-1.5' : 'h-2 w-2'
           }`}
         />
         <span
-          className={`sl-dot-2 block rounded-full bg-[#287A70] ${
+          className={`sl-dot-2 block rounded-full bg-[#047857] dark:bg-[#34D399] ${
             compact ? 'h-1.5 w-1.5' : 'h-2 w-2'
           }`}
         />
         <span
-          className={`sl-dot-3 block rounded-full bg-[#A5DCD0] ${
+          className={`sl-dot-3 block rounded-full bg-[#A5DCD0] dark:bg-[#A7F3D0] ${
             compact ? 'h-1.5 w-1.5' : 'h-2 w-2'
           }`}
         />
       </div>
 
-      {/* Minimal teal indeterminate bar */}
+      {/* Minimal emerald indeterminate bar */}
       <div
-        className={`relative overflow-hidden rounded-full bg-[#DDF1EA] ${
+        className={`relative overflow-hidden rounded-full bg-[#D1FAE5] dark:bg-[#123128] ${
           compact ? 'h-1 w-28' : 'h-1.5 w-44'
         }`}
       >
-        <div className="sl-progress-runner absolute inset-y-0 left-0 w-2/5 rounded-full bg-[#287A70]" />
+        <div className="sl-progress-runner absolute inset-y-0 left-0 w-2/5 rounded-full bg-[#047857] dark:bg-[#6EE7B7]" />
       </div>
     </div>
   );
@@ -621,7 +621,7 @@ export function SecondLifeInlineLoader({
           showCaption={false}
         />
         <div className="flex flex-col items-center gap-1.5 sm:items-start">
-          <p className="font-heading text-sm font-semibold leading-snug text-[#172B25] sm:text-base">
+          <p className="font-heading text-sm font-semibold leading-snug text-[#172B25] sm:text-base dark:text-[#ECFDF5]">
             {label}
           </p>
           <SketchLoadingIndicator compact />
@@ -638,7 +638,7 @@ export function SecondLifeInlineLoader({
     >
       <UpcycleMorphIllustration story={cfg.story} showCaption />
       <div className="space-y-2.5">
-        <p className="font-heading text-lg font-bold tracking-tight text-[#064E3B] sm:text-xl">
+        <p className="font-heading text-lg font-bold tracking-tight text-[#064E3B] sm:text-xl dark:text-[#ECFDF5]">
           {label}
         </p>
         <SketchLoadingIndicator />
@@ -983,17 +983,13 @@ export function SecondLifeEmptyState({
 }) {
   return (
     <div
-      className={`sl-bento-card flex flex-col items-center gap-3 rounded-[26px] bg-white p-8 text-center ${className}`}
+      className={`sl-bento-card flex flex-col items-center gap-3 rounded-[26px] bg-white p-8 text-center dark:bg-[#0E2720] ${className}`}
     >
-      {icon ? (
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#064E3B]/12 bg-[#ECFDF5] text-[#064E3B]">
-          {icon}
-        </div>
-      ) : (
-        <LeafMascot className="h-16 w-16" />
-      )}
-      <h3 className="font-heading text-lg font-bold text-[#172B25]">{title}</h3>
-      <p className="max-w-md text-xs leading-relaxed font-medium text-[#3F5951] sm:text-sm">
+      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#6EE7B7]">
+        {icon ?? <Leaf className="h-7 w-7" />}
+      </div>
+      <h3 className="font-heading text-lg font-bold text-[#172B25] dark:text-[#ECFDF5]">{title}</h3>
+      <p className="max-w-md text-xs leading-relaxed font-medium text-[#3F5951] sm:text-sm dark:text-[#A7D3C5]">
         {description}
       </p>
       {(actionLabel || secondaryActionLabel) && (
@@ -1011,7 +1007,7 @@ export function SecondLifeEmptyState({
             <button
               type="button"
               onClick={onSecondaryAction}
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#064E3B]/18 bg-white px-5 py-2 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#ECFDF5]"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#064E3B]/18 bg-white px-5 py-2 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
             >
               {secondaryActionLabel}
             </button>
@@ -1038,15 +1034,15 @@ export function SecondLifeErrorState({
   return (
     <div
       role="alert"
-      className={`flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#D12C4A]/22 bg-[#FDE8EC]/85 p-5 sm:flex-row sm:items-center ${className}`}
+      className={`flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#D12C4A]/22 bg-[#FDE8EC]/85 p-5 sm:flex-row sm:items-center dark:border-[#FDA4AF]/25 dark:bg-[#2A1219] ${className}`}
     >
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/80 text-[#A11D38]">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/80 text-[#A11D38] dark:bg-[#3A1620] dark:text-[#FDA4AF]">
           <AlertCircle className="h-5 w-5" aria-hidden="true" />
         </span>
         <div>
-          <p className="font-heading text-sm font-bold text-[#A11D38]">{title}</p>
-          <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#7F1D2E]">
+          <p className="font-heading text-sm font-bold text-[#A11D38] dark:text-[#FECDD3]">{title}</p>
+          <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#7F1D2E] dark:text-[#FDA4AF]/90">
             {message}
           </p>
         </div>

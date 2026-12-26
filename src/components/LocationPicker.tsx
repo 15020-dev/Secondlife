@@ -238,7 +238,7 @@ export function LocationPicker({
   };
 
   const selectClass =
-    'w-full rounded-xl border border-[#287A70]/15 bg-white px-3 py-2 text-sm font-bold text-[#133A35] focus:border-[#287A70]/30 focus:outline-none disabled:cursor-not-allowed disabled:bg-[#F5F5F2] disabled:opacity-70';
+    'w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] focus:border-[#064E3B] focus:outline-none disabled:cursor-not-allowed disabled:bg-[#F8FAF8] disabled:opacity-70 dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1] dark:disabled:bg-[#0E2720]';
 
   const levelBadge = (level: SearchHit['level']) => {
     if (level === 'province') return 'Provinsi';
@@ -252,8 +252,8 @@ export function LocationPicker({
       {(label || allowGeolocation) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {label && (
-            <label className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#064E3B]">
-              <MapPin className="h-3.5 w-3.5 text-[#047857]" />
+            <label className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#064E3B] dark:text-[#6EE7B7]">
+              <MapPin className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
               {label}
               {required && <span className="text-[#D12C4A]">*</span>}
             </label>
@@ -263,7 +263,7 @@ export function LocationPicker({
               type="button"
               disabled={geoBusy || disabled}
               onClick={handleUseMyLocation}
-              className="sketch-btn inline-flex items-center gap-1.5 rounded-lg bg-[#DDF1EA] px-2.5 py-1 text-xs font-extrabold text-[#133A35] disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#064E3B]/16 bg-[#D1FAE5] px-2.5 py-1 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#A7F3D0] disabled:opacity-60 dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#A7F3D0]"
             >
               {geoBusy ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -279,7 +279,7 @@ export function LocationPicker({
       {allowAutocomplete && (
         <div ref={searchWrapRef} className="relative">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#4B5563]" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#3F5951] dark:text-[#B4CDC6]" />
             <input
               type="text"
               value={searchTerm}
@@ -287,10 +287,10 @@ export function LocationPicker({
               onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Cari cepat: Pontianak, Palangka Raya, Banjarmasin, Samarinda, Tarakan, atau kecamatan..."
-              className="w-full rounded-xl border border-[#287A70]/15 bg-[#F5F5F2] py-2 pr-9 pl-9 text-sm font-semibold text-[#133A35] placeholder:text-[#6B7280] focus:border-[#287A70]/30 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] py-2 pr-9 pl-9 text-sm font-semibold text-[#172B25] placeholder:text-[#3F5951]/60 focus:border-[#064E3B] focus:bg-white focus:outline-none dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/60 dark:focus:bg-[#0E2720]"
             />
             {searching ? (
-              <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-[#133A35]" />
+              <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 animate-spin text-[#064E3B] dark:text-[#6EE7B7]" />
             ) : searchTerm ? (
               <button
                 type="button"
@@ -300,7 +300,7 @@ export function LocationPicker({
                   setSearchResults([]);
                   setSearchOpen(false);
                 }}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-0.5 text-[#133A35] hover:bg-[#E5E7EB]"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-0.5 text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#194035]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -308,16 +308,16 @@ export function LocationPicker({
           </div>
 
           {searchOpen && searchResults.length > 0 && (
-            <div className="absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-xl border border-[#287A70]/15 bg-white p-1.5 shadow-[0_6px_18px_rgba(23,103,95,0.08)]">
+            <div className="absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-xl border border-[#064E3B]/16 bg-white p-1.5 shadow-[0_6px_18px_rgba(2,44,34,0.12)] dark:border-[#A7F3D0]/18 dark:bg-[#0E2720]">
               {searchResults.map((hit) => (
                 <button
                   key={`${hit.level}:${hit.id}`}
                   type="button"
                   onClick={() => handleSelectHit(hit)}
-                  className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-[#133A35] hover:bg-[#A5DCD0]"
+                  className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
                 >
                   <span className="min-w-0 flex-1 truncate">{hit.fullLabel}</span>
-                  <span className="shrink-0 rounded-md border border-[#287A70]/18 bg-[#F6F3E9] px-1.5 py-0.5 text-[10px] font-extrabold">
+                  <span className="shrink-0 rounded-md border border-[#064E3B]/16 bg-[#FAF8F2] px-1.5 py-0.5 text-[11px] font-bold text-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#A7F3D0]">
                     {levelBadge(hit.level)}
                   </span>
                 </button>
@@ -342,7 +342,7 @@ export function LocationPicker({
       >
         {/* Provinsi */}
         <div className="space-y-1">
-          <span className="text-[11px] font-extrabold text-[#374151]">
+          <span className="text-[11px] font-bold text-[#3F5951] dark:text-[#B4CDC6]">
             Provinsi (5 Wilayah Kalimantan)
           </span>
           <select
@@ -378,7 +378,7 @@ export function LocationPicker({
 
         {/* Kabupaten/Kota */}
         <div className="space-y-1">
-          <span className="text-[11px] font-extrabold text-[#374151]">
+          <span className="text-[11px] font-bold text-[#3F5951] dark:text-[#B4CDC6]">
             Kabupaten / Kota {loadingReg ? '(memuat...)' : ''}
           </span>
           <select
@@ -415,7 +415,7 @@ export function LocationPicker({
         {/* Kecamatan */}
         {showDistrict && (
           <div className="space-y-1">
-            <span className="text-[11px] font-extrabold text-[#374151]">
+            <span className="text-[11px] font-bold text-[#3F5951] dark:text-[#B4CDC6]">
               Kecamatan {loadingDist ? '(memuat...)' : '(opsional)'}
             </span>
             <select
@@ -452,7 +452,7 @@ export function LocationPicker({
         {/* Desa/Kelurahan */}
         {showVillage && (
           <div className="space-y-1">
-            <span className="text-[11px] font-extrabold text-[#374151]">
+            <span className="text-[11px] font-bold text-[#3F5951] dark:text-[#B4CDC6]">
               Desa / Kelurahan {loadingVill ? '(memuat...)' : '(opsional)'}
             </span>
             <select
@@ -488,12 +488,12 @@ export function LocationPicker({
       </div>
 
       {geoError && (
-        <p className="rounded-lg border border-[#D12C4A]/35 bg-[#FDE8EC] px-2.5 py-1.5 text-xs font-bold text-[#A11D38]">
+        <p className="rounded-lg border border-[#D12C4A]/35 bg-[#FDE8EC] px-2.5 py-1.5 text-xs font-bold text-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#3A161F] dark:text-[#FECDD3]">
           {geoError}
         </p>
       )}
       {helperText && (
-        <p className="text-[11px] font-semibold text-[#4B5563]">{helperText}</p>
+        <p className="text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">{helperText}</p>
       )}
     </div>
   );

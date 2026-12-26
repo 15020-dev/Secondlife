@@ -621,14 +621,14 @@ export function HomeMarketplace({
                 initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: prefersReduced ? 0 : 0.65, delay: 0.08, ease: SL_EASE }}
-                className="font-heading text-[32px] font-bold leading-[1.08] tracking-[-0.03em] text-white sm:text-[48px] lg:text-[58px] [text-wrap:balance]"
+                className="font-heading text-[30px] font-bold leading-[1.08] tracking-[-0.03em] text-white sm:text-[46px] lg:text-[54px] [text-wrap:balance]"
               >
-                Masa Depan Hidup Digital,{' '}
+                Temukan Potensi Baru.{' '}
                 <span
                   className="font-semibold italic text-[#6EE7B7]"
                   style={{ fontFamily: '"Cormorant Garamond", Georgia, serif', fontSize: '1.08em' }}
                 >
-                  Terinspirasi dari Alam.
+                  Hubungkan Setiap Peluang.
                 </span>
               </motion.h1>
 
@@ -638,7 +638,7 @@ export function HomeMarketplace({
                 transition={{ duration: prefersReduced ? 0 : 0.58, delay: 0.16, ease: SL_EASE }}
                 className="max-w-xl text-sm leading-relaxed font-normal text-[#D1FAE5]/90 sm:text-base lg:text-[17px]"
               >
-                Ekosistem cerdas berbasis AI yang menghubungkan kebutuhan UMKM dengan material tekstil, produk organik, dan layanan lokal di seluruh Pulau Kalimantan.
+                Platform cerdas yang menghubungkan kebutuhan UMKM dengan material, produk, dan layanan melalui teknologi AI dan ekosistem berkelanjutan.
               </motion.p>
 
               <motion.div
@@ -953,7 +953,7 @@ export function HomeMarketplace({
                 {/* Live pipeline simulation preview */}
                 <div className="grid gap-2.5 rounded-2xl border border-white/10 bg-[#022C22]/55 p-3.5 sm:grid-cols-3 sm:items-center">
                   <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                    <p className="text-[10px] font-semibold tracking-wider text-[#A7F3D0]/80 uppercase">
+                    <p className="text-[11px] font-semibold tracking-wider text-[#A7F3D0]/80 uppercase">
                       Permintaan Alami
                     </p>
                     <p className="mt-0.5 truncate text-xs font-medium text-white">
@@ -963,7 +963,7 @@ export function HomeMarketplace({
                   <div className="flex items-center gap-2 rounded-xl border border-[#6EE7B7]/20 bg-[#064E3B]/45 px-3 py-2">
                     <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#6EE7B7]" aria-hidden="true" />
                     <div className="min-w-0">
-                      <p className="text-[10px] font-semibold tracking-wider text-[#6EE7B7] uppercase">
+                      <p className="text-[11px] font-semibold tracking-wider text-[#6EE7B7] uppercase">
                         Verifikasi Server
                       </p>
                       <p className="mt-0.5 truncate text-xs text-[#D1FAE5]/90">
@@ -972,7 +972,7 @@ export function HomeMarketplace({
                     </div>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                    <p className="text-[10px] font-semibold tracking-wider text-[#A7F3D0]/80 uppercase">
+                    <p className="text-[11px] font-semibold tracking-wider text-[#A7F3D0]/80 uppercase">
                       Hasil Transparan
                     </p>
                     <p className="mt-0.5 truncate text-xs font-medium text-white">
@@ -999,7 +999,7 @@ export function HomeMarketplace({
                       Skor Kecocokan Deterministik
                     </h3>
                   </div>
-                  {/* Radial SVG gauge */}
+                  {/* Illustrative compatibility gauge mark (without fabricated static score) */}
                   <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
                     <svg viewBox="0 0 48 48" className="h-14 w-14 -rotate-90" aria-hidden="true">
                       <circle cx="24" cy="24" r="19" fill="none" stroke="rgba(167,243,208,0.16)" strokeWidth="4" />
@@ -1012,12 +1012,10 @@ export function HomeMarketplace({
                         strokeWidth="4"
                         strokeLinecap="round"
                         strokeDasharray="119.38"
-                        strokeDashoffset="14"
+                        strokeDashoffset="24"
                       />
                     </svg>
-                    <span className="font-mono absolute text-xs font-bold text-white tabular-nums">
-                      88%
-                    </span>
+                    <Sparkles className="absolute h-4 w-4 text-[#A7F3D0]" aria-hidden="true" />
                   </div>
                 </div>
 
@@ -1612,13 +1610,23 @@ export function HomeMarketplace({
               <p className="max-w-xl text-sm leading-relaxed text-[#3F5951] sm:text-[15px]">
                 Second Life adalah platform digital berbasis teknologi yang menghubungkan kebutuhan UMKM dengan potensi material, produk, dan layanan melalui pendekatan yang lebih cerdas dan berkelanjutan.
               </p>
-              <div className="border-t border-[#064E3B]/12 pt-5">
-                <h3 className="font-heading text-sm font-bold text-[#064E3B]">
-                  Mengapa Second Life Hadir?
-                </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#3F5951] sm:text-[13px]">
-                  Kami menciptakan ekosistem yang menghubungkan sumber daya yang tersedia dengan kebutuhan nyata masyarakat dan pelaku UMKM agar pemanfaatan material menjadi lebih optimal.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#064E3B]/12 pt-5">
+                <div className="space-y-1.5">
+                  <h3 className="font-heading text-sm font-bold text-[#064E3B]">
+                    Mengapa Second Life Hadir?
+                  </h3>
+                  <p className="text-xs leading-relaxed text-[#3F5951] sm:text-[13px]">
+                    Kami menciptakan ekosistem yang menghubungkan sumber daya yang tersedia dengan kebutuhan nyata masyarakat dan pelaku UMKM agar pemanfaatan material menjadi lebih optimal.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenTab('about')}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#064E3B] underline decoration-[#047857]/35 underline-offset-4 transition-colors hover:text-[#047857]"
+                >
+                  Pelajari Kisah &amp; Visi Kami
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
               </div>
             </div>
 
@@ -1797,9 +1805,13 @@ export function HomeMarketplace({
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 pt-1 text-xs font-semibold text-[#3F5951] sm:justify-end">
-            <a href="#about-second-life" className="transition-colors hover:text-[#064E3B]">
+            <button
+              type="button"
+              onClick={() => onOpenTab('about')}
+              className="transition-colors hover:text-[#064E3B]"
+            >
               Tentang Kami
-            </a>
+            </button>
             <button
               type="button"
               onClick={() => onSelectGroup('ITEMS')}

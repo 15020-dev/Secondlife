@@ -226,7 +226,7 @@ export function IdentitySection({
               <input
                 readOnly
                 value={user.email}
-                className="w-full border-b border-[#064E3B]/14 bg-transparent py-2.5 text-sm text-[#4B635E] outline-none dark:border-[#A7F3D0]/14 dark:text-[#9BBDB3]"
+                className="w-full border-b border-[#064E3B]/14 bg-transparent py-2.5 text-sm text-[#3F5951] outline-none dark:border-[#A7F3D0]/14 dark:text-[#9BBDB3]"
               />
             </div>
 
@@ -293,7 +293,7 @@ export function IdentitySection({
               <label className="font-semibold text-[#3F5951] dark:text-[#9BBDB3]">
                 Bio &amp; Catatan Praktik Sirkular
               </label>
-              <span className="font-mono text-[11px] text-[#4B635E] tabular-nums dark:text-[#9BBDB3]">
+              <span className="font-mono text-[11px] text-[#3F5951] tabular-nums dark:text-[#9BBDB3]">
                 {profileForm.bio.length}/300
               </span>
             </div>
@@ -314,7 +314,7 @@ export function IdentitySection({
 
           {editingProfile && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#064E3B]/12 pt-4 dark:border-[#A7F3D0]/12">
-              <p className="text-xs text-[#4B635E] dark:text-[#9BBDB3]">
+              <p className="text-xs text-[#3F5951] dark:text-[#9BBDB3]">
                 Email dan nomor telepon tidak pernah dibuka ke publik tanpa izin.
               </p>
               <button
@@ -409,7 +409,7 @@ export function PersonalizationSection({
           <h3 className="text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">
             Fokus Kategori Eksplorasi
           </h3>
-          <span className="font-mono text-xs text-[#4B635E] tabular-nums dark:text-[#9BBDB3]">
+          <span className="font-mono text-xs text-[#3F5951] tabular-nums dark:text-[#9BBDB3]">
             {appPrefs.preferredCategories.length} dari 3 dipilih
           </span>
         </div>
@@ -453,7 +453,7 @@ export function PersonalizationSection({
                   </p>
                   <p
                     className={`text-xs leading-relaxed ${
-                      active ? 'text-[#D1FAE5]/85' : 'text-[#4B635E] dark:text-[#B4CDC6]'
+                      active ? 'text-[#D1FAE5]/85' : 'text-[#3F5951] dark:text-[#B4CDC6]'
                     }`}
                   >
                     {item.description}
@@ -472,7 +472,7 @@ export function PersonalizationSection({
             <h3 className="text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">
               Cakupan Wilayah Bawaan
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-[#4B635E] dark:text-[#9BBDB3]">
+            <p className="mt-1 text-xs leading-relaxed text-[#3F5951] dark:text-[#9BBDB3]">
               Menjadi wilayah awal saat kamu membuka Beranda dan pencarian material.
             </p>
           </div>
@@ -497,7 +497,7 @@ export function PersonalizationSection({
             </optgroup>
           </select>
 
-          <div className="rounded-2xl bg-[#F6F3E9] p-4 dark:bg-[#102B23]">
+          <div className="rounded-2xl bg-[#FAF8F2] p-4 dark:bg-[#102B23]">
             <p className="text-[11px] font-semibold text-[#064E3B] dark:text-[#A7F3D0]">
               Wilayah aktif saat ini
             </p>

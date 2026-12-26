@@ -33,6 +33,7 @@ describe('Security & Input Sanitizers', () => {
   it('maps valid application routes cleanly', () => {
     assert.deepEqual(getRouteTargetFromPath('/textile'), { tab: 'category', group: 'ITEMS' });
     assert.deepEqual(getRouteTargetFromPath('/organic'), { tab: 'category', group: 'FOOD' });
+    assert.deepEqual(getRouteTargetFromPath('/about'), { tab: 'about' });
     assert.deepEqual(getRouteTargetFromPath('/ai-agent'), { tab: 'agent' });
     assert.deepEqual(getRouteTargetFromPath('/suppliers/42'), { tab: 'supplier' });
   });

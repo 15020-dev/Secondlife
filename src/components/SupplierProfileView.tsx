@@ -126,14 +126,14 @@ export function SupplierProfileView({
 
   if (error || !supplier) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4 rounded-[24px] border border-[#17675F]/12 bg-white p-8 text-center">
-        <p className="text-sm font-semibold text-[#133A35]">
+      <div className="mx-auto max-w-3xl space-y-4 rounded-[24px] border border-[#064E3B]/12 bg-white p-8 text-center dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
+        <p className="text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">
           {error || 'Profil supplier tidak tersedia.'}
         </p>
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#17675F] px-5 py-2 text-sm font-semibold text-white"
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#064E3B] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#047857]"
         >
           <ArrowLeft className="h-4 w-4" />
           Kembali
@@ -150,18 +150,18 @@ export function SupplierProfileView({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex min-h-[40px] items-center gap-2 text-sm font-semibold text-[#17675F] transition-colors hover:text-[#287A70]"
+        className="inline-flex min-h-[40px] items-center gap-2 text-sm font-semibold text-[#064E3B] transition-colors hover:text-[#047857] dark:text-[#A7F3D0] dark:hover:text-[#6EE7B7]"
       >
         <ArrowLeft className="h-4 w-4" />
         Kembali
       </button>
 
       {/* Editorial Supplier Header */}
-      <section className="sl-bento-card overflow-hidden rounded-[26px] bg-white">
+      <section className="sl-bento-card overflow-hidden rounded-[26px] bg-white dark:bg-[#0E2720]">
         <div className="h-1.5 w-full bg-gradient-to-r from-[#022C22] via-[#047857] to-[#6EE7B7]" />
         <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start lg:col-span-8">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#ECFDF5] to-[#D1FAE5] ring-1 ring-[#064E3B]/12">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#ECFDF5] to-[#D1FAE5] ring-1 ring-[#064E3B]/12 dark:from-[#123128] dark:to-[#0E2720] dark:ring-[#A7F3D0]/16">
               {supplier.avatarUrl ? (
                 <img
                   src={sanitizeImageSrc(supplier.avatarUrl)}
@@ -170,19 +170,19 @@ export function SupplierProfileView({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <Store className="h-9 w-9 text-[#064E3B]" strokeWidth={1.6} />
+                <Store className="h-9 w-9 text-[#064E3B] dark:text-[#6EE7B7]" strokeWidth={1.6} />
               )}
             </div>
 
             <div className="min-w-0 space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#3F5951]">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                 <span>Profil Penyedia Sumber Daya</span>
                 <span aria-hidden="true">·</span>
                 <span>Bergabung {formatDateId(supplier.joinedAt)}</span>
                 {supplier.isPartnerVerified && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-[#047857]">
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#047857] dark:text-[#6EE7B7]">
                       <ShieldCheck className="h-3.5 w-3.5" />
                       Mitra Terverifikasi
                     </span>
@@ -190,35 +190,35 @@ export function SupplierProfileView({
                 )}
               </div>
 
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-[#172B25] sm:text-3xl">
+              <h1 className="font-heading text-2xl font-bold tracking-tight text-[#172B25] sm:text-3xl dark:text-[#EAF4F1]">
                 {supplier.organization || supplier.name}
               </h1>
 
               {supplier.organization && (
-                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#3F5951]">
-                  <User className="h-3.5 w-3.5 text-[#047857]" />
+                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#3F5951] dark:text-[#B4CDC6]">
+                  <User className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
                   {supplier.name}
                 </p>
               )}
 
-              <p className="max-w-2xl text-sm leading-relaxed text-[#3F5951]">
+              <p className="max-w-2xl text-sm leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
                 {supplier.bio ||
                   'Penyedia material dan layanan aktif di ekosistem berkelanjutan Second Life.'}
               </p>
 
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-[#3F5951]">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-[#047857]" />
+                  <MapPin className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
                   {formatLocationLabel(supplier.regencyId || supplier.location, true)}
                 </span>
                 {supplier.lastStockUpdate && (
                   <span className="inline-flex items-center gap-1.5">
-                    <CalendarClock className="h-3.5 w-3.5 text-[#047857]" />
+                    <CalendarClock className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
                     Pembaruan terakhir {formatDateId(supplier.lastStockUpdate)}
                   </span>
                 )}
                 {!supplier.isPartnerVerified && (
-                  <span className="text-[#5B726D]">
+                  <span className="text-[#5B726D] dark:text-[#9AB5AD]">
                     Status verifikasi mitra: belum diverifikasi
                   </span>
                 )}
@@ -226,26 +226,26 @@ export function SupplierProfileView({
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-[#064E3B]/10 pt-5 lg:col-span-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-7">
+          <div className="flex flex-col gap-3 border-t border-[#064E3B]/10 pt-5 lg:col-span-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-7 dark:border-[#A7F3D0]/14">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <p className="font-mono text-2xl font-bold text-[#064E3B] tabular-nums">
+                <p className="font-mono text-2xl font-bold text-[#064E3B] tabular-nums dark:text-[#6EE7B7]">
                   {supplier.availableListingsCount}
                 </p>
-                <p className="text-xs font-medium text-[#3F5951]">Stok Tersedia</p>
+                <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">Stok Tersedia</p>
               </div>
               <div>
-                <p className="font-mono text-2xl font-bold text-[#172B25] tabular-nums">
+                <p className="font-mono text-2xl font-bold text-[#172B25] tabular-nums dark:text-[#EAF4F1]">
                   {supplier.totalPublishedListings}
                 </p>
-                <p className="text-xs font-medium text-[#3F5951]">Total Listing</p>
+                <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">Total Listing</p>
               </div>
             </div>
 
             {supplier.categories.length > 0 && (
-              <p className="text-xs font-medium text-[#3F5951]">
+              <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                 Kategori:{' '}
-                <span className="font-semibold text-[#064E3B]">
+                <span className="font-semibold text-[#064E3B] dark:text-[#A7F3D0]">
                   {supplier.categories.map((c) => GROUP_DISPLAY[c] || c).join(' · ')}
                 </span>
               </p>
@@ -272,15 +272,15 @@ export function SupplierProfileView({
         </div>
 
         {supplier.verifiedServices.length > 0 && (
-          <div className="border-t border-[#064E3B]/10 bg-[#F8FAF8] px-6 py-4 sm:px-8">
-            <p className="mb-2 text-xs font-semibold text-[#064E3B]">
+          <div className="border-t border-[#064E3B]/10 bg-[#F8FAF8] px-6 py-4 sm:px-8 dark:border-[#A7F3D0]/14 dark:bg-[#123128]">
+            <p className="mb-2 text-xs font-semibold text-[#064E3B] dark:text-[#A7F3D0]">
               Layanan &amp; Fasilitas Terverifikasi
             </p>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[#3F5951]">
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
               {supplier.verifiedServices.map((svc) => (
                 <span key={svc.id} className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#047857]" />
-                  <strong className="font-semibold text-[#172B25]">{svc.name}</strong>
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
+                  <strong className="font-semibold text-[#172B25] dark:text-[#EAF4F1]">{svc.name}</strong>
                   <span aria-hidden="true">·</span>
                   <span>{getServiceTypeLabel(svc.serviceType)}</span>
                 </span>
@@ -292,27 +292,27 @@ export function SupplierProfileView({
 
       {/* Supplier Active Listings */}
       <section className="space-y-4">
-        <div className="flex items-end justify-between gap-4 border-b border-[#17675F]/10 pb-3">
+        <div className="flex items-end justify-between gap-4 border-b border-[#064E3B]/10 pb-3 dark:border-[#A7F3D0]/14">
           <div>
-            <h2 className="font-heading text-xl font-bold text-[#133A35]">
+            <h2 className="font-heading text-xl font-bold text-[#172B25] dark:text-[#EAF4F1]">
               Katalog &amp; Ketersediaan Aktual
             </h2>
-            <p className="text-xs font-medium text-[#4B635E]">
+            <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
               Seluruh listing berikut diambil langsung dari database Second Life.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#17675F] tabular-nums">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#064E3B] tabular-nums dark:text-[#A7F3D0]">
             <Package className="h-4 w-4" />
             {listings.length} listing
           </span>
         </div>
 
         {listings.length === 0 ? (
-          <div className="rounded-[22px] border border-[#17675F]/12 bg-white px-6 py-12 text-center">
-            <p className="text-sm font-semibold text-[#133A35]">
+          <div className="rounded-[22px] border border-[#064E3B]/12 bg-white px-6 py-12 text-center dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
+            <p className="text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">
               Belum ada listing aktif dari supplier ini.
             </p>
-            <p className="mt-1 text-xs text-[#4B635E]">
+            <p className="mt-1 text-xs text-[#3F5951] dark:text-[#B4CDC6]">
               Silakan cek kembali nanti atau jelajahi penyedia lain di wilayah Kalimantan.
             </p>
           </div>

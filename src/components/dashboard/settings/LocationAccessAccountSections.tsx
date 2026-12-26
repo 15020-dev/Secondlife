@@ -184,7 +184,7 @@ export function LocationChapterSection({
           />
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#064E3B]/12 pt-4 dark:border-[#A7F3D0]/12">
-            <span className="text-xs text-[#4B635E] dark:text-[#9BBDB3]">
+            <span className="text-xs text-[#3F5951] dark:text-[#9BBDB3]">
               Wilayah publik saat ini: <strong className="text-[#064E3B] dark:text-[#A7F3D0]">{formatLocationLabel(profileForm.location, true)}</strong>
             </span>
             <button
@@ -199,7 +199,7 @@ export function LocationChapterSection({
         </form>
 
         {/* Right: Private Device Geolocation Vault (5 cols) */}
-        <div className="space-y-5 rounded-[26px] bg-[#F6F3E9] p-6 lg:col-span-5 dark:bg-[#102B23]">
+        <div className="space-y-5 rounded-[26px] bg-[#FAF8F2] p-6 lg:col-span-5 dark:bg-[#102B23]">
           <div className="flex items-start justify-between gap-3 border-b border-[#064E3B]/14 pb-4 dark:border-[#A7F3D0]/14">
             <div>
               <span className="font-mono text-[11px] font-semibold text-[#047857] uppercase dark:text-[#6EE7B7]">
@@ -217,7 +217,7 @@ export function LocationChapterSection({
           </p>
 
           {loadingCoords ? (
-            <p className="text-xs text-[#4B635E] dark:text-[#9BBDB3]">Memeriksa status koordinat...</p>
+            <p className="text-xs text-[#3F5951] dark:text-[#9BBDB3]">Memeriksa status koordinat...</p>
           ) : coords ? (
             <div className="space-y-3 rounded-2xl border border-[#064E3B]/15 bg-white p-4 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#064E3B] dark:text-[#6EE7B7]">
@@ -226,13 +226,13 @@ export function LocationChapterSection({
               </div>
               <dl className="grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <dt className="text-[#4B635E] dark:text-[#9BBDB3]">Latitude / Longitude</dt>
+                  <dt className="text-[#3F5951] dark:text-[#9BBDB3]">Latitude / Longitude</dt>
                   <dd className="mt-0.5 font-mono font-semibold tabular-nums">
                     {coords.latitude.toFixed(3)}, {coords.longitude.toFixed(3)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[#4B635E] dark:text-[#9BBDB3]">Diperbarui</dt>
+                  <dt className="text-[#3F5951] dark:text-[#9BBDB3]">Diperbarui</dt>
                   <dd className="mt-0.5 font-mono tabular-nums">
                     {coords.updatedAt
                       ? formatDateByPreference(coords.updatedAt, dateFormat, language)
@@ -261,7 +261,7 @@ export function LocationChapterSection({
             </div>
           ) : (
             <div className="space-y-3 rounded-2xl border border-dashed border-[#064E3B]/25 p-4 dark:border-[#A7F3D0]/25">
-              <p className="text-xs text-[#4B635E] dark:text-[#B4CDC6]">
+              <p className="text-xs text-[#3F5951] dark:text-[#B4CDC6]">
                 Belum ada koordinat perangkat yang tersimpan.
               </p>
               <button
@@ -362,7 +362,7 @@ export function AccessibilityHelpSection({
           />
         </div>
 
-        <div className="space-y-4 rounded-[24px] bg-[#F6F3E9] p-6 lg:col-span-5 dark:bg-[#102B23]">
+        <div className="space-y-4 rounded-[24px] bg-[#FAF8F2] p-6 lg:col-span-5 dark:bg-[#102B23]">
           <span className="font-mono text-[11px] font-semibold text-[#047857] uppercase dark:text-[#6EE7B7]">
             Contoh Keterbacaan Langsung
           </span>
@@ -400,11 +400,11 @@ export function AccessibilityHelpSection({
                   {openFaq === idx ? (
                     <ChevronUp className="h-4 w-4 shrink-0 text-[#047857]" />
                   ) : (
-                    <ChevronDown className="h-4 w-4 shrink-0 text-[#4B635E]" />
+                    <ChevronDown className="h-4 w-4 shrink-0 text-[#3F5951]" />
                   )}
                 </button>
                 {openFaq === idx && (
-                  <p className="pb-4 text-xs leading-relaxed text-[#4B635E] dark:text-[#B4CDC6]">
+                  <p className="pb-4 text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
                     {item.a}
                   </p>
                 )}
@@ -447,7 +447,7 @@ export function AccessibilityHelpSection({
             <h3 className="font-serif-editorial text-2xl font-semibold text-[#064E3B] dark:text-[#ECFDF5]">
               Kirim Pesan ke Tim SECOND LIFE
             </h3>
-            <p className="mt-1 text-xs text-[#4B635E] dark:text-[#9BBDB3]">
+            <p className="mt-1 text-xs text-[#3F5951] dark:text-[#9BBDB3]">
               Masukan dan laporan kendalamu tersimpan langsung ke database untuk ditinjau.
             </p>
           </div>
@@ -529,7 +529,7 @@ export function AccountManagementSection({
             <h3 className="font-serif-editorial text-2xl font-semibold text-[#064E3B] dark:text-white">
               Keluar dari Akun
             </h3>
-            <p className="text-xs leading-relaxed text-[#4B635E] dark:text-[#B4CDC6]">
+            <p className="text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
               Mengakhiri sesi pada browser ini dengan aman. Seluruh listing, pesan, dan riwayat aktivitasmu tetap tersimpan utuh di database.
             </p>
           </div>
@@ -538,7 +538,7 @@ export function AccountManagementSection({
               <button
                 type="button"
                 onClick={onOpenLogoutModal}
-                className="inline-flex items-center gap-2 rounded-full border border-[#064E3B]/25 bg-[#F6F3E9] px-5 py-2.5 text-xs font-semibold text-[#172B25] transition-colors hover:bg-[#064E3B] hover:text-white dark:border-[#A7F3D0]/20 dark:bg-[#112C24] dark:text-[#EAF4F1]"
+                className="inline-flex items-center gap-2 rounded-full border border-[#064E3B]/25 bg-[#FAF8F2] px-5 py-2.5 text-xs font-semibold text-[#172B25] transition-colors hover:bg-[#064E3B] hover:text-white dark:border-[#A7F3D0]/20 dark:bg-[#112C24] dark:text-[#EAF4F1]"
               >
                 <LogOut className="h-3.5 w-3.5" /> Keluar dari SECOND LIFE
               </button>
@@ -566,7 +566,7 @@ export function AccountManagementSection({
                 <span className="font-bold text-[#A11D38] dark:text-[#FECDD3]">
                   Status: Menunggu Peninjauan Admin
                 </span>
-                <span className="font-mono text-[11px] text-[#4B635E] tabular-nums dark:text-[#B4CDC6]">
+                <span className="font-mono text-[11px] text-[#3F5951] tabular-nums dark:text-[#B4CDC6]">
                   {formatDateByPreference(deletionRequest.createdAt, dateFormat, language)}
                 </span>
               </div>
@@ -597,7 +597,7 @@ export function AccountManagementSection({
       </div>
 
       {/* Institutional Footer Links */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#064E3B]/12 pt-5 text-xs text-[#4B635E] dark:border-[#A7F3D0]/12 dark:text-[#9BBDB3]">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#064E3B]/12 pt-5 text-xs text-[#3F5951] dark:border-[#A7F3D0]/12 dark:text-[#9BBDB3]">
         <span>SECOND LIFE · Platform Sirkular Ekologis Kalimantan</span>
         <div className="flex flex-wrap items-center gap-4 font-semibold">
           <button type="button" onClick={() => onOpenInfoModal('privacy')} className="hover:underline">

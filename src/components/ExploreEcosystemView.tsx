@@ -34,6 +34,7 @@ import {
 } from '../lib/api.ts';
 import {
   CATEGORY_TAXONOMY,
+  GENERATED_IMAGES,
   type ListingGroup,
 } from '../shared/constants.ts';
 import {
@@ -42,7 +43,6 @@ import {
   SERVICE_DIRECTORY_TYPES,
 } from '../shared/locationUtils.ts';
 import { SketchItemCard } from './SketchItemCard.tsx';
-import { EmptyBoxMascot } from './SketchDoodles.tsx';
 import { ContextualSkeleton } from './SecondLifeLoader.tsx';
 import {
   ExploreEcosystemMap,
@@ -125,11 +125,23 @@ const NEED_STATUS_OPTIONS = [
   { key: 'completed', label: 'Selesai' },
 ];
 
-const NEED_STATUS_LABELS: Record<string, { label: string; bg: string; text: string }> = {
-  open: { label: 'Terbuka', bg: '#D1FAE5', text: '#064E3B' },
-  matched: { label: 'Dicocokkan', bg: '#A7F3D0', text: '#022C22' },
-  pending_approval: { label: 'Menunggu Persetujuan', bg: '#F6F3E9', text: '#5D4E2E' },
-  completed: { label: 'Selesai', bg: '#064E3B', text: '#FFFFFF' },
+const NEED_STATUS_LABELS: Record<string, { label: string; badgeClass: string }> = {
+  open: {
+    label: 'Terbuka',
+    badgeClass: 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]',
+  },
+  matched: {
+    label: 'Dicocokkan',
+    badgeClass: 'bg-[#A7F3D0] text-[#022C22] dark:bg-[#174637] dark:text-[#A7F3D0]',
+  },
+  pending_approval: {
+    label: 'Menunggu Persetujuan',
+    badgeClass: 'bg-[#FAF8F2] text-[#5D4E2E] dark:bg-[#232016] dark:text-[#E8DFC0]',
+  },
+  completed: {
+    label: 'Selesai',
+    badgeClass: 'bg-[#064E3B] text-white dark:bg-[#047857] dark:text-white',
+  },
 };
 
 const AGENT_EXAMPLE_PROMPT =
@@ -485,21 +497,21 @@ export function ExploreEcosystemView({
         key={p.id}
         className="sl-eco-card flex h-full flex-col overflow-hidden rounded-2xl bg-white"
       >
-        <div className="flex items-start justify-between gap-2 border-b border-[#064E3B]/10 bg-[#F8FAF8] px-4 py-3">
+        <div className="flex items-start justify-between gap-2 border-b border-[#064E3B]/10 bg-[#F8FAF8] px-4 py-3 dark:border-[#A7F3D0]/12 dark:bg-[#092019]">
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#047857]">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#047857] dark:text-[#6EE7B7]">
               <Wrench className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{getServiceTypeLabel(p.serviceType)}</span>
             </p>
-            <h3 className="mt-1 truncate text-base font-bold text-[#172B25]">{p.name}</h3>
+            <h3 className="mt-1 truncate text-base font-bold text-[#172B25] dark:text-[#ECFDF5]">{p.name}</h3>
           </div>
           <span
             className={`shrink-0 text-[11px] font-semibold ${
               isVerified
-                ? 'text-[#047857]'
+                ? 'text-[#047857] dark:text-[#6EE7B7]'
                 : isPending
-                  ? 'text-[#7A6329]'
-                  : 'text-[#A11D38]'
+                  ? 'text-[#7A6329] dark:text-[#FCD34D]'
+                  : 'text-[#A11D38] dark:text-[#FDA4AF]'
             }`}
           >
             {isVerified ? 'Terverifikasi' : isPending ? 'Menunggu' : 'Ditolak'}
@@ -507,20 +519,20 @@ export function ExploreEcosystemView({
         </div>
 
         <div className="flex flex-1 flex-col gap-2.5 p-4 text-xs">
-          <p className="inline-flex items-center gap-1 font-medium text-[#3F5951]">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#047857]" />
+          <p className="inline-flex items-center gap-1 font-medium text-[#3F5951] dark:text-[#A7D3C5]">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
             <span className="truncate">
               {p.districtName ? `Kec. ${p.districtName}, ` : ''}
               {p.regencyName}
             </span>
           </p>
           {p.description && (
-            <p className="line-clamp-2 font-medium leading-relaxed text-[#3F5951]">
+            <p className="line-clamp-2 font-medium leading-relaxed text-[#3F5951] dark:text-[#A7D3C5]">
               {p.description}
             </p>
           )}
           {p.acceptedMaterials.length > 0 && (
-            <p className="truncate pt-0.5 text-[11px] font-medium text-[#064E3B]">
+            <p className="truncate pt-0.5 text-[11px] font-medium text-[#064E3B] dark:text-[#A7F3D0]">
               Material: {p.acceptedMaterials.slice(0, 4).join(' · ')}
             </p>
           )}
@@ -529,7 +541,7 @@ export function ExploreEcosystemView({
             <button
               type="button"
               onClick={() => setSelectedPartner(p)}
-              className="sketch-btn inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl bg-white px-3 text-xs font-bold text-[#064E3B]"
+              className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl border border-[#064E3B]/15 bg-white px-3 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
             >
               Lihat Detail
               <ArrowRight className="h-3.5 w-3.5" />
@@ -540,7 +552,7 @@ export function ExploreEcosystemView({
                   type="button"
                   disabled={verifyingId === p.id}
                   onClick={() => handleVerifyPartner(p.id, 'verified')}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#064E3B]/15 bg-[#D1FAE5] text-[#064E3B] disabled:opacity-50"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#064E3B]/15 bg-[#D1FAE5] text-[#064E3B] disabled:opacity-50 dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#6EE7B7]"
                   title="Verifikasi mitra"
                   aria-label="Verifikasi mitra"
                 >
@@ -550,7 +562,7 @@ export function ExploreEcosystemView({
                   type="button"
                   disabled={verifyingId === p.id}
                   onClick={() => handleVerifyPartner(p.id, 'rejected')}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#D12C4A]/20 bg-[#FDE8EC] text-[#A11D38] disabled:opacity-50"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#D12C4A]/20 bg-[#FDE8EC] text-[#A11D38] disabled:opacity-50 dark:border-[#FDA4AF]/20 dark:bg-[#3A1620] dark:text-[#FDA4AF]"
                   title="Tolak usulan"
                   aria-label="Tolak usulan"
                 >
@@ -571,45 +583,55 @@ export function ExploreEcosystemView({
         <button
           type="button"
           onClick={onBack}
-          className="sketch-btn inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#172B25] sm:text-sm"
+          className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#064E3B]/15 bg-white px-4 py-2 text-xs font-bold text-[#172B25] transition-colors hover:bg-[#ECFDF5] sm:text-sm dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#ECFDF5] dark:hover:bg-[#123128]"
         >
-          <ArrowLeft className="h-4 w-4 text-[#047857]" />
+          <ArrowLeft className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" />
           Kembali ke Home
         </button>
 
-        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3F5951]">
-          <MapPin className="h-3.5 w-3.5 text-[#047857]" />
+        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
+          <MapPin className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
           <span>
             {scope === 'samarinda' ? 'Samarinda, Kalimantan Timur' : 'Ekspansi Kalimantan'}
           </span>
         </div>
       </div>
 
-      {/* B. Hero Section — Distinct identity for Textile, Organic, and Service */}
+      {/* B. Hero Section — Distinct identity & photography for Textile, Organic, and Service */}
       {(() => {
         const isServiceHero = activeTab === 'services';
         const isOrganicHero = activeTab === 'materials' && materialGroupMode === 'FOOD';
         const heroBg = isServiceHero
-          ? 'border-[#064E3B]/14 bg-gradient-to-br from-[#F6F3E9] via-white to-[#ECFDF5]'
+          ? 'border-[#064E3B]/14 bg-gradient-to-br from-[#FAF8F2] via-white to-[#EFE8D2] dark:border-[#E8DFC0]/18 dark:from-[#211E16] dark:via-[#151812] dark:to-[#0E2720]'
           : isOrganicHero
-            ? 'border-[#064E3B]/12 bg-gradient-to-br from-[#F3F8F1] via-[#FFFDF9] to-[#E8EEE5]'
-            : 'border-[#064E3B]/14 bg-gradient-to-br from-[#ECFDF5] via-white to-[#F2F7F4]';
+            ? 'border-[#064E3B]/14 bg-gradient-to-br from-[#F3F8F1] via-[#FFFDF9] to-[#E6EFE2] dark:border-[#A7F3D0]/16 dark:from-[#16271D] dark:via-[#102219] dark:to-[#0A1C14]'
+            : 'border-[#064E3B]/14 bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5] dark:border-[#A7F3D0]/16 dark:from-[#0C2B22] dark:via-[#0E2720] dark:to-[#092019]';
         const categoryAccent = isServiceHero
-          ? 'text-[#172B25]'
+          ? 'text-[#5D4E2E] dark:text-[#E8DFC0]'
           : isOrganicHero
-            ? 'text-[#047857]'
-            : 'text-[#064E3B]';
+            ? 'text-[#047857] dark:text-[#6EE7B7]'
+            : 'text-[#064E3B] dark:text-[#A7F3D0]';
         const headlineClass = isServiceHero
-          ? 'text-[#172B25]'
+          ? 'text-[#172B25] dark:text-[#FAF8F2]'
           : isOrganicHero
-            ? 'text-[#022C22]'
-            : 'text-[#064E3B]';
+            ? 'text-[#022C22] dark:text-[#ECFDF5]'
+            : 'text-[#064E3B] dark:text-[#ECFDF5]';
         const categoryLabel = isServiceHero
           ? 'Service · Direktori Keahlian & Mitra'
           : isOrganicHero
             ? 'Organic · Pangan & Kompos Berkelanjutan'
             : 'Textile · Material & Kain Sisa UMKM';
         const HeroCategoryIcon = isServiceHero ? Wrench : isOrganicHero ? Leaf : Scissors;
+        const heroImage = isServiceHero
+          ? GENERATED_IMAGES.cardService
+          : isOrganicHero
+            ? GENERATED_IMAGES.cardOrganic
+            : GENERATED_IMAGES.catTextileDrape;
+        const heroImageCaption = isServiceHero
+          ? 'Jaringan penjahit, pengrajin, & jasa perbaikan lokal'
+          : isOrganicHero
+            ? 'Pemisahan jelas antara pangan layak & khusus kompos'
+            : 'Kurasi kain perca, tenun, batik, denim, & tekstil sisa';
         const heroHeadline = isServiceHero
           ? 'Temukan Keahlian yang Membantu Usahamu Berkembang.'
           : isOrganicHero
@@ -627,23 +649,23 @@ export function ExploreEcosystemView({
             : 'Wilayah operasional aktif saat ini difokuskan di Samarinda dengan arsitektur siap ekspansi ke 5 provinsi Pulau Kalimantan.';
 
         return (
-          <section className={`relative overflow-hidden rounded-[28px] border p-5 shadow-[0_18px_46px_rgba(2,44,34,0.07)] sm:rounded-[32px] sm:p-8 ${heroBg}`}>
+          <section className={`relative overflow-hidden rounded-[28px] border p-5 shadow-[0_18px_46px_rgba(2,44,34,0.08)] sm:rounded-[32px] sm:p-8 ${heroBg}`}>
             <div className="grid items-center gap-6 lg:grid-cols-12">
-              <div className="space-y-4 lg:col-span-8">
+              <div className="space-y-4 lg:col-span-7">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                   <span className={`inline-flex items-center gap-1.5 ${categoryAccent}`}>
                     <HeroCategoryIcon className="h-3.5 w-3.5" />
                     {categoryLabel}
                   </span>
-                  <span aria-hidden="true" className="text-[#064E3B]/35">·</span>
+                  <span aria-hidden="true" className="text-[#064E3B]/35 dark:text-[#A7F3D0]/35">·</span>
                   <span className="inline-flex items-center gap-1 text-[#3F5951]">
-                    <MapPin className="h-3.5 w-3.5 text-[#047857]" />
+                    <MapPin className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
                     {scope === 'samarinda' ? 'Samarinda, Kalimantan Timur' : 'Lintas Kalimantan'}
                   </span>
                 </div>
 
-                <div className="space-y-2">
-                  <h1 className={`font-heading text-2xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-[2.5rem] [text-wrap:balance] ${headlineClass}`}>
+                <div className="space-y-2.5">
+                  <h1 className={`sl-h1 ${headlineClass}`}>
                     {heroHeadline}
                   </h1>
                   <p className="max-w-2xl text-sm font-medium leading-relaxed text-[#3F5951] sm:text-base">
@@ -651,7 +673,7 @@ export function ExploreEcosystemView({
                   </p>
                 </div>
 
-                <p className="max-w-xl text-xs font-medium leading-relaxed text-[#4B635E]">
+                <p className="max-w-xl text-xs font-medium leading-relaxed text-[#3F5951] dark:text-[#A7D3C5]">
                   {heroNote}
                 </p>
 
@@ -660,7 +682,7 @@ export function ExploreEcosystemView({
                     <button
                       type="button"
                       onClick={openPartnerModal}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#064E3B] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#047857]"
+                      className="sl-btn-primary px-5 py-2.5 text-sm"
                     >
                       <PlusCircle className="h-4 w-4 text-[#A7F3D0]" />
                       Usulkan Mitra Jasa
@@ -669,7 +691,7 @@ export function ExploreEcosystemView({
                     <button
                       type="button"
                       onClick={() => onOpenAdd('FOOD')}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#064E3B] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#047857]"
+                      className="sl-btn-primary px-5 py-2.5 text-sm"
                     >
                       <Leaf className="h-4 w-4 text-[#A7F3D0]" />
                       Bagikan Produk Organic
@@ -689,7 +711,7 @@ export function ExploreEcosystemView({
                     <button
                       type="button"
                       onClick={() => onOpenAdd('ITEMS')}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#D1FAE5] px-5 py-2.5 text-sm font-semibold text-[#064E3B] transition-colors hover:bg-[#A7F3D0]"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#D1FAE5] px-5 py-2.5 text-sm font-semibold text-[#064E3B] transition-colors hover:bg-[#A7F3D0] dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184034]"
                     >
                       <PlusCircle className="h-4 w-4" />
                       Tambahkan Material
@@ -707,43 +729,57 @@ export function ExploreEcosystemView({
                             : AGENT_EXAMPLE_PROMPT,
                       )
                     }
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#064E3B]/18 bg-white px-5 py-2.5 text-sm font-semibold text-[#064E3B] transition-colors hover:bg-[#ECFDF5]"
+                    className="sl-btn-secondary px-5 py-2.5 text-sm"
                   >
-                    <Bot className="h-4 w-4 text-[#047857]" />
+                    <Bot className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" />
                     Tanya AI Agent
                   </button>
                 </div>
               </div>
 
-              {/* Kartu Ringkasan MVP Kanan */}
-              <div className="grid grid-cols-2 gap-3 lg:col-span-4">
-                <div className="sl-bento-card rounded-2xl p-3.5">
-                  <p className="text-[11px] font-semibold text-[#3F5951]">Material Tersedia</p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-[#064E3B] tabular-nums">
-                    {statsLoading ? '–' : (s?.materialTersedia ?? 0)}
-                  </p>
-                  <p className="mt-0.5 text-[10px] font-semibold text-[#047857]">Data nyata</p>
+              {/* Kartu Visual Kategori + Ringkasan Data Nyata */}
+              <div className="space-y-3 lg:col-span-5">
+                <div className="relative aspect-[16/9] overflow-hidden rounded-2xl border border-[#064E3B]/12 shadow-sm dark:border-[#A7F3D0]/16">
+                  <img
+                    src={heroImage}
+                    alt={categoryLabel}
+                    className="h-full w-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#022C22]/80 via-[#022C22]/30 to-transparent p-3.5">
+                    <p className="text-xs font-semibold text-white">{heroImageCaption}</p>
+                  </div>
                 </div>
-                <div className="sl-bento-card rounded-2xl p-3.5">
-                  <p className="text-[11px] font-semibold text-[#3F5951]">Kebutuhan UMKM</p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-[#047857] tabular-nums">
-                    {statsLoading ? '–' : (s?.kebutuhanUmkmAktif ?? 0)}
-                  </p>
-                  <p className="mt-0.5 text-[10px] font-medium text-[#3F5951]">Permintaan aktif</p>
-                </div>
-                <div className="sl-bento-card rounded-2xl p-3.5">
-                  <p className="text-[11px] font-semibold text-[#3F5951]">Mitra Jasa</p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-[#172B25] tabular-nums">
-                    {statsLoading ? '–' : (s?.mitraJasaTerverifikasi ?? 0)}
-                  </p>
-                  <p className="mt-0.5 text-[10px] font-medium text-[#3F5951]">Terverifikasi</p>
-                </div>
-                <div className="sl-bento-card rounded-2xl p-3.5">
-                  <p className="text-[11px] font-semibold text-[#3F5951]">Pemanfaatan</p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-[#064E3B] tabular-nums">
-                    {statsLoading ? '–' : (s?.pemanfaatanDikonfirmasi ?? 0)}
-                  </p>
-                  <p className="mt-0.5 text-[10px] font-medium text-[#3F5951]">Terkonfirmasi</p>
+
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-2">
+                  <div className="sl-bento-card rounded-2xl p-3 dark:bg-[#0E2720]">
+                    <p className="text-[11px] font-semibold text-[#3F5951] dark:text-[#A7D3C5]">Material Tersedia</p>
+                    <p className="mt-1 font-mono text-xl font-bold text-[#064E3B] tabular-nums dark:text-[#ECFDF5]">
+                      {statsLoading ? '–' : (s?.materialTersedia ?? 0)}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-medium text-[#047857] dark:text-[#6EE7B7]">Data nyata</p>
+                  </div>
+                  <div className="sl-bento-card rounded-2xl p-3 dark:bg-[#0E2720]">
+                    <p className="text-[11px] font-semibold text-[#3F5951] dark:text-[#A7D3C5]">Kebutuhan UMKM</p>
+                    <p className="mt-1 font-mono text-xl font-bold text-[#047857] tabular-nums dark:text-[#6EE7B7]">
+                      {statsLoading ? '–' : (s?.kebutuhanUmkmAktif ?? 0)}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">Permintaan aktif</p>
+                  </div>
+                  <div className="sl-bento-card rounded-2xl p-3 dark:bg-[#0E2720]">
+                    <p className="text-[11px] font-semibold text-[#3F5951] dark:text-[#A7D3C5]">Mitra Jasa</p>
+                    <p className="mt-1 font-mono text-xl font-bold text-[#172B25] tabular-nums dark:text-[#ECFDF5]">
+                      {statsLoading ? '–' : (s?.mitraJasaTerverifikasi ?? 0)}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">Terverifikasi</p>
+                  </div>
+                  <div className="sl-bento-card rounded-2xl p-3 dark:bg-[#0E2720]">
+                    <p className="text-[11px] font-semibold text-[#3F5951] dark:text-[#A7D3C5]">Pemanfaatan</p>
+                    <p className="mt-1 font-mono text-xl font-bold text-[#064E3B] tabular-nums dark:text-[#ECFDF5]">
+                      {statsLoading ? '–' : (s?.pemanfaatanDikonfirmasi ?? 0)}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">Terkonfirmasi</p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -803,18 +839,20 @@ export function ExploreEcosystemView({
                     ? { backgroundColor: tab.activeBg, color: tab.activeText }
                     : undefined
                 }
-                className={`sketch-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 sm:gap-2 sm:px-5 sm:text-sm ${
-                  isActive ? '' : 'bg-white text-[#172B25] hover:bg-[#F2F7F4]'
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border px-2.5 py-2 text-xs font-bold transition-all whitespace-nowrap shrink-0 sm:gap-2 sm:px-5 sm:text-sm ${
+                  isActive
+                    ? 'border-[#064E3B] shadow-sm dark:border-[#6EE7B7]/35'
+                    : 'border-[#064E3B]/15 bg-white text-[#172B25] hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#ECFDF5] dark:hover:bg-[#123128]'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span className="hidden sm:inline">{tab.label}</span>
                 <span className="truncate sm:hidden">{tab.shortLabel}</span>
                 <span
-                  className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                  className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
                     isActive
                       ? 'bg-white/20 text-white'
-                      : 'bg-[#F2F7F4] text-[#064E3B]'
+                      : 'bg-[#ECFDF5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]'
                   }`}
                 >
                   {tab.count}
@@ -825,10 +863,10 @@ export function ExploreEcosystemView({
         </div>
 
         {/* D. Pencarian & Filter Nyata (Terhubung langsung ke PostgreSQL) */}
-        <div className="sl-glass-card space-y-3 rounded-2xl p-4">
+        <div className="sl-glass-card space-y-3 rounded-2xl p-4 dark:bg-[#0E2720]">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <div className="sketch-input flex flex-1 items-center gap-2 rounded-xl bg-[#F8FAF8] px-3 py-2.5">
-              <Search className="h-4 w-4 shrink-0 text-[#047857]" />
+            <div className="flex flex-1 items-center gap-2 rounded-xl border border-[#064E3B]/15 bg-[#F8FAF8] px-3 py-2.5 focus-within:border-[#047857] focus-within:ring-2 focus-within:ring-[#047857]/15 dark:border-[#A7F3D0]/18 dark:bg-[#092019]">
+              <Search className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
               <input
                 type="search"
                 value={searchInput}
@@ -842,13 +880,13 @@ export function ExploreEcosystemView({
                       ? 'Cari kebutuhan UMKM, jenis kain, atau spesifikasi...'
                       : 'Cari nama mitra, penjahit, perbaikan, atau material...'
                 }
-                className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#5B726D] outline-none"
+                className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#5B726D] outline-none dark:text-[#ECFDF5] dark:placeholder:text-[#8FB0A6]"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               {/* Toggle Wilayah MVP Samarinda vs Ekspansi Kalimantan */}
-              <div className="inline-flex overflow-hidden rounded-xl border border-[#064E3B]/15 bg-white">
+              <div className="inline-flex overflow-hidden rounded-xl border border-[#064E3B]/15 bg-white dark:border-[#A7F3D0]/18 dark:bg-[#092019]">
                 <button
                   type="button"
                   onClick={() => {
@@ -857,8 +895,8 @@ export function ExploreEcosystemView({
                   }}
                   className={`min-h-[40px] px-3 text-xs font-bold whitespace-nowrap shrink-0 ${
                     scope === 'samarinda'
-                      ? 'bg-[#D1FAE5] text-[#064E3B]'
-                      : 'bg-white text-[#3F5951] hover:bg-[#F2F7F4]'
+                      ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]'
+                      : 'bg-white text-[#3F5951] hover:bg-[#ECFDF5] dark:bg-[#092019] dark:text-[#A7D3C5] dark:hover:bg-[#123128]'
                   }`}
                 >
                   Samarinda
@@ -866,10 +904,10 @@ export function ExploreEcosystemView({
                 <button
                   type="button"
                   onClick={() => setScope('kalimantan')}
-                  className={`min-h-[40px] border-l border-[#064E3B]/12 px-3 text-xs font-bold whitespace-nowrap shrink-0 ${
+                  className={`min-h-[40px] border-l border-[#064E3B]/12 px-3 text-xs font-bold whitespace-nowrap shrink-0 dark:border-[#A7F3D0]/14 ${
                     scope === 'kalimantan'
-                      ? 'bg-[#D1FAE5] text-[#064E3B]'
-                      : 'bg-white text-[#3F5951] hover:bg-[#F2F7F4]'
+                      ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]'
+                      : 'bg-white text-[#3F5951] hover:bg-[#ECFDF5] dark:bg-[#092019] dark:text-[#A7D3C5] dark:hover:bg-[#123128]'
                   }`}
                 >
                   Kalimantan
@@ -879,16 +917,16 @@ export function ExploreEcosystemView({
               <button
                 type="button"
                 onClick={() => setShowFilters((v) => !v)}
-                className={`sketch-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-bold whitespace-nowrap shrink-0 ${
+                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
                   showFilters || activeFilterCount > 0
-                    ? 'bg-[#064E3B] text-white'
-                    : 'bg-white text-[#172B25]'
+                    ? 'border-[#064E3B] bg-[#064E3B] text-white dark:border-[#6EE7B7]/35 dark:bg-[#047857]'
+                    : 'border-[#064E3B]/15 bg-white text-[#172B25] hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:hover:bg-[#123128]'
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 Filter
                 {activeFilterCount > 0 && (
-                  <span className="rounded-full bg-[#D1FAE5] px-1.5 py-0.5 text-[10px] font-bold text-[#064E3B]">
+                  <span className="rounded-full bg-[#D1FAE5] px-1.5 py-0.5 text-[11px] font-bold text-[#064E3B]">
                     {activeFilterCount}
                   </span>
                 )}
@@ -898,7 +936,7 @@ export function ExploreEcosystemView({
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[#064E3B]/15 bg-white px-3 text-xs font-semibold text-[#3F5951] hover:bg-[#F2F7F4] whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[#064E3B]/15 bg-white px-3 text-xs font-semibold text-[#3F5951] hover:bg-[#ECFDF5] whitespace-nowrap shrink-0 dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#A7D3C5] dark:hover:bg-[#123128]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset
@@ -908,7 +946,7 @@ export function ExploreEcosystemView({
           </div>
 
           {showFilters && (
-            <div className="space-y-3 border-t border-[#064E3B]/10 pt-3">
+            <div className="space-y-3 border-t border-[#064E3B]/10 pt-3 dark:border-[#A7F3D0]/12">
               {activeTab === 'materials' && (
                 <>
                   {/* Filter adaptif: filter Kain & Motif HANYA muncul pada mode Textile (ITEMS), TIDAK pada Organic (FOOD) */}
@@ -916,11 +954,11 @@ export function ExploreEcosystemView({
                     {materialGroupMode === 'ITEMS' && (
                       <>
                         <label className="block space-y-1">
-                          <span className="text-[11px] font-extrabold text-[#133A35]">Jenis Kain</span>
+                          <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">Jenis Kain</span>
                           <select
                             value={fabricType}
                             onChange={(e) => setFabricType(e.target.value)}
-                            className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#133A35] outline-none"
+                            className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                           >
                             {FABRIC_TYPES.map((f) => (
                               <option key={f.key} value={f.key}>
@@ -930,27 +968,27 @@ export function ExploreEcosystemView({
                           </select>
                         </label>
                         <label className="block space-y-1">
-                          <span className="text-[11px] font-extrabold text-[#133A35]">
-                            Warna & Motif
+                          <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
+                            Warna &amp; Motif
                           </span>
                           <input
                             type="text"
                             value={colorFilter}
                             onChange={(e) => setColorFilter(e.target.value)}
                             placeholder="Mis. merah, motif tenun"
-                            className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[#133A35] outline-none"
+                            className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                           />
                         </label>
                       </>
                     )}
                     <label className="block space-y-1">
-                      <span className="text-[11px] font-extrabold text-[#133A35]">
+                      <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                         {materialGroupMode === 'FOOD' ? 'Kondisi Produk' : 'Kondisi Kain'}
                       </span>
                       <select
                         value={conditionFilter}
                         onChange={(e) => setConditionFilter(e.target.value)}
-                        className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#133A35] outline-none"
+                        className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                       >
                         {CONDITION_OPTIONS.map((c) => (
                           <option key={c.key} value={c.key}>
@@ -960,13 +998,13 @@ export function ExploreEcosystemView({
                       </select>
                     </label>
                     <label className="block space-y-1">
-                      <span className="text-[11px] font-extrabold text-[#133A35]">
+                      <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                         Status Ketersediaan
                       </span>
                       <select
                         value={availabilityFilter}
                         onChange={(e) => setAvailabilityFilter(e.target.value)}
-                        className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#133A35] outline-none"
+                        className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                       >
                         {AVAILABILITY_OPTIONS.map((a) => (
                           <option key={a.key} value={a.key}>
@@ -979,13 +1017,13 @@ export function ExploreEcosystemView({
 
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <label className="block space-y-1">
-                      <span className="text-[11px] font-extrabold text-[#133A35]">
+                      <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                         Ukuran / Satuan
                       </span>
                       <select
                         value={unitFilter}
                         onChange={(e) => setUnitFilter(e.target.value)}
-                        className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#133A35] outline-none"
+                        className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                       >
                         <option value="semua">Semua Satuan</option>
                         <option value="meter">Meter (m)</option>
@@ -995,7 +1033,7 @@ export function ExploreEcosystemView({
                       </select>
                     </label>
                     <label className="block space-y-1">
-                      <span className="text-[11px] font-extrabold text-[#133A35]">
+                      <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                         Jumlah Minimal
                       </span>
                       <input
@@ -1005,11 +1043,11 @@ export function ExploreEcosystemView({
                         value={minQty}
                         onChange={(e) => setMinQty(e.target.value)}
                         placeholder="Mis. 5"
-                        className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[#133A35] outline-none"
+                        className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                       />
                     </label>
                     <label className="block space-y-1">
-                      <span className="text-[11px] font-extrabold text-[#133A35]">
+                      <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                         Kelompok Material
                       </span>
                       <select
@@ -1024,18 +1062,18 @@ export function ExploreEcosystemView({
                           }
                           onSwitchGroup(next);
                         }}
-                        className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#133A35] outline-none"
+                        className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                       >
                         <option value="ITEMS">Textile (Kain &amp; Material)</option>
                         <option value="FOOD">Organic (Pangan &amp; Kompos)</option>
                       </select>
                     </label>
                     <label className="block space-y-1">
-                      <span className="text-[11px] font-extrabold text-[#133A35]">Sub-kategori</span>
+                      <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">Sub-kategori</span>
                       <select
                         value={selectedSubCategory}
                         onChange={(e) => setSelectedSubCategory(e.target.value)}
-                        className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#133A35] outline-none"
+                        className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                       >
                         <option value="Semua">Semua Sub-kategori</option>
                         {CATEGORY_TAXONOMY[materialGroupMode].map((cat) => (
@@ -1052,11 +1090,11 @@ export function ExploreEcosystemView({
               {activeTab === 'needs' && (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-extrabold text-[#133A35]">Jenis Kain</span>
+                    <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">Jenis Kain</span>
                     <select
                       value={fabricType}
                       onChange={(e) => setFabricType(e.target.value)}
-                      className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#133A35] outline-none"
+                      className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     >
                       {FABRIC_TYPES.map((f) => (
                         <option key={f.key} value={f.key}>
@@ -1066,23 +1104,23 @@ export function ExploreEcosystemView({
                     </select>
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-extrabold text-[#133A35]">Warna / Motif</span>
+                    <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">Warna / Motif</span>
                     <input
                       type="text"
                       value={colorFilter}
                       onChange={(e) => setColorFilter(e.target.value)}
                       placeholder="Mis. putih, polos"
-                      className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[#133A35] outline-none"
+                      className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     />
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-extrabold text-[#133A35]">
+                    <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                       Status Permintaan
                     </span>
                     <select
                       value={needStatusFilter}
                       onChange={(e) => setNeedStatusFilter(e.target.value)}
-                      className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#133A35] outline-none"
+                      className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     >
                       {NEED_STATUS_OPTIONS.map((o) => (
                         <option key={o.key} value={o.key}>
@@ -1092,7 +1130,7 @@ export function ExploreEcosystemView({
                     </select>
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-extrabold text-[#133A35]">
+                    <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                       Jumlah Minimal
                     </span>
                     <input
@@ -1102,7 +1140,7 @@ export function ExploreEcosystemView({
                       value={minQty}
                       onChange={(e) => setMinQty(e.target.value)}
                       placeholder="Mis. 5"
-                      className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-semibold text-[#133A35] outline-none"
+                      className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     />
                   </label>
                 </div>
@@ -1111,11 +1149,11 @@ export function ExploreEcosystemView({
               {activeTab === 'services' && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-extrabold text-[#133A35]">Jenis Layanan</span>
+                    <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">Jenis Layanan</span>
                     <select
                       value={serviceTypeFilter}
                       onChange={(e) => setServiceTypeFilter(e.target.value)}
-                      className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#133A35] outline-none"
+                      className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     >
                       <option value="semua">Semua Layanan Pendukung</option>
                       {SERVICE_DIRECTORY_TYPES.map((t) => (
@@ -1126,13 +1164,13 @@ export function ExploreEcosystemView({
                     </select>
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-extrabold text-[#133A35]">
+                    <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                       Material Ditangani
                     </span>
                     <select
                       value={serviceMaterialFilter}
                       onChange={(e) => setServiceMaterialFilter(e.target.value)}
-                      className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#133A35] outline-none"
+                      className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     >
                       <option value="semua">Semua Material</option>
                       <option value="perca">Kain Perca</option>
@@ -1142,7 +1180,7 @@ export function ExploreEcosystemView({
                       <option value="denim">Denim</option>
                       <option value="tekstil">Tekstil</option>
                       <option value="plastik">Plastik</option>
-                      <option value="kertas">Kertas & Kardus</option>
+                      <option value="kertas">Kertas &amp; Kardus</option>
                     </select>
                   </label>
                 </div>
@@ -1151,13 +1189,13 @@ export function ExploreEcosystemView({
               {scope === 'kalimantan' && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-extrabold text-[#133A35]">
+                    <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                       Provinsi (Ekspansi Kalimantan)
                     </span>
                     <select
                       value={provinceFilter}
                       onChange={(e) => setProvinceFilter(e.target.value)}
-                      className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#133A35] outline-none"
+                      className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     >
                       <option value="">Seluruh 5 Provinsi Kalimantan</option>
                       {KALIMANTAN_PROVINCES.map((prov) => (
@@ -1178,21 +1216,21 @@ export function ExploreEcosystemView({
           <div className="space-y-4">
             {/* Organic safety segregation callout (Edible vs Compost) */}
             {materialGroupMode === 'FOOD' && (
-              <div className="grid gap-3 rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8] p-4 sm:grid-cols-2">
+              <div className="grid gap-3 rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8] p-4 sm:grid-cols-2 dark:border-[#A7F3D0]/14 dark:bg-[#092019]">
                 <div className="flex items-start gap-2.5">
-                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" />
+                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                   <div>
-                    <p className="text-xs font-bold text-[#064E3B]">Pangan Layak Konsumsi</p>
-                    <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-[#3F5951]">
+                    <p className="text-xs font-bold text-[#064E3B] dark:text-[#6EE7B7]">Pangan Layak Konsumsi</p>
+                    <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-[#3F5951] dark:text-[#A7D3C5]">
                       Surplus makanan bersih dan layak konsumsi — periksa kemasan, aroma, dan batas waktu simpan sebelum dibagikan.
                     </p>
                   </div>
                 </div>
-                <div className="flex items-start gap-2.5 border-t border-[#064E3B]/10 pt-2.5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
-                  <Leaf className="mt-0.5 h-4 w-4 shrink-0 text-[#5D4E2E]" />
+                <div className="flex items-start gap-2.5 border-t border-[#064E3B]/10 pt-2.5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4 dark:border-[#A7F3D0]/12">
+                  <Leaf className="mt-0.5 h-4 w-4 shrink-0 text-[#5D4E2E] dark:text-[#E8DFC0]" />
                   <div>
-                    <p className="text-xs font-bold text-[#172B25]">Khusus Kompos &amp; Organik</p>
-                    <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-[#3F5951]">
+                    <p className="text-xs font-bold text-[#172B25] dark:text-[#ECFDF5]">Khusus Kompos &amp; Organik</p>
+                    <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-[#3F5951] dark:text-[#A7D3C5]">
                       Sisa dapur, ampas kopi, dan daun hanya untuk kompos, eco-enzyme, atau pupuk — bukan untuk dikonsumsi.
                     </p>
                   </div>
@@ -1201,15 +1239,15 @@ export function ExploreEcosystemView({
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-[#3F5951]">
-                Menampilkan <strong className="font-mono text-[#064E3B] tabular-nums">{materialsList.length}</strong>{' '}
+              <p className="text-xs font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
+                Menampilkan <strong className="font-mono text-[#064E3B] tabular-nums dark:text-[#6EE7B7]">{materialsList.length}</strong>{' '}
                 {materialGroupMode === 'FOOD' ? 'produk organik & pangan nyata' : 'material nyata'} di{' '}
                 {scope === 'samarinda' ? 'Kota Samarinda' : provinceFilter ? KALIMANTAN_PROVINCES.find((p) => p.id === provinceFilter)?.name : 'Pulau Kalimantan'}.
               </p>
               <button
                 type="button"
                 onClick={() => onOpenAdd(materialGroupMode)}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#064E3B] hover:text-[#047857] hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#064E3B] hover:text-[#047857] hover:underline dark:text-[#6EE7B7]"
               >
                 <PlusCircle className="h-3.5 w-3.5" />
                 {materialGroupMode === 'FOOD' ? 'Bagikan Produk Organic' : 'Tawarkan Sisa Kain / Material'}
@@ -1227,21 +1265,27 @@ export function ExploreEcosystemView({
                 }
               />
             ) : materialsList.length === 0 ? (
-              <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl px-6 py-10 text-center">
-                <EmptyBoxMascot className="h-20 w-20" />
-                <h3 className="text-lg font-bold text-[#172B25] sm:text-xl">
+              <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl px-6 py-10 text-center dark:bg-[#0E2720]">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#A7F3D0]">
+                  {materialGroupMode === 'FOOD' ? (
+                    <Leaf className="h-8 w-8" />
+                  ) : (
+                    <Package className="h-8 w-8" />
+                  )}
+                </div>
+                <h3 className="sl-h3 text-[#172B25] dark:text-[#ECFDF5]">
                   {materialGroupMode === 'FOOD'
                     ? 'Belum ada produk organik atau pangan yang tersedia di wilayah ini.'
                     : 'Belum ada sisa kain atau material yang tersedia di wilayah ini.'}
                 </h3>
-                <p className="max-w-md text-xs font-medium leading-relaxed text-[#3F5951] sm:text-sm">
+                <p className="max-w-md text-xs font-medium leading-relaxed text-[#3F5951] sm:text-sm dark:text-[#A7D3C5]">
                   Daftar ini hanya menampilkan stok nyata yang diunggah pengguna aktif. Tidak ada data simulasi yang ditampilkan di halaman publik.
                 </p>
                 <div className="flex flex-wrap justify-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => onOpenAdd(materialGroupMode)}
-                    className="sketch-btn inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#064E3B] px-5 text-sm font-bold text-white hover:bg-[#047857]"
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#064E3B] px-5 text-sm font-bold text-white transition-colors hover:bg-[#047857]"
                   >
                     <PlusCircle className="h-4 w-4 text-[#A7F3D0]" />
                     {materialGroupMode === 'FOOD' ? 'Bagikan Produk Organic' : 'Tambahkan Material'}
@@ -1250,7 +1294,7 @@ export function ExploreEcosystemView({
                     <button
                       type="button"
                       onClick={handleResetFilters}
-                      className="sketch-btn inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-[#172B25]"
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#064E3B]/15 bg-white px-4 text-sm font-semibold text-[#172B25] transition-colors hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     >
                       Hapus Filter
                     </button>
@@ -1276,13 +1320,13 @@ export function ExploreEcosystemView({
         {activeTab === 'needs' && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-[#3F5951]">
-                Menampilkan <strong className="font-mono text-[#064E3B] tabular-nums">{needsList.length}</strong> kebutuhan UMKM terdaftar (privasi kontak terjaga).
+              <p className="text-xs font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
+                Menampilkan <strong className="font-mono text-[#064E3B] tabular-nums dark:text-[#6EE7B7]">{needsList.length}</strong> kebutuhan UMKM terdaftar (privasi kontak terjaga).
               </p>
               <button
                 type="button"
                 onClick={() => onOpenTab('requests')}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#047857] hover:text-[#064E3B] hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#047857] hover:text-[#064E3B] hover:underline dark:text-[#6EE7B7]"
               >
                 <PlusCircle className="h-3.5 w-3.5" />
                 Daftarkan Kebutuhan Baru
@@ -1292,20 +1336,20 @@ export function ExploreEcosystemView({
             {needsLoading ? (
               <ContextualSkeleton variant="cards" count={3} label="Memuat kebutuhan UMKM..." />
             ) : needsList.length === 0 ? (
-              <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl px-6 py-10 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#D1FAE5]">
-                  <ClipboardList className="h-8 w-8 text-[#064E3B]" />
+              <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl px-6 py-10 text-center dark:bg-[#0E2720]">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#D1FAE5] dark:border-[#A7F3D0]/18 dark:bg-[#123128]">
+                  <ClipboardList className="h-8 w-8 text-[#064E3B] dark:text-[#A7F3D0]" />
                 </div>
-                <h3 className="text-lg font-bold text-[#172B25] sm:text-xl">
+                <h3 className="text-lg font-bold text-[#172B25] sm:text-xl dark:text-[#ECFDF5]">
                   Belum ada kebutuhan UMKM yang tercatat.
                 </h3>
-                <p className="max-w-md text-xs font-medium leading-relaxed text-[#3F5951] sm:text-sm">
+                <p className="max-w-md text-xs font-medium leading-relaxed text-[#3F5951] sm:text-sm dark:text-[#A7D3C5]">
                   UMKM kerajinan, suvenir, atau fashion di Samarinda dapat mendaftarkan spesifikasi sisa kain yang dibutuhkan agar mudah dicocokkan oleh sistem dan AI Rescue Agent.
                 </p>
                 <button
                   type="button"
                   onClick={() => onOpenTab('requests')}
-                  className="sketch-btn inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#064E3B] px-5 text-sm font-bold text-white hover:bg-[#047857]"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#064E3B] px-5 text-sm font-bold text-white transition-colors hover:bg-[#047857]"
                 >
                   <PlusCircle className="h-4 w-4 text-[#A7F3D0]" />
                   Daftarkan Kebutuhan
@@ -1316,26 +1360,24 @@ export function ExploreEcosystemView({
                 {needsList.map((need) => {
                   const statusMeta = NEED_STATUS_LABELS[need.status] || {
                     label: need.status,
-                    bg: '#F2F7F4',
-                    text: '#064E3B',
+                    badgeClass: 'bg-[#F2F7F4] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]',
                   };
                   return (
                     <article
                       key={need.id}
-                      className="sl-eco-card flex h-full flex-col overflow-hidden rounded-2xl bg-white"
+                      className="sl-eco-card flex h-full flex-col overflow-hidden rounded-2xl bg-white dark:bg-[#0E2720]"
                     >
-                      <div className="flex items-start justify-between gap-2 border-b border-[#064E3B]/10 bg-[#ECFDF5] px-4 py-3">
+                      <div className="flex items-start justify-between gap-2 border-b border-[#064E3B]/10 bg-[#ECFDF5] px-4 py-3 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
                         <div className="min-w-0">
-                          <span className="text-[11px] font-bold text-[#047857]">
+                          <span className="text-[11px] font-bold text-[#047857] dark:text-[#6EE7B7]">
                             {need.seekerLabel}
                           </span>
-                          <h3 className="truncate text-base font-bold text-[#172B25]">
+                          <h3 className="truncate text-base font-bold text-[#172B25] dark:text-[#ECFDF5]">
                             {need.requiredMaterial}
                           </h3>
                         </div>
                         <span
-                          className="shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold"
-                          style={{ backgroundColor: statusMeta.bg, color: statusMeta.text }}
+                          className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}
                         >
                           {statusMeta.label}
                         </span>
@@ -1343,32 +1385,32 @@ export function ExploreEcosystemView({
 
                       <div className="flex flex-1 flex-col gap-2 p-4 text-xs">
                         <div className="grid grid-cols-2 gap-2">
-                          <div className="rounded-xl border border-[#064E3B]/10 bg-[#F8FAF8] p-2">
-                            <p className="text-[10px] font-semibold text-[#3F5951]">Jumlah</p>
-                            <p className="font-mono text-sm font-bold text-[#064E3B] tabular-nums">
+                          <div className="rounded-xl border border-[#064E3B]/10 bg-[#F8FAF8] p-2 dark:border-[#A7F3D0]/14 dark:bg-[#092019]">
+                            <p className="text-[11px] font-semibold text-[#3F5951] dark:text-[#A7D3C5]">Jumlah</p>
+                            <p className="font-mono text-sm font-bold text-[#064E3B] tabular-nums dark:text-[#6EE7B7]">
                               {need.requiredQuantity} {need.unit}
                             </p>
                           </div>
-                          <div className="rounded-xl border border-[#064E3B]/10 bg-[#F8FAF8] p-2">
-                            <p className="text-[10px] font-semibold text-[#3F5951]">Jenis / Warna</p>
-                            <p className="truncate font-semibold text-[#172B25]">
+                          <div className="rounded-xl border border-[#064E3B]/10 bg-[#F8FAF8] p-2 dark:border-[#A7F3D0]/14 dark:bg-[#092019]">
+                            <p className="text-[11px] font-semibold text-[#3F5951] dark:text-[#A7D3C5]">Jenis / Warna</p>
+                            <p className="truncate font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                               {need.materialType} · {need.preferredColor || 'Bebas'}
                             </p>
                           </div>
                         </div>
 
-                        <p className="font-medium text-[#3F5951]">
-                          Kondisi min.: <strong className="text-[#172B25]">{need.requiredCondition}</strong> (Mutu {need.minimumQuality})
+                        <p className="font-medium text-[#3F5951] dark:text-[#A7D3C5]">
+                          Kondisi min.: <strong className="text-[#172B25] dark:text-[#ECFDF5]">{need.requiredCondition}</strong> (Mutu {need.minimumQuality})
                         </p>
 
-                        <p className="inline-flex items-center gap-1 font-medium text-[#3F5951]">
-                          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#047857]" />
+                        <p className="inline-flex items-center gap-1 font-medium text-[#3F5951] dark:text-[#A7D3C5]">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                           <span className="truncate">{need.publicAreaLabel}</span>
                         </p>
 
                         {need.deadline && (
-                          <p className="inline-flex items-center gap-1 font-semibold text-[#3F5951]">
-                            <CalendarClock className="h-3.5 w-3.5 shrink-0 text-[#064E3B]" />
+                          <p className="inline-flex items-center gap-1 font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
+                            <CalendarClock className="h-3.5 w-3.5 shrink-0 text-[#064E3B] dark:text-[#6EE7B7]" />
                             Target waktu: {need.deadline}
                           </p>
                         )}
@@ -1377,7 +1419,7 @@ export function ExploreEcosystemView({
                           <button
                             type="button"
                             onClick={() => setSelectedNeed(need)}
-                            className="sketch-btn min-h-[38px] flex-1 rounded-xl bg-white px-3 text-xs font-bold text-[#064E3B]"
+                            className="min-h-[38px] flex-1 rounded-xl border border-[#064E3B]/15 bg-white px-3 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
                           >
                             Lihat Detail
                           </button>
@@ -1389,7 +1431,7 @@ export function ExploreEcosystemView({
                                 need.id,
                               )
                             }
-                            className="sketch-btn inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl bg-[#064E3B] px-3 text-xs font-bold text-white hover:bg-[#047857]"
+                            className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl bg-[#064E3B] px-3 text-xs font-bold text-white transition-colors hover:bg-[#047857]"
                           >
                             <Bot className="h-3.5 w-3.5 text-[#A7F3D0]" />
                             AI Match
@@ -1413,8 +1455,8 @@ export function ExploreEcosystemView({
                 onClick={() => setServiceTypeFilter('semua')}
                 className={`min-h-[36px] rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   serviceTypeFilter === 'semua'
-                    ? 'bg-[#064E3B] text-white'
-                    : 'border border-[#064E3B]/14 bg-white text-[#3F5951] hover:bg-[#F2F7F4]'
+                    ? 'bg-[#064E3B] text-white dark:bg-[#047857]'
+                    : 'border border-[#064E3B]/14 bg-white text-[#3F5951] hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#A7D3C5] dark:hover:bg-[#123128]'
                 }`}
               >
                 Semua Layanan
@@ -1426,8 +1468,8 @@ export function ExploreEcosystemView({
                   onClick={() => setServiceTypeFilter(st.key)}
                   className={`min-h-[36px] rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     serviceTypeFilter === st.key
-                      ? 'bg-[#064E3B] text-white'
-                      : 'border border-[#064E3B]/14 bg-white text-[#3F5951] hover:bg-[#F2F7F4]'
+                      ? 'bg-[#064E3B] text-white dark:bg-[#047857]'
+                      : 'border border-[#064E3B]/14 bg-white text-[#3F5951] hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#A7D3C5] dark:hover:bg-[#123128]'
                   }`}
                 >
                   {st.label}
@@ -1436,13 +1478,13 @@ export function ExploreEcosystemView({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-[#3F5951]">
-                Menampilkan <strong className="font-mono text-[#064E3B] tabular-nums">{partnersList.length}</strong> mitra jasa pendukung (terpisah dari daftar material).
+              <p className="text-xs font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
+                Menampilkan <strong className="font-mono text-[#064E3B] tabular-nums dark:text-[#6EE7B7]">{partnersList.length}</strong> mitra jasa pendukung (terpisah dari daftar material).
               </p>
               <button
                 type="button"
                 onClick={openPartnerModal}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#064E3B] hover:text-[#047857] hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#064E3B] hover:text-[#047857] hover:underline dark:text-[#6EE7B7]"
               >
                 <PlusCircle className="h-3.5 w-3.5" />
                 Usulkan Mitra Jasa
@@ -1452,20 +1494,20 @@ export function ExploreEcosystemView({
             {partnersLoading ? (
               <ContextualSkeleton variant="cards" count={3} label="Memuat direktori mitra jasa..." />
             ) : partnersList.length === 0 ? (
-              <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl px-6 py-10 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#F6F3E9]">
-                  <Wrench className="h-8 w-8 text-[#064E3B]" />
+              <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl px-6 py-10 text-center dark:bg-[#0E2720]">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#FAF8F2] dark:border-[#A7F3D0]/18 dark:bg-[#122921]">
+                  <Wrench className="h-8 w-8 text-[#064E3B] dark:text-[#A7F3D0]" />
                 </div>
-                <h3 className="text-lg font-bold text-[#172B25] sm:text-xl">
+                <h3 className="text-lg font-bold text-[#172B25] sm:text-xl dark:text-[#ECFDF5]">
                   Belum ada mitra jasa terverifikasi di wilayah ini.
                 </h3>
-                <p className="max-w-md text-xs font-medium leading-relaxed text-[#3F5951] sm:text-sm">
+                <p className="max-w-md text-xs font-medium leading-relaxed text-[#3F5951] sm:text-sm dark:text-[#A7D3C5]">
                   Kami tidak menampilkan klaim kemitraan sebelum ada persetujuan dan verifikasi admin. Usulkan penjahit, pengrajin pengolah kain, jasa perbaikan, atau pengangkutan yang bersedia bergabung.
                 </p>
                 <button
                   type="button"
                   onClick={openPartnerModal}
-                  className="sketch-btn inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#064E3B] px-5 text-sm font-bold text-white hover:bg-[#047857]"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#064E3B] px-5 text-sm font-bold text-white transition-colors hover:bg-[#047857]"
                 >
                   <PlusCircle className="h-4 w-4 text-[#A7F3D0]" />
                   Usulkan Mitra
@@ -1499,7 +1541,7 @@ export function ExploreEcosystemView({
             <button
               type="button"
               onClick={() => onOpenAgent(AGENT_EXAMPLE_PROMPT)}
-              className="sketch-btn inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#D1FAE5] px-5 py-2.5 text-sm font-bold text-[#022C22] hover:bg-white"
+              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#D1FAE5] px-5 py-2.5 text-sm font-bold text-[#022C22] shadow-sm transition-colors hover:bg-white"
             >
               <Bot className="h-4 w-4 text-[#064E3B]" />
               Coba Pencarian Cerdas
@@ -1536,17 +1578,17 @@ export function ExploreEcosystemView({
       />
 
       {/* F. Statistik Ekosistem Nyata (Pemisahan Status Lifecycle yang Tegas) */}
-      <section className="sl-bento-card space-y-5 rounded-3xl bg-white p-5 sm:p-6">
+      <section className="sl-bento-card space-y-5 rounded-3xl bg-white p-5 sm:p-6 dark:bg-[#0E2720]">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-[#064E3B] sm:text-2xl">
+            <h2 className="sl-h2 text-[#064E3B] dark:text-[#ECFDF5]">
               Statistik Ekosistem
             </h2>
-            <p className="text-xs font-medium text-[#3F5951] sm:text-sm">
+            <p className="text-xs font-medium text-[#3F5951] sm:text-sm dark:text-[#A7D3C5]">
               {statsData?.regionFocus.label || 'Kota Samarinda, Kalimantan Timur'} · Angka dihitung langsung dari basis data nyata.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#047857]">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#047857] dark:text-[#6EE7B7]">
             <ShieldCheck className="h-3.5 w-3.5" />
             Tanpa data simulasi
           </span>
@@ -1558,56 +1600,56 @@ export function ExploreEcosystemView({
               label: 'Material Terdaftar',
               value: s?.materialTerdaftar ?? 0,
               sub: `${s?.materialTersedia ?? 0} tersedia`,
-              tone: 'bg-[#ECFDF5] border-[#064E3B]/14',
-              valColor: 'text-[#064E3B]',
+              tone: 'bg-[#ECFDF5] border-[#064E3B]/14 dark:bg-[#123128] dark:border-[#A7F3D0]/16',
+              valColor: 'text-[#064E3B] dark:text-[#ECFDF5]',
             },
             {
               label: 'Panjang Kain Tersedia',
               value: s?.totalPanjangMeter ?? 0,
               sub: otherUnitsNote ? `m · lain: ${otherUnitsNote}` : 'meter (satuan meter)',
-              tone: 'bg-[#F8FAF8] border-[#064E3B]/12',
-              valColor: 'text-[#047857]',
+              tone: 'bg-[#F8FAF8] border-[#064E3B]/12 dark:bg-[#092019] dark:border-[#A7F3D0]/14',
+              valColor: 'text-[#047857] dark:text-[#6EE7B7]',
             },
             {
               label: 'Kebutuhan UMKM Aktif',
               value: s?.kebutuhanUmkmAktif ?? 0,
               sub: 'permintaan terbuka',
-              tone: 'bg-[#F8FAF8] border-[#064E3B]/12',
-              valColor: 'text-[#172B25]',
+              tone: 'bg-[#F8FAF8] border-[#064E3B]/12 dark:bg-[#092019] dark:border-[#A7F3D0]/14',
+              valColor: 'text-[#172B25] dark:text-[#ECFDF5]',
             },
             {
               label: 'Rencana Matching',
               value: s?.jumlahRencanaMatching ?? 0,
               sub: 'proposal aktif',
-              tone: 'bg-[#F6F3E9]/70 border-[#064E3B]/12',
-              valColor: 'text-[#172B25]',
+              tone: 'bg-[#FAF8F2] border-[#064E3B]/12 dark:bg-[#122921] dark:border-[#A7F3D0]/14',
+              valColor: 'text-[#172B25] dark:text-[#ECFDF5]',
             },
             {
               label: 'Penyaluran Selesai',
               value: s?.penyaluranSelesai ?? 0,
               sub: 'dikirim / diproses',
-              tone: 'bg-[#F8FAF8] border-[#064E3B]/12',
-              valColor: 'text-[#064E3B]',
+              tone: 'bg-[#F8FAF8] border-[#064E3B]/12 dark:bg-[#092019] dark:border-[#A7F3D0]/14',
+              valColor: 'text-[#064E3B] dark:text-[#6EE7B7]',
             },
             {
               label: 'Pemanfaatan Dikonfirmasi',
               value: s?.pemanfaatanDikonfirmasi ?? 0,
               sub: 'terverifikasi penerima',
-              tone: 'bg-[#D1FAE5]/60 border-[#047857]/18',
-              valColor: 'text-[#022C22]',
+              tone: 'bg-[#D1FAE5]/60 border-[#047857]/18 dark:bg-[#123128] dark:border-[#6EE7B7]/20',
+              valColor: 'text-[#022C22] dark:text-[#A7F3D0]',
             },
           ].map((stat) => (
             <div
               key={stat.label}
               className={`rounded-2xl border p-3.5 ${stat.tone}`}
             >
-              <p className="text-[11px] font-semibold leading-snug text-[#3F5951]">
+              <p className="text-[11px] font-semibold leading-snug text-[#3F5951] dark:text-[#A7D3C5]">
                 {stat.label}
               </p>
               <p className={`mt-1.5 font-mono text-2xl font-bold tabular-nums ${stat.valColor}`}>
                 {statsLoading ? '–' : stat.value.toLocaleString('id-ID')}
               </p>
-              <p className="mt-0.5 line-clamp-2 text-[10px] font-medium text-[#4B635E]">
+              <p className="mt-0.5 line-clamp-2 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                 {stat.sub}
               </p>
             </div>
@@ -1615,8 +1657,8 @@ export function ExploreEcosystemView({
         </div>
 
         {/* Pemisahan Tegas Status Siklus Hidup (Tidak Pernah Menyamakan Pengiriman = Pemanfaatan!) */}
-        <div className="space-y-2 rounded-2xl border border-[#064E3B]/10 bg-[#F8FAF8] p-4">
-          <p className="text-xs font-bold text-[#064E3B]">
+        <div className="space-y-2 rounded-2xl border border-[#064E3B]/10 bg-[#F8FAF8] p-4 dark:border-[#A7F3D0]/14 dark:bg-[#092019]">
+          <p className="text-xs font-bold text-[#064E3B] dark:text-[#6EE7B7]">
             Pemisahan Status Siklus Penyelamatan Material
           </p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -1629,16 +1671,16 @@ export function ExploreEcosystemView({
             ].map((step) => (
               <div
                 key={step.label}
-                className="rounded-xl border border-[#064E3B]/10 bg-white px-3 py-2 text-center"
+                className="rounded-xl border border-[#064E3B]/10 bg-white px-3 py-2 text-center dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]"
               >
-                <p className="text-[10px] font-semibold text-[#3F5951]">{step.label}</p>
-                <p className="mt-0.5 font-mono text-lg font-bold text-[#064E3B] tabular-nums">
+                <p className="text-[11px] font-semibold text-[#3F5951] dark:text-[#A7D3C5]">{step.label}</p>
+                <p className="mt-0.5 font-mono text-lg font-bold text-[#064E3B] tabular-nums dark:text-[#ECFDF5]">
                   {statsLoading ? '–' : step.val}
                 </p>
               </div>
             ))}
           </div>
-          <p className="text-[11px] font-medium text-[#3F5951]">
+          <p className="text-xs font-medium text-[#3F5951] dark:text-[#A7D3C5]">
             Pengiriman yang sedang berjalan atau selesai diantar tidak otomatis dihitung sebagai pemanfaatan kembali sebelum penerima mengonfirmasi penggunaannya.
           </p>
         </div>
@@ -1646,23 +1688,23 @@ export function ExploreEcosystemView({
 
       {/* G. Direktori Mitra Jasa Pendukung (Bagian Terpisah dari Material) */}
       {activeTab !== 'services' && (
-        <section className="sl-bento-card space-y-4 rounded-3xl bg-white p-5 sm:p-6">
+        <section className="sl-bento-card space-y-4 rounded-3xl bg-white p-5 sm:p-6 dark:bg-[#0E2720]">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <div className="flex items-center gap-2">
-                <Wrench className="h-5 w-5 text-[#047857]" />
-                <h2 className="text-xl font-bold tracking-tight text-[#064E3B] sm:text-2xl">
+                <Wrench className="h-5 w-5 text-[#047857] dark:text-[#6EE7B7]" />
+                <h2 className="sl-h2 text-[#064E3B] dark:text-[#ECFDF5]">
                   Direktori Mitra Jasa Pendukung
                 </h2>
               </div>
-              <p className="mt-0.5 text-xs font-medium text-[#3F5951] sm:text-sm">
+              <p className="mt-0.5 text-xs font-medium text-[#3F5951] sm:text-sm dark:text-[#A7D3C5]">
                 Penjahit, pengrajin pengolah kain, jasa perbaikan, dan jasa pengangkutan — terpisah dari kategori material.
               </p>
             </div>
             <button
               type="button"
               onClick={openPartnerModal}
-              className="sketch-btn inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-xs font-bold text-white hover:bg-[#047857]"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-xs font-bold text-white transition-colors hover:bg-[#047857]"
             >
               <PlusCircle className="h-3.5 w-3.5 text-[#A7F3D0]" />
               Usulkan Mitra
@@ -1670,12 +1712,12 @@ export function ExploreEcosystemView({
           </div>
 
           {partnersList.length === 0 ? (
-            <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-dashed border-[#064E3B]/18 bg-[#F8FAF8] px-5 py-7 text-center">
-              <Layers className="h-7 w-7 text-[#047857]" />
-              <p className="text-sm font-bold text-[#172B25]">
+            <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-dashed border-[#064E3B]/18 bg-[#F8FAF8] px-5 py-7 text-center dark:border-[#A7F3D0]/18 dark:bg-[#092019]">
+              <Layers className="h-7 w-7 text-[#047857] dark:text-[#6EE7B7]" />
+              <p className="text-sm font-bold text-[#172B25] dark:text-[#ECFDF5]">
                 Belum ada mitra jasa terverifikasi di wilayah ini.
               </p>
-              <p className="max-w-lg text-xs font-medium text-[#3F5951]">
+              <p className="max-w-lg text-xs font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                 Kami menunggu persetujuan dan verifikasi admin sebelum menampilkan mitra layanan. Ajukan mitra penjahit, pengolah kain, atau pengangkutan yang kamu kenal.
               </p>
             </div>
@@ -1696,13 +1738,13 @@ export function ExploreEcosystemView({
           onClick={() => setSelectedNeed(null)}
         >
           <div
-            className="sl-glass-card sl-drawer-in max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 sm:rounded-3xl sm:p-6"
+            className="sl-glass-card sl-drawer-in max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 sm:rounded-3xl sm:p-6 dark:bg-[#0E2720]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-[#064E3B]/10 pb-3">
+            <div className="flex items-start justify-between gap-3 border-b border-[#064E3B]/10 pb-3 dark:border-[#A7F3D0]/12">
               <div>
-                <p className="text-xs font-semibold text-[#047857]">{selectedNeed.seekerLabel}</p>
-                <h3 className="text-xl font-bold text-[#172B25]">
+                <p className="text-xs font-semibold text-[#047857] dark:text-[#6EE7B7]">{selectedNeed.seekerLabel}</p>
+                <h3 className="text-xl font-bold text-[#172B25] dark:text-[#ECFDF5]">
                   {selectedNeed.requiredMaterial}
                 </h3>
               </div>
@@ -1710,7 +1752,7 @@ export function ExploreEcosystemView({
                 type="button"
                 onClick={() => setSelectedNeed(null)}
                 aria-label="Tutup detail"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#064E3B]/14 bg-[#F8FAF8] text-[#172B25] hover:bg-[#D1FAE5]"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#064E3B]/14 bg-[#F8FAF8] text-[#172B25] hover:bg-[#D1FAE5] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:hover:bg-[#123128]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1718,38 +1760,38 @@ export function ExploreEcosystemView({
 
             <div className="mt-4 space-y-3 text-sm">
               <div className="grid grid-cols-2 gap-2.5 text-xs">
-                <div className="rounded-xl border border-[#064E3B]/12 bg-[#F8FAF8] p-2.5">
-                  <span className="font-semibold text-[#3F5951]">Jumlah dibutuhkan</span>
-                  <p className="font-mono text-base font-bold text-[#064E3B] tabular-nums">
+                <div className="rounded-xl border border-[#064E3B]/12 bg-[#F8FAF8] p-2.5 dark:border-[#A7F3D0]/14 dark:bg-[#092019]">
+                  <span className="font-semibold text-[#3F5951] dark:text-[#A7D3C5]">Jumlah dibutuhkan</span>
+                  <p className="font-mono text-base font-bold text-[#064E3B] tabular-nums dark:text-[#6EE7B7]">
                     {selectedNeed.requiredQuantity} {selectedNeed.unit}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#064E3B]/12 bg-[#F8FAF8] p-2.5">
-                  <span className="font-semibold text-[#3F5951]">Jenis &amp; Warna</span>
-                  <p className="font-bold text-[#172B25]">
+                <div className="rounded-xl border border-[#064E3B]/12 bg-[#F8FAF8] p-2.5 dark:border-[#A7F3D0]/14 dark:bg-[#092019]">
+                  <span className="font-semibold text-[#3F5951] dark:text-[#A7D3C5]">Jenis &amp; Warna</span>
+                  <p className="font-bold text-[#172B25] dark:text-[#ECFDF5]">
                     {selectedNeed.materialType} · {selectedNeed.preferredColor || 'Bebas'}
                   </p>
                 </div>
               </div>
-              <p className="text-xs font-semibold text-[#172B25]">
+              <p className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                 Kondisi minimum: {selectedNeed.requiredCondition} (Grade {selectedNeed.minimumQuality})
               </p>
-              <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#3F5951]">
-                <MapPin className="h-3.5 w-3.5 text-[#047857]" />
+              <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#3F5951] dark:text-[#A7D3C5]">
+                <MapPin className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
                 {selectedNeed.publicAreaLabel}
               </p>
               {selectedNeed.deadline && (
-                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3F5951]">
-                  <CalendarClock className="h-3.5 w-3.5 text-[#064E3B]" />
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
+                  <CalendarClock className="h-3.5 w-3.5 text-[#064E3B] dark:text-[#6EE7B7]" />
                   Target waktu: {selectedNeed.deadline}
                 </p>
               )}
               {selectedNeed.additionalRequirements && (
-                <div className="rounded-xl border border-[#064E3B]/12 bg-[#F6F3E9]/70 p-3 text-xs font-medium text-[#172B25]">
+                <div className="rounded-xl border border-[#064E3B]/12 bg-[#FAF8F2] p-3 text-xs font-medium text-[#172B25] dark:border-[#A7F3D0]/14 dark:bg-[#122921] dark:text-[#ECFDF5]">
                   {selectedNeed.additionalRequirements}
                 </div>
               )}
-              <p className="text-[11px] font-medium text-[#4B635E]">
+              <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                 Kontak pribadi penerima dilindungi dan tidak ditampilkan ke publik sebelum proses persetujuan matching.
               </p>
             </div>
@@ -1765,7 +1807,7 @@ export function ExploreEcosystemView({
                     n.id,
                   );
                 }}
-                className="sketch-btn inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#064E3B] px-4 text-sm font-bold text-white hover:bg-[#047857]"
+                className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#064E3B] px-4 text-sm font-bold text-white transition-colors hover:bg-[#047857]"
               >
                 <Bot className="h-4 w-4 text-[#A7F3D0]" />
                 Cocokkan via AI Agent
@@ -1773,7 +1815,7 @@ export function ExploreEcosystemView({
               <button
                 type="button"
                 onClick={() => setSelectedNeed(null)}
-                className="sketch-btn min-h-[42px] rounded-xl bg-white px-4 text-sm font-semibold text-[#172B25]"
+                className="min-h-[42px] rounded-xl border border-[#064E3B]/15 bg-white px-4 text-sm font-semibold text-[#172B25] transition-colors hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
               >
                 Tutup
               </button>
@@ -1791,15 +1833,15 @@ export function ExploreEcosystemView({
           onClick={() => setSelectedPartner(null)}
         >
           <div
-            className="sl-glass-card sl-drawer-in max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 sm:rounded-3xl sm:p-6"
+            className="sl-glass-card sl-drawer-in max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 sm:rounded-3xl sm:p-6 dark:bg-[#0E2720]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-[#064E3B]/10 pb-3">
+            <div className="flex items-start justify-between gap-3 border-b border-[#064E3B]/10 pb-3 dark:border-[#A7F3D0]/12">
               <div>
-                <p className="text-xs font-semibold text-[#047857]">
+                <p className="text-xs font-semibold text-[#047857] dark:text-[#6EE7B7]">
                   {getServiceTypeLabel(selectedPartner.serviceType)}
                 </p>
-                <h3 className="mt-1 text-xl font-bold text-[#172B25]">
+                <h3 className="mt-1 text-xl font-bold text-[#172B25] dark:text-[#ECFDF5]">
                   {selectedPartner.name}
                 </h3>
               </div>
@@ -1807,16 +1849,16 @@ export function ExploreEcosystemView({
                 type="button"
                 onClick={() => setSelectedPartner(null)}
                 aria-label="Tutup detail mitra"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#064E3B]/14 bg-[#F8FAF8] text-[#172B25] hover:bg-[#D1FAE5]"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#064E3B]/14 bg-[#F8FAF8] text-[#172B25] hover:bg-[#D1FAE5] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:hover:bg-[#123128]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="mt-4 space-y-3 text-xs">
-              <p className="font-semibold text-[#172B25]">
+              <p className="font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                 Status:{' '}
-                <strong className="text-[#064E3B]">
+                <strong className="text-[#064E3B] dark:text-[#6EE7B7]">
                   {selectedPartner.verificationStatus === 'verified'
                     ? 'Terverifikasi'
                     : selectedPartner.verificationStatus === 'pending_verification'
@@ -1824,37 +1866,37 @@ export function ExploreEcosystemView({
                       : 'Ditolak'}
                 </strong>
               </p>
-              <p className="inline-flex items-start gap-1.5 font-medium text-[#3F5951]">
-                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#047857]" />
+              <p className="inline-flex items-start gap-1.5 font-medium text-[#3F5951] dark:text-[#A7D3C5]">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                 <span>
                   {selectedPartner.publicAddress} — {selectedPartner.regencyName}, {selectedPartner.provinceName}
                 </span>
               </p>
               {selectedPartner.description && (
-                <p className="leading-relaxed font-medium text-[#3F5951]">
+                <p className="leading-relaxed font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                   {selectedPartner.description}
                 </p>
               )}
               {selectedPartner.acceptedMaterials.length > 0 && (
                 <div className="space-y-1">
-                  <p className="font-bold text-[#172B25]">Material yang ditangani:</p>
-                  <p className="font-medium text-[#064E3B]">
+                  <p className="font-bold text-[#172B25] dark:text-[#ECFDF5]">Material yang ditangani:</p>
+                  <p className="font-medium text-[#064E3B] dark:text-[#A7F3D0]">
                     {selectedPartner.acceptedMaterials.join(' · ')}
                   </p>
                 </div>
               )}
               {selectedPartner.operatingHours && (
-                <p className="font-medium text-[#3F5951]">
+                <p className="font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                   Jam operasional: {selectedPartner.operatingHours}
                 </p>
               )}
               {selectedPartner.contactInfo && (
-                <p className="font-semibold text-[#172B25]">
+                <p className="font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                   Kontak publik: {selectedPartner.contactInfo}
                 </p>
               )}
               {selectedPartner.sourceNote && (
-                <p className="text-[11px] font-medium text-[#4B635E]">
+                <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                   Catatan sumber: {selectedPartner.sourceNote}
                 </p>
               )}
@@ -1864,7 +1906,7 @@ export function ExploreEcosystemView({
               <button
                 type="button"
                 onClick={() => setSelectedPartner(null)}
-                className="sketch-btn min-h-[40px] rounded-xl bg-white px-4 text-sm font-semibold text-[#172B25]"
+                className="min-h-[40px] rounded-xl border border-[#064E3B]/15 bg-white px-4 text-sm font-semibold text-[#172B25] transition-colors hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
               >
                 Tutup
               </button>

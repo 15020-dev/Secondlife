@@ -52,7 +52,10 @@ export function BrandLogo({
     variant ?? (showWordmark ? 'horizontal' : 'mark');
 
   const motionClass = loadingSpin ? 'sl-fade-in-logo' : '';
-  const subtitleColor = tone === 'default' ? 'text-[#4B635E]' : 'text-[#287A70]';
+  const subtitleColor =
+    tone === 'default'
+      ? 'text-[#3F5951] dark:text-[#A7D3C5]'
+      : 'text-[#047857] dark:text-[#6EE7B7]';
 
   if (resolvedVariant === 'stacked') {
     const stackedSize = sizeClass ?? 'h-24 sm:h-28 w-auto';
@@ -67,7 +70,7 @@ export function BrandLogo({
             draggable={false}
           />
         ) : (
-          <span className="font-heading text-2xl font-bold tracking-tight text-[#17675F]">
+          <span className="font-heading text-2xl font-bold tracking-tight text-[#064E3B] dark:text-[#ECFDF5]">
             Second Life
           </span>
         )}
@@ -95,7 +98,7 @@ export function BrandLogo({
             draggable={false}
           />
         ) : (
-          <span className="font-heading text-sm font-bold text-[#17675F]">
+          <span className="font-heading text-sm font-bold text-[#064E3B] dark:text-[#ECFDF5]">
             Second Life
           </span>
         )}
@@ -128,13 +131,13 @@ export function BrandLogo({
             draggable={false}
           />
         ) : (
-          <span className="whitespace-nowrap font-heading text-lg font-bold tracking-tight text-[#17675F] sm:text-xl">
+          <span className="whitespace-nowrap font-heading text-lg font-bold tracking-tight text-[#064E3B] sm:text-xl dark:text-[#ECFDF5]">
             Second Life
           </span>
         )}
         {subtitle && (
           <span
-            className={`mt-1 whitespace-nowrap text-[10px] font-semibold tracking-[0.12em] uppercase ${subtitleColor}`}
+            className={`mt-1 whitespace-nowrap text-[11px] font-semibold tracking-[0.12em] uppercase ${subtitleColor}`}
           >
             {subtitle}
           </span>

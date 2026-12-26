@@ -144,7 +144,7 @@ export function EditorialSwitch({
           {label}
         </span>
         {description && (
-          <span className="block text-xs leading-relaxed text-[#4B635E] dark:text-[#9BBDB3]">
+          <span className="block text-xs leading-relaxed text-[#3F5951] dark:text-[#9BBDB3]">
             {description}
           </span>
         )}
@@ -199,7 +199,7 @@ export function ChapterPager({ currentId, onSelect }: ChapterPagerProps) {
             <ArrowLeft className="h-4 w-4" />
           </span>
           <span>
-            <span className="block font-mono text-[11px] text-[#4B635E] tabular-nums dark:text-[#9BBDB3]">
+            <span className="block font-mono text-[11px] text-[#3F5951] tabular-nums dark:text-[#9BBDB3]">
               Bab Sebelumnya · {prev.num}
             </span>
             <span className="block text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">
@@ -218,7 +218,7 @@ export function ChapterPager({ currentId, onSelect }: ChapterPagerProps) {
           className="group ml-auto inline-flex items-center gap-3 text-right transition-opacity hover:opacity-80"
         >
           <span>
-            <span className="block font-mono text-[11px] text-[#4B635E] tabular-nums dark:text-[#9BBDB3]">
+            <span className="block font-mono text-[11px] text-[#3F5951] tabular-nums dark:text-[#9BBDB3]">
               Bab Berikutnya · {next.num}
             </span>
             <span className="block text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">

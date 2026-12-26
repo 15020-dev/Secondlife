@@ -32,7 +32,6 @@ import {
   formatLocationLabel,
   formatPrice,
   formatWeight,
-  getGroupColor,
   ITEM_STATUS_LABELS,
   sanitizeImageSrc,
 } from '../shared/constants.ts';
@@ -168,7 +167,12 @@ export function ItemDetailModal({
 
   const isOwner = Boolean(currentUserId && currentUserId === item.ownerId);
   const isAvailable = item.availabilityStatus === 'available' && item.quantity > 0;
-  const groupColors = getGroupColor(item.listingGroup);
+  const headerSurfaceCls =
+    item.listingGroup === 'FOOD'
+      ? 'bg-[#FAF8F2] text-[#7A5B14] dark:bg-[#2A2312] dark:text-[#FDE68A]'
+      : item.listingGroup === 'SERVICE'
+        ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]'
+        : 'bg-[#ECFDF5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]';
   const isCompost = item.listingGroup === 'FOOD' && item.category.toLowerCase().includes('kompos');
   const isEdible = item.listingGroup === 'FOOD' && !isCompost;
   const priceText = formatPrice(item.isFree, item.priceAmount);
@@ -306,13 +310,12 @@ export function ItemDetailModal({
       onClick={onClose}
     >
       <div
-        className="animate-fade-up flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-[#064E3B]/14 bg-white shadow-[0_24px_70px_rgba(2,44,34,0.28)] sm:rounded-[28px]"
+        className="animate-fade-up flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-[#064E3B]/14 bg-white shadow-[0_24px_70px_rgba(2,44,34,0.28)] sm:rounded-[28px] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header warna grup */}
         <div
-          className="flex items-center justify-between border-b border-[#064E3B]/10 px-4 py-3.5 sm:px-5"
-          style={{ backgroundColor: groupColors.bg, color: groupColors.text }}
+          className={`flex items-center justify-between border-b border-[#064E3B]/10 px-4 py-3.5 sm:px-5 dark:border-[#A7F3D0]/12 ${headerSurfaceCls}`}
         >
           <div className="min-w-0">
             <p className="text-[11px] font-semibold opacity-85">
@@ -331,7 +334,7 @@ export function ItemDetailModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup detail barang"
-            className="ml-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#064E3B]/15 bg-white/95 text-[#064E3B] shadow-sm transition-colors hover:bg-white"
+            className="ml-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#064E3B]/15 bg-white/95 text-[#064E3B] shadow-sm transition-colors hover:bg-white dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#ECFDF5]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -361,8 +364,8 @@ export function ItemDetailModal({
           </div>
 
           {isCompost && (
-            <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#287A70]/18 bg-[#E9F1DE] p-3.5 text-sm font-medium text-[#1F3A26]">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#426630]" />
+            <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#064E3B]/18 bg-[#ECFDF5] p-3.5 text-sm font-medium text-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#A7F3D0]">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
               <div>
                 <p className="font-semibold">Khusus Organik / Kompos — Bukan untuk Dikonsumsi</p>
                 <p className="text-xs leading-relaxed opacity-90">
@@ -372,8 +375,8 @@ export function ItemDetailModal({
             </div>
           )}
           {isEdible && (
-            <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#C2B386]/35 bg-[#F6F3E9] p-3.5 text-sm font-medium text-[#5D4E2E]">
-              <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#7A663B]" />
+            <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-[#C2B386]/35 bg-[#FAF8F2] p-3.5 text-sm font-medium text-[#5D4E2E] dark:border-[#FDE68A]/20 dark:bg-[#2A2312] dark:text-[#FDE68A]">
+              <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-[#7A663B] dark:text-[#FDE68A]" />
               <div>
                 <p className="font-semibold">Makanan Berlebih Layak Dibagikan</p>
                 <p className="text-xs leading-relaxed opacity-90">
@@ -386,59 +389,59 @@ export function ItemDetailModal({
 
           {/* Ringkasan Cepat */}
           <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-2xl bg-[#ECFDF5] p-3">
-              <p className="text-[11px] font-medium text-[#3F5951]">Stok</p>
-              <p className="font-mono text-base font-bold text-[#064E3B] tabular-nums">
+            <div className="rounded-2xl bg-[#ECFDF5] p-3 dark:bg-[#123128]">
+              <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">Stok</p>
+              <p className="font-mono text-base font-bold text-[#064E3B] tabular-nums dark:text-[#6EE7B7]">
                 {formatWeight(item.quantity, item.unit)}
               </p>
             </div>
-            <div className="rounded-2xl bg-[#F6F3E9] p-3">
-              <p className="text-[11px] font-medium text-[#3F5951]">Harga</p>
-              <p className="font-mono text-base font-bold text-[#172B25] tabular-nums">{priceText}</p>
+            <div className="rounded-2xl bg-[#FAF8F2] p-3 dark:bg-[#123128]">
+              <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">Harga</p>
+              <p className="font-mono text-base font-bold text-[#172B25] tabular-nums dark:text-[#ECFDF5]">{priceText}</p>
             </div>
-            <div className="rounded-2xl border border-[#064E3B]/10 bg-[#F8FAF8] p-3">
-              <p className="text-[11px] font-medium text-[#3F5951]">Kondisi</p>
-              <p className="text-sm font-semibold text-[#172B25]">{item.condition}</p>
+            <div className="rounded-2xl border border-[#064E3B]/10 bg-[#F8FAF8] p-3 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
+              <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">Kondisi</p>
+              <p className="text-sm font-semibold text-[#172B25] dark:text-[#ECFDF5]">{item.condition}</p>
             </div>
-            <div className="rounded-2xl border border-[#064E3B]/10 bg-[#F8FAF8] p-3">
-              <p className="text-[11px] font-medium text-[#3F5951]">Area</p>
-              <p className="text-sm font-semibold text-[#172B25]">
+            <div className="rounded-2xl border border-[#064E3B]/10 bg-[#F8FAF8] p-3 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
+              <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">Area</p>
+              <p className="text-sm font-semibold text-[#172B25] dark:text-[#ECFDF5]">
                 {formatLocationLabel(item.location)}
               </p>
             </div>
           </div>
 
           {/* Deskripsi */}
-          <div className="mb-4 space-y-2 rounded-2xl border border-[#064E3B]/10 bg-white p-4">
-            <h3 className="font-heading text-base font-bold text-[#064E3B]">Cerita &amp; Kondisi Barang</h3>
-            <p className="text-sm leading-relaxed text-[#3F5951]">
+          <div className="mb-4 space-y-2 rounded-2xl border border-[#064E3B]/10 bg-white p-4 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
+            <h3 className="font-heading text-base font-bold text-[#064E3B] dark:text-[#ECFDF5]">Cerita &amp; Kondisi Barang</h3>
+            <p className="text-sm leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
               {item.description || 'Belum ada catatan tambahan dari pemilik.'}
             </p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs font-medium text-[#3F5951]">
-              <span>Jenis: <strong className="text-[#172B25]">{item.materialType}</strong></span>
-              <span>Kebersihan: <strong className="text-[#172B25]">{item.cleanliness}</strong></span>
-              <span>Kualitas: <strong className="text-[#172B25]">{item.qualityGrade}</strong></span>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
+              <span>Jenis: <strong className="text-[#172B25] dark:text-[#ECFDF5]">{item.materialType}</strong></span>
+              <span>Kebersihan: <strong className="text-[#172B25] dark:text-[#ECFDF5]">{item.cleanliness}</strong></span>
+              <span>Kualitas: <strong className="text-[#172B25] dark:text-[#ECFDF5]">{item.qualityGrade}</strong></span>
             </div>
           </div>
 
           {/* Lokasi Umum, Cara Ambil, dan Info Pemilik */}
           <div className="mb-4 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-[#064E3B]/10 bg-[#F8FAF8] p-3.5">
-              <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#064E3B]">
-                <MapPin className="h-4 w-4 text-[#047857]" /> Lokasi &amp; Cara Pengambilan
+            <div className="rounded-2xl border border-[#064E3B]/10 bg-[#F8FAF8] p-3.5 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
+              <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#064E3B] dark:text-[#ECFDF5]">
+                <MapPin className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" /> Lokasi &amp; Cara Pengambilan
               </p>
-              <p className="text-sm font-semibold text-[#172B25]">{formatLocationLabel(item.location, true)}</p>
-              <p className="mt-1 text-xs text-[#3F5951]">
+              <p className="text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">{formatLocationLabel(item.location, true)}</p>
+              <p className="mt-1 text-xs text-[#3F5951] dark:text-[#B4CDC6]">
                 {item.pickupMethod || 'Ambil langsung atau janjian di titik umum sekitar lokasi.'}
               </p>
             </div>
-            <div className="rounded-2xl border border-[#064E3B]/10 bg-white p-3.5">
-              <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#064E3B]">
-                <User className="h-4 w-4 text-[#047857]" /> Pemilik Barang
+            <div className="rounded-2xl border border-[#064E3B]/10 bg-white p-3.5 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
+              <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#064E3B] dark:text-[#ECFDF5]">
+                <User className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" /> Pemilik Barang
               </p>
-              <p className="text-sm font-semibold text-[#172B25]">{item.ownerName}</p>
-              <p className="text-xs text-[#3F5951]">{item.ownerOrg}</p>
-              <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[#047857]">
+              <p className="text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">{item.ownerName}</p>
+              <p className="text-xs text-[#3F5951] dark:text-[#B4CDC6]">{item.ownerOrg}</p>
+              <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-[#047857] dark:text-[#6EE7B7]">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                 Nomor telepon dijaga privat sampai permintaan disetujui kedua pihak.
               </p>
@@ -450,7 +453,7 @@ export function ItemDetailModal({
                     onClose();
                     onOpenSupplier(targetId);
                   }}
-                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#064E3B]/18 bg-[#ECFDF5] px-3 py-1.5 text-[11px] font-semibold text-[#064E3B] transition-colors hover:bg-[#D1FAE5]"
+                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#064E3B]/18 bg-[#ECFDF5] px-3 py-1.5 text-[11px] font-semibold text-[#064E3B] transition-colors hover:bg-[#D1FAE5] dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#A7F3D0]"
                 >
                   <Store className="h-3.5 w-3.5" />
                   Lihat Profil Supplier
@@ -461,83 +464,83 @@ export function ItemDetailModal({
           </div>
 
           {/* Smart Alternatives Panel */}
-          <div className="mb-4 rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8] p-3.5">
+          <div className="mb-4 rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8] p-3.5 dark:border-[#A7F3D0]/14 dark:bg-[#123128]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#17675F]">
-                  <Layers className="h-4 w-4 text-[#287A70]" />
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#064E3B] dark:text-[#ECFDF5]">
+                  <Layers className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" />
                   Smart Alternatives
                 </p>
-                <p className="text-[11px] text-[#4B635E]">
+                <p className="text-[11px] text-[#3F5951] dark:text-[#B4CDC6]">
                   Cari alternatif sejenis dari stok aktual di database bila stok ini terbatas.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleToggleAlternatives}
-                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full border border-[#287A70]/22 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#17675F] transition-colors hover:bg-[#DDF1EA]"
+                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full border border-[#064E3B]/20 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#D1FAE5] dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#ECFDF5]"
               >
                 {altLoading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <Sparkles className="h-3.5 w-3.5 text-[#287A70]" />
+                  <Sparkles className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
                 )}
                 {altOpen ? 'Tutup Alternatif' : 'Cari Alternatif Serupa'}
               </button>
             </div>
 
             {altOpen && (
-              <div className="mt-3 space-y-2.5 border-t border-[#287A70]/12 pt-3">
+              <div className="mt-3 space-y-2.5 border-t border-[#064E3B]/12 pt-3 dark:border-[#A7F3D0]/12">
                 {altLoading && (
-                  <p className="flex items-center gap-2 text-xs font-medium text-[#4B635E]">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#287A70]" />
+                  <p className="flex items-center gap-2 text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#047857] dark:text-[#6EE7B7]" />
                     Memindai stok tersedia yang sekeluarga...
                   </p>
                 )}
                 {!altLoading && altError && (
-                  <p className="rounded-xl bg-[#FDE8EC] px-3 py-2 text-xs font-medium text-[#A11D38]">
+                  <p className="rounded-xl bg-[#FDE8EC] px-3 py-2 text-xs font-medium text-[#A11D38] dark:bg-[#3A161F] dark:text-[#FECDD3]">
                     {altError}
                   </p>
                 )}
                 {!altLoading && !altError && alternatives.length === 0 && (
-                  <p className="rounded-xl bg-white px-3 py-2.5 text-xs font-medium text-[#4B635E]">
+                  <p className="rounded-xl bg-white px-3 py-2.5 text-xs font-medium text-[#3F5951] dark:bg-[#0E2720] dark:text-[#B4CDC6]">
                     {altMessage ||
                       'Belum ditemukan alternatif yang layak dari stok tersedia saat ini.'}
                   </p>
                 )}
                 {!altLoading && !altError && alternatives.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-[11px] font-medium text-[#4B635E]">{altMessage}</p>
+                    <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">{altMessage}</p>
                     {alternatives.map((alt) => (
                       <div
                         key={alt.item.id}
-                        className="rounded-xl border border-[#287A70]/14 bg-white p-3"
+                        className="rounded-xl border border-[#064E3B]/14 bg-white p-3 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-bold text-[#133A35]">
+                            <p className="truncate text-xs font-bold text-[#172B25] dark:text-[#ECFDF5]">
                               {alt.item.name}
                             </p>
-                            <p className="text-[11px] text-[#4B635E]">
+                            <p className="text-[11px] text-[#3F5951] dark:text-[#B4CDC6]">
                               {alt.item.materialType} · {formatWeight(alt.item.quantity, alt.item.unit)} ·{' '}
                               {formatLocationLabel(alt.item.location)}
                             </p>
                           </div>
-                          <span className="shrink-0 rounded-full bg-[#DDF1EA] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#17675F] tabular-nums">
+                          <span className="shrink-0 rounded-full bg-[#D1FAE5] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#064E3B] tabular-nums dark:bg-[#123128] dark:text-[#A7F3D0]">
                             {alt.relevanceScore}%
                           </span>
                         </div>
                         {alt.reasons.length > 0 && (
-                          <p className="mt-1.5 text-[11px] text-[#17675F]">
+                          <p className="mt-1.5 text-[11px] text-[#064E3B] dark:text-[#A7F3D0]">
                             <strong>Kecocokan:</strong> {alt.reasons.join(' · ')}
                           </p>
                         )}
                         {alt.differences.length > 0 && (
-                          <p className="mt-0.5 text-[11px] text-[#7A663B]">
+                          <p className="mt-0.5 text-[11px] text-[#7A663B] dark:text-[#FDE68A]">
                             <strong>Perbedaan:</strong> {alt.differences.join(' · ')}
                           </p>
                         )}
-                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#5B726D]">
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#3F5951] dark:text-[#B4CDC6]">
                           <span title={alt.distance.disclaimer}>
                             {alt.distance.label}
                           </span>
@@ -548,7 +551,7 @@ export function ItemDetailModal({
                                 onClose();
                                 onOpenSupplier(alt.item.ownerId);
                               }}
-                              className="font-semibold text-[#17675F] underline hover:text-[#287A70]"
+                              className="font-semibold text-[#064E3B] underline hover:text-[#047857] dark:text-[#6EE7B7]"
                             >
                               Profil: {alt.item.ownerName}
                             </button>
@@ -563,7 +566,7 @@ export function ItemDetailModal({
           </div>
 
           {!isCompost && !isEdible && item.handlingRule && (
-            <div className="mb-4 rounded-2xl bg-[#F6F3E9] p-3 text-xs font-medium text-[#5D4E2E]">
+            <div className="mb-4 rounded-2xl bg-[#FAF8F2] p-3 text-xs font-medium text-[#5D4E2E] dark:bg-[#2A2312] dark:text-[#FDE68A]">
               <strong>Tips penanganan:</strong> {item.handlingRule}
             </div>
           )}
@@ -572,8 +575,8 @@ export function ItemDetailModal({
             <div
               className={`mb-4 flex items-center gap-2 rounded-2xl border p-3 text-sm font-semibold ${
                 feedback.type === 'ok'
-                  ? 'border-[#287A70]/20 bg-[#DDF1EA] text-[#17675F]'
-                  : 'border-[#D12C4A]/25 bg-[#FDE8EC] text-[#A11D38]'
+                  ? 'border-[#064E3B]/20 bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]'
+                  : 'border-[#D12C4A]/25 bg-[#FDE8EC] text-[#A11D38] dark:bg-[#3A161F] dark:text-[#FECDD3]'
               }`}
             >
               <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -583,19 +586,19 @@ export function ItemDetailModal({
 
           {/* Form Pengajuan Permintaan */}
           {mode === 'request' && (
-            <form onSubmit={handlePrepareConfirm} className="mb-3 rounded-2xl border border-[#287A70]/15 bg-[#E8F6F3] p-4">
+            <form onSubmit={handlePrepareConfirm} className="mb-3 rounded-2xl border border-[#064E3B]/15 bg-[#ECFDF5] p-4 dark:border-[#A7F3D0]/16 dark:bg-[#123128]">
               <div className="mb-2 flex items-center justify-between">
-                <h4 className="font-heading text-base font-bold text-[#17675F]">Ajukan Permintaan Barang</h4>
+                <h4 className="font-heading text-base font-bold text-[#064E3B] dark:text-[#ECFDF5]">Ajukan Permintaan Barang</h4>
                 <button
                   type="button"
                   onClick={() => setMode('none')}
-                  className="text-xs font-semibold text-[#287A70] underline"
+                  className="text-xs font-semibold text-[#047857] underline dark:text-[#6EE7B7]"
                 >
                   Batal
                 </button>
               </div>
               <div className="mb-2.5">
-                <label className="mb-1 block text-xs font-semibold text-[#133A35]">
+                <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                   Jumlah yang dibutuhkan ({item.unit}) — maks {formatWeight(item.quantity, item.unit)}
                 </label>
                 <input
@@ -606,10 +609,10 @@ export function ItemDetailModal({
                   required
                   value={reqQty}
                   onChange={(e) => setReqQty(e.target.value)}
-                  className="sketch-input w-40 rounded-xl bg-white px-3 py-1.5 text-sm font-semibold outline-none"
+                  className="w-40 rounded-xl border border-[#064E3B]/15 bg-white px-3 py-1.5 text-sm font-semibold text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#ECFDF5]"
                 />
               </div>
-              <label className="mb-1 block text-xs font-semibold text-[#133A35]">
+              <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                 Pesan singkat untuk pemilik <span className="text-[#D12C4A]">*</span>
               </label>
               <textarea
@@ -618,12 +621,12 @@ export function ItemDetailModal({
                 minLength={5}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                className="sketch-input mb-3 w-full rounded-xl bg-white p-2.5 text-sm font-medium outline-none"
+                className="mb-3 w-full rounded-xl border border-[#064E3B]/15 bg-white p-2.5 text-sm font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#ECFDF5]"
                 placeholder="Tulis keperluanmu dan rencana waktu ambil barang..."
               />
               <button
                 type="submit"
-                className="rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] px-5 py-2 text-sm font-semibold text-white shadow-sm"
+                className="rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-5 py-2 text-sm font-semibold text-white shadow-sm"
               >
                 Tinjau Permintaan
               </button>
@@ -632,17 +635,17 @@ export function ItemDetailModal({
 
           {/* Langkah Konfirmasi (Human Approval) */}
           {mode === 'confirm_request' && (
-            <div className="mb-3 space-y-3 rounded-2xl border border-[#C2B386]/35 bg-[#F6F3E9] p-4">
-              <h4 className="font-heading text-lg font-bold leading-none text-[#17675F]">
+            <div className="mb-3 space-y-3 rounded-2xl border border-[#C2B386]/35 bg-[#FAF8F2] p-4 dark:border-[#A7F3D0]/16 dark:bg-[#123128]">
+              <h4 className="font-heading text-lg font-bold leading-none text-[#064E3B] dark:text-[#ECFDF5]">
                 Konfirmasi Sebelum Mengirim
               </h4>
-              <div className="space-y-1 rounded-xl border border-[#287A70]/12 bg-white p-3 text-xs font-medium text-[#133A35]">
+              <div className="space-y-1 rounded-xl border border-[#064E3B]/12 bg-white p-3 text-xs font-medium text-[#172B25] dark:border-[#A7F3D0]/14 dark:bg-[#0E2720] dark:text-[#EAF4F1]">
                 <p>Barang: <strong>{item.name}</strong></p>
                 <p>Jumlah: <strong>{formatWeight(Number(reqQty), item.unit)}</strong></p>
                 <p>Pemilik: <strong>{item.ownerName}</strong></p>
                 <p>Catatan: {message}</p>
               </div>
-              <p className="text-[11px] font-medium text-[#4B635E]">
+              <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                 Stok barang hanya akan dikurangi jika pemilik menyetujui permintaanmu.
               </p>
               {submitting && <SecondLifeInlineLoader variant="request" compact />}
@@ -651,7 +654,7 @@ export function ItemDetailModal({
                   type="button"
                   disabled={submitting}
                   onClick={handleConfirmSendRequest}
-                  className="rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] px-5 py-2 text-xs font-semibold text-white shadow-sm disabled:opacity-60"
+                  className="rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-5 py-2 text-xs font-semibold text-white shadow-sm disabled:opacity-60"
                 >
                   {submitting ? 'Mengirim...' : 'Lanjutkan'}
                 </button>
@@ -659,7 +662,7 @@ export function ItemDetailModal({
                   type="button"
                   disabled={submitting}
                   onClick={() => setMode('request')}
-                  className="rounded-full border border-[#287A70]/20 bg-white px-4 py-2 text-xs font-semibold text-[#17675F]"
+                  className="rounded-full border border-[#064E3B]/20 bg-white px-4 py-2 text-xs font-semibold text-[#064E3B] dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#ECFDF5]"
                 >
                   Ubah
                 </button>
@@ -667,7 +670,7 @@ export function ItemDetailModal({
                   type="button"
                   disabled={submitting}
                   onClick={() => setMode('none')}
-                  className="rounded-full border border-[#D12C4A]/25 bg-[#FDE8EC] px-4 py-2 text-xs font-semibold text-[#A11D38]"
+                  className="rounded-full border border-[#D12C4A]/25 bg-[#FDE8EC] px-4 py-2 text-xs font-semibold text-[#A11D38] dark:bg-[#3A161F] dark:text-[#FECDD3]"
                 >
                   Batalkan
                 </button>
@@ -691,7 +694,7 @@ export function ItemDetailModal({
               <select
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
-                className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-xs font-semibold outline-none"
+                className="w-full rounded-xl border border-[#D12C4A]/25 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] outline-none focus:border-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#171216] dark:text-[#ECFDF5]"
               >
                 <option value="Informasi tidak sesuai">Informasi tidak sesuai</option>
                 <option value="Barang tidak layak / berbahaya">Barang tidak layak / berbahaya</option>
@@ -703,7 +706,7 @@ export function ItemDetailModal({
                 value={reportDetails}
                 onChange={(e) => setReportDetails(e.target.value)}
                 placeholder="Ceritakan singkat alasannya (opsional)..."
-                className="sketch-input w-full rounded-xl bg-white p-2.5 text-xs font-medium outline-none"
+                className="w-full rounded-xl border border-[#D12C4A]/25 bg-white p-2.5 text-xs font-medium text-[#172B25] outline-none focus:border-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#171216] dark:text-[#ECFDF5]"
               />
               <button
                 type="submit"
@@ -730,13 +733,13 @@ export function ItemDetailModal({
         </div>
 
         {/* Footer Aksi Utama */}
-        <div className="flex flex-wrap items-center gap-2.5 border-t border-[#064E3B]/10 bg-[#F8FAF8] p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:px-5">
+        <div className="flex flex-wrap items-center gap-2.5 border-t border-[#064E3B]/10 bg-[#F8FAF8] p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:px-5 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
           {!isOwner ? (
             <>
               <button
                 type="button"
                 onClick={handleOpenChat}
-                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full border border-[#064E3B]/20 bg-white px-4 py-2 text-sm font-semibold text-[#064E3B] transition-colors hover:bg-[#ECFDF5]"
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full border border-[#064E3B]/20 bg-white px-4 py-2 text-sm font-semibold text-[#064E3B] transition-colors hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#ECFDF5]"
               >
                 <MessageCircle className="h-4 w-4" />
                 Hubungi Pemilik
@@ -752,7 +755,7 @@ export function ItemDetailModal({
               </button>
             </>
           ) : (
-            <div className="flex-1 rounded-full border border-[#064E3B]/14 bg-white px-4 py-2.5 text-center text-xs font-semibold text-[#3F5951]">
+            <div className="flex-1 rounded-full border border-[#064E3B]/14 bg-white px-4 py-2.5 text-center text-xs font-semibold text-[#3F5951] dark:border-[#A7F3D0]/14 dark:bg-[#0E2720] dark:text-[#B4CDC6]">
               Ini adalah barang yang kamu bagikan sendiri.
             </div>
           )}
@@ -768,8 +771,8 @@ export function ItemDetailModal({
             aria-label={isSaved ? 'Hapus dari tersimpan' : 'Simpan ke favorit'}
             className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
               isSaved
-                ? 'border-[#064E3B] bg-[#064E3B] text-white'
-                : 'border-[#064E3B]/18 bg-[#F6F3E9] text-[#064E3B] hover:bg-[#D1FAE5]'
+                ? 'border-[#064E3B] bg-[#064E3B] text-white dark:bg-[#047857]'
+                : 'border-[#064E3B]/18 bg-[#FAF8F2] text-[#064E3B] hover:bg-[#D1FAE5] dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#A7F3D0]'
             }`}
           >
             <Heart className={`h-4 w-4 ${isSaved ? 'fill-white' : ''}`} />

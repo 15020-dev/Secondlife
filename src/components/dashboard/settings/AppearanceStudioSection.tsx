@@ -46,7 +46,7 @@ export function AppearanceStudioSection({
     {
       value: 'light',
       title: 'Light Mode',
-      subtitle: 'Kanvas kertas ekologis #F8FAF8 & krem hangat #F6F3E9.',
+      subtitle: 'Kanvas kertas ekologis #F8FAF8 & krem hangat #FAF8F2.',
       icon: Sun,
       swatchBgClass: 'bg-[#F8FAF8]',
       iconClass: 'text-[#064E3B]',
@@ -116,14 +116,14 @@ export function AppearanceStudioSection({
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-bold">{opt.title}</p>
                       {active && (
-                        <span className="font-mono text-[10px] tracking-wider text-[#A7F3D0] uppercase">
+                        <span className="font-mono text-[11px] tracking-wider text-[#A7F3D0] uppercase">
                           Aktif
                         </span>
                       )}
                     </div>
                     <p
                       className={`mt-1 text-xs leading-relaxed ${
-                        active ? 'text-[#D1FAE5]/85' : 'text-[#4B635E] dark:text-[#9BBDB3]'
+                        active ? 'text-[#D1FAE5]/85' : 'text-[#3F5951] dark:text-[#9BBDB3]'
                       }`}
                     >
                       {opt.subtitle}
@@ -134,7 +134,7 @@ export function AppearanceStudioSection({
             })}
           </div>
 
-          <div className="space-y-3 rounded-2xl bg-[#F6F3E9] p-4 text-xs leading-relaxed text-[#3F5951] dark:bg-[#102B23] dark:text-[#B4CDC6]">
+          <div className="space-y-3 rounded-2xl bg-[#FAF8F2] p-4 text-xs leading-relaxed text-[#3F5951] dark:bg-[#102B23] dark:text-[#B4CDC6]">
             <p>
               Pemilihan tema langsung memperbarui seluruh kanvas, header, kartu material, formulir, dan halaman AI Rescue Agent secara konsisten.
             </p>
@@ -236,13 +236,13 @@ export function AppearanceStudioSection({
               <div
                 className="flex flex-col justify-between rounded-2xl border p-4 transition-colors sm:col-span-2"
                 style={{
-                  backgroundColor: previewDark ? '#102B23' : '#F6F3E9',
+                  backgroundColor: previewDark ? '#102B23' : '#FAF8F2',
                   borderColor: previewDark ? 'rgba(167,243,208,0.16)' : 'rgba(6,78,59,0.12)',
                 }}
               >
                 <div>
                   <span
-                    className="font-mono text-[10px] uppercase opacity-75"
+                    className="font-mono text-[11px] uppercase opacity-75"
                   >
                     Textile · Grade A
                   </span>

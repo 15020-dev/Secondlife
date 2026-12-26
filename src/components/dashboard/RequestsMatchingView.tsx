@@ -239,10 +239,10 @@ export function RequestsMatchingView({
       </div>
 
       {/* Daftar Kebutuhan */}
-      <div className="sl-bento-card overflow-hidden rounded-3xl border border-[#064E3B]/12 bg-white">
-        <div className="flex items-center justify-between border-b border-[#064E3B]/10 bg-[#ECFDF5] px-5 py-3.5">
-          <h2 className="font-heading text-lg font-bold text-[#064E3B]">Daftar Kebutuhan</h2>
-          <span className="rounded-md border border-[#064E3B]/14 bg-white px-2.5 py-0.5 text-xs font-bold text-[#064E3B] tabular-nums">
+      <div className="sl-bento-card overflow-hidden rounded-3xl border border-[#064E3B]/12 bg-white dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
+        <div className="flex items-center justify-between border-b border-[#064E3B]/10 bg-[#ECFDF5] px-5 py-3.5 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
+          <h2 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">Daftar Kebutuhan</h2>
+          <span className="rounded-md border border-[#064E3B]/14 bg-white px-2.5 py-0.5 text-xs font-bold text-[#064E3B] tabular-nums dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#A7F3D0]">
             {requests.length} permintaan
           </span>
         </div>
@@ -252,11 +252,11 @@ export function RequestsMatchingView({
             <ContextualSkeleton variant="list" count={3} label="Memuat daftar kebutuhan..." />
           </div>
         ) : requests.length === 0 ? (
-          <div className="p-8 text-center text-sm font-medium text-[#3F5951]">
+          <div className="p-8 text-center text-sm font-medium text-[#3F5951] dark:text-[#B4CDC6]">
             Belum ada kebutuhan yang dicatat.
           </div>
         ) : (
-          <div className="divide-y divide-[#064E3B]/10">
+          <div className="divide-y divide-[#064E3B]/10 dark:divide-[#A7F3D0]/12">
             {matchingId !== null && (
               <div className="p-4">
                 <SecondLifeInlineLoader variant="request" compact />
@@ -268,14 +268,14 @@ export function RequestsMatchingView({
                 <div
                   key={r.id}
                   className={`flex flex-col justify-between gap-4 p-5 lg:flex-row lg:items-center ${
-                    isSelected ? 'bg-[#ECFDF5]/45' : ''
+                    isSelected ? 'bg-[#ECFDF5]/45 dark:bg-[#123128]/55' : ''
                   }`}
                 >
                   <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#3F5951]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#3F5951] dark:text-[#A7D3C5]">
                       <span>{r.seekerOrg || r.seekerName}</span>
                       <span>·</span>
-                      <span className="rounded border border-[#064E3B]/14 bg-white px-1.5 py-0.5 font-mono text-[#064E3B] tabular-nums">
+                      <span className="rounded border border-[#064E3B]/14 bg-white px-1.5 py-0.5 font-mono text-[#064E3B] tabular-nums dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#6EE7B7]">
                         {formatWeight(r.requiredQuantity, r.unit)}
                       </span>
                       <span>·</span>
@@ -284,10 +284,10 @@ export function RequestsMatchingView({
                       <span>Min. Kelas {r.minimumQuality}</span>
                       {r.deadline && <span>· Tenggat {formatDateId(r.deadline)}</span>}
                     </div>
-                    <h3 className="font-heading text-lg font-bold leading-snug text-[#172B25]">
+                    <h3 className="font-heading text-lg font-bold leading-snug text-[#172B25] dark:text-[#ECFDF5]">
                       {r.requiredMaterial}
                     </h3>
-                    <p className="text-xs font-medium text-[#3F5951]">
+                    <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                       Area: {formatLocationLabel(r.locationPreference)} · Kondisi: {r.requiredCondition}
                     </p>
                   </div>
@@ -297,9 +297,9 @@ export function RequestsMatchingView({
                       type="button"
                       onClick={() => runMatch(r.id)}
                       disabled={matchingId === r.id}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#064E3B]/16 bg-white px-3.5 py-2 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#ECFDF5]"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#064E3B]/16 bg-white px-3.5 py-2 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
                     >
-                      <SlidersHorizontal className="h-3.5 w-3.5 text-[#047857]" />
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
                       {matchingId === r.id ? 'Menghitung...' : 'Hitung Cocok'}
                     </button>
                     <button
@@ -310,7 +310,7 @@ export function RequestsMatchingView({
                           `Carikan ${r.requiredQuantity} ${r.unit} ${r.materialType.toLowerCase()} bersih buat "${r.requiredMaterial}", cek kecocokan, gabung stok kecil kalau perlu, lalu susun proposal untuk ditinjau manusia.`,
                         )
                       }
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#064E3B] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857]"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#064E3B] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857] dark:bg-[#047857] dark:hover:bg-[#059669]"
                     >
                       <Bot className="h-3.5 w-3.5" />
                       Minta Agen AI
@@ -321,7 +321,7 @@ export function RequestsMatchingView({
                           type="button"
                           onClick={() => openEditModal(r)}
                           aria-label={`Edit ${r.requiredMaterial}`}
-                          className="rounded-xl border border-[#064E3B]/14 bg-[#FAF8F2] p-2 text-[#064E3B] transition-colors hover:bg-[#D1FAE5]"
+                          className="rounded-xl border border-[#064E3B]/14 bg-[#FAF8F2] p-2 text-[#064E3B] transition-colors hover:bg-[#D1FAE5] dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184035]"
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
@@ -329,7 +329,7 @@ export function RequestsMatchingView({
                           type="button"
                           onClick={() => handleDeleteRequest(r)}
                           aria-label={`Hapus ${r.requiredMaterial}`}
-                          className="rounded-xl bg-[#FDE8EC] p-2 text-[#A11D38] transition-colors hover:bg-[#D12C4A] hover:text-white"
+                          className="rounded-xl bg-[#FDE8EC] p-2 text-[#A11D38] transition-colors hover:bg-[#D12C4A] hover:text-white dark:bg-[#3A161F] dark:text-[#FECDD3]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -346,30 +346,30 @@ export function RequestsMatchingView({
       {/* Hasil Pencocokan & Agregasi */}
       {matchData && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-[#064E3B]/12 bg-[#FAF8F2] p-4 text-xs font-semibold text-[#172B25]">
+          <div className="rounded-2xl border border-[#064E3B]/12 bg-[#FAF8F2] p-4 text-xs font-semibold text-[#172B25] dark:border-[#A7F3D0]/14 dark:bg-[#123128] dark:text-[#A7F3D0]">
             {matchData.scoringNote}
           </div>
 
           {matchData.aggregationOptions.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <Layers className="h-5 w-5 text-[#047857]" />
-                <h2 className="font-heading text-lg font-bold text-[#064E3B]">Usulan Gabungan Stok Kecil</h2>
+                <Layers className="h-5 w-5 text-[#047857] dark:text-[#6EE7B7]" />
+                <h2 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">Usulan Gabungan Stok Kecil</h2>
               </div>
 
               {matchData.aggregationOptions.map((opt) => (
-                <div key={opt.label} className="sl-bento-card space-y-4 rounded-3xl border border-[#064E3B]/12 bg-white p-5">
-                  <div className="flex flex-col justify-between gap-3 border-b border-[#064E3B]/10 pb-3 md:flex-row md:items-center">
+                <div key={opt.label} className="sl-bento-card space-y-4 rounded-3xl border border-[#064E3B]/12 bg-white p-5 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
+                  <div className="flex flex-col justify-between gap-3 border-b border-[#064E3B]/10 pb-3 md:flex-row md:items-center dark:border-[#A7F3D0]/12">
                     <div>
-                      <h3 className="font-heading text-base font-bold text-[#064E3B]">{opt.label}</h3>
-                      <p className="text-xs font-medium text-[#3F5951]">{opt.explanation}</p>
+                      <h3 className="font-heading text-base font-bold text-[#064E3B] dark:text-[#ECFDF5]">{opt.label}</h3>
+                      <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">{opt.explanation}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-4">
                       <div className="text-right">
-                        <p className="text-[11px] font-semibold text-[#3F5951]">Terkumpul</p>
-                        <p className="font-mono text-lg font-bold text-[#064E3B] tabular-nums">
+                        <p className="text-[11px] font-semibold text-[#3F5951] dark:text-[#A7D3C5]">Terkumpul</p>
+                        <p className="font-mono text-lg font-bold text-[#064E3B] tabular-nums dark:text-[#6EE7B7]">
                           {formatWeight(opt.totalAllocatedQuantity, matchData.request.unit)}
-                          <span className="text-xs font-medium text-[#3F5951]">
+                          <span className="text-xs font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                             {' '}/ {formatWeight(opt.targetQuantity, matchData.request.unit)}
                           </span>
                         </p>
@@ -378,7 +378,7 @@ export function RequestsMatchingView({
                         type="button"
                         disabled={creatingProposal}
                         onClick={() => handleCreateManualProposal(opt)}
-                        className="whitespace-nowrap rounded-full bg-[#064E3B] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857] disabled:opacity-60"
+                        className="whitespace-nowrap rounded-full bg-[#064E3B] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857] dark:hover:bg-[#059669]"
                       >
                         Buat Proposal
                       </button>
@@ -389,18 +389,18 @@ export function RequestsMatchingView({
                     {opt.selectedItems.map((it) => (
                       <div
                         key={it.materialId}
-                        className="space-y-1 rounded-xl border border-[#064E3B]/12 bg-[#ECFDF5]/60 p-3.5 text-xs"
+                        className="space-y-1 rounded-xl border border-[#064E3B]/12 bg-[#ECFDF5]/60 p-3.5 text-xs dark:border-[#A7F3D0]/14 dark:bg-[#123128]"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-[#172B25]">
+                          <span className="font-bold text-[#172B25] dark:text-[#ECFDF5]">
                             {it.ownerOrg || it.ownerName}
                           </span>
-                          <span className="font-mono font-bold text-[#047857] tabular-nums">
+                          <span className="font-mono font-bold text-[#047857] tabular-nums dark:text-[#6EE7B7]">
                             {formatWeight(it.allocatedQuantity, it.unit)}
                           </span>
                         </div>
-                        <p className="font-semibold text-[#064E3B]">{it.materialName}</p>
-                        <p className="font-medium text-[#3F5951] tabular-nums">
+                        <p className="font-semibold text-[#064E3B] dark:text-[#A7F3D0]">{it.materialName}</p>
+                        <p className="font-medium text-[#3F5951] tabular-nums dark:text-[#B4CDC6]">
                           Skor {it.compatibilityScore}/100 · {it.materialType} · Kelas {it.qualityGrade}
                         </p>
                       </div>
@@ -413,16 +413,16 @@ export function RequestsMatchingView({
 
           {/* Kompatibel vs Ditolak */}
           <div className="grid gap-6 lg:grid-cols-12">
-            <div className="sl-bento-card overflow-hidden rounded-3xl border border-[#064E3B]/12 bg-white lg:col-span-7">
-              <div className="flex items-center gap-2 border-b border-[#064E3B]/10 bg-[#ECFDF5] px-5 py-3.5">
-                <CheckCircle2 className="h-4 w-4 text-[#047857]" />
-                <h3 className="font-heading text-base font-bold text-[#064E3B]">
+            <div className="sl-bento-card overflow-hidden rounded-3xl border border-[#064E3B]/12 bg-white lg:col-span-7 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
+              <div className="flex items-center gap-2 border-b border-[#064E3B]/10 bg-[#ECFDF5] px-5 py-3.5 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
+                <CheckCircle2 className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" />
+                <h3 className="font-heading text-base font-bold text-[#064E3B] dark:text-[#ECFDF5]">
                   Cocok ({matchData.compatibleResults.length})
                 </h3>
               </div>
-              <div className="divide-y divide-[#064E3B]/10">
+              <div className="divide-y divide-[#064E3B]/10 dark:divide-[#A7F3D0]/12">
                 {matchData.compatibleResults.length === 0 ? (
-                  <p className="p-5 text-sm font-medium text-[#3F5951]">
+                  <p className="p-5 text-sm font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                     Belum ada stok yang memenuhi syarat minimum.
                   </p>
                 ) : (
@@ -430,50 +430,50 @@ export function RequestsMatchingView({
                     <div key={m.materialId} className="space-y-2 p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="font-heading text-base font-bold leading-snug text-[#172B25]">
+                          <p className="font-heading text-base font-bold leading-snug text-[#172B25] dark:text-[#ECFDF5]">
                             {m.materialName}
                           </p>
-                          <p className="text-xs font-medium text-[#3F5951]">
+                          <p className="text-xs font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                             {m.ownerOrg || m.ownerName} · {formatWeight(m.quantity, m.unit)} · {formatLocationLabel(m.location)}
                           </p>
                         </div>
-                        <span className="rounded-lg bg-[#064E3B] px-2.5 py-0.5 font-mono text-xs font-bold text-white tabular-nums">
+                        <span className="rounded-lg bg-[#064E3B] px-2.5 py-0.5 font-mono text-xs font-bold text-white tabular-nums dark:bg-[#047857]">
                           {m.compatibilityScore}/100
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#ECFDF5]">
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-[#ECFDF5] dark:bg-[#123128]">
                         <div
-                          className="h-full rounded-full bg-[#047857]"
+                          className="h-full rounded-full bg-[#047857] dark:bg-[#6EE7B7]"
                           style={{ width: `${Math.min(100, m.compatibilityScore)}%` }}
                         />
                       </div>
-                      <p className="text-xs font-medium text-[#172B25]">{m.matchingReason}</p>
+                      <p className="text-xs font-medium text-[#172B25] dark:text-[#D1FAE5]">{m.matchingReason}</p>
                     </div>
                   ))
                 )}
               </div>
             </div>
 
-            <div className="sl-bento-card overflow-hidden rounded-3xl border border-[#064E3B]/12 bg-white lg:col-span-5">
-              <div className="flex items-center gap-2 border-b border-[#D12C4A]/15 bg-[#FDE8EC] px-5 py-3.5">
-                <AlertCircle className="h-4 w-4 text-[#A11D38]" />
-                <h3 className="font-heading text-base font-bold text-[#A11D38]">
+            <div className="sl-bento-card overflow-hidden rounded-3xl border border-[#064E3B]/12 bg-white lg:col-span-5 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
+              <div className="flex items-center gap-2 border-b border-[#D12C4A]/15 bg-[#FDE8EC] px-5 py-3.5 dark:bg-[#3A161F]">
+                <AlertCircle className="h-4 w-4 text-[#A11D38] dark:text-[#FECDD3]" />
+                <h3 className="font-heading text-base font-bold text-[#A11D38] dark:text-[#FECDD3]">
                   Dilewati ({matchData.rejectedResults.length})
                 </h3>
               </div>
-              <div className="divide-y divide-[#064E3B]/10">
+              <div className="divide-y divide-[#064E3B]/10 dark:divide-[#A7F3D0]/12">
                 {matchData.rejectedResults.length === 0 ? (
-                  <p className="p-5 text-sm font-medium text-[#3F5951]">Semua stok cocok.</p>
+                  <p className="p-5 text-sm font-medium text-[#3F5951] dark:text-[#B4CDC6]">Semua stok cocok.</p>
                 ) : (
                   matchData.rejectedResults.map((m) => (
                     <div key={m.materialId} className="space-y-1.5 p-4">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-bold text-[#172B25]">{m.materialName}</p>
-                        <span className="shrink-0 rounded bg-[#FDE8EC] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#A11D38] tabular-nums">
+                        <p className="text-sm font-bold text-[#172B25] dark:text-[#ECFDF5]">{m.materialName}</p>
+                        <span className="shrink-0 rounded bg-[#FDE8EC] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#A11D38] tabular-nums dark:bg-[#3A161F] dark:text-[#FECDD3]">
                           {m.compatibilityScore}
                         </span>
                       </div>
-                      <div className="rounded-lg border border-[#D12C4A]/20 bg-[#FDE8EC]/55 p-2 text-[11px] font-semibold text-[#A11D38]">
+                      <div className="rounded-lg border border-[#D12C4A]/20 bg-[#FDE8EC]/55 p-2 text-[11px] font-semibold text-[#A11D38] dark:bg-[#3A161F]/70 dark:text-[#FECDD3]">
                         {m.potentialIssues.map((iss, i) => (
                           <p key={i}>• {iss}</p>
                         ))}
@@ -494,9 +494,9 @@ export function RequestsMatchingView({
           role="dialog"
           aria-modal="true"
         >
-          <div className="sl-bento-card my-6 w-full max-w-2xl overflow-hidden rounded-3xl border border-[#064E3B]/15 bg-white">
-            <div className="flex items-center justify-between border-b border-[#064E3B]/10 bg-[#FAF8F2] px-5 py-4">
-              <h2 className="font-heading text-lg font-bold text-[#064E3B]">
+          <div className="sl-bento-card my-6 w-full max-w-2xl overflow-hidden rounded-3xl border border-[#064E3B]/15 bg-white dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]">
+            <div className="flex items-center justify-between border-b border-[#064E3B]/10 bg-[#FAF8F2] px-5 py-4 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
+              <h2 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">
                 {editingRequest ? 'Edit Kebutuhan' : 'Buat Kebutuhan Baru'}
               </h2>
               <button
@@ -506,31 +506,31 @@ export function RequestsMatchingView({
                   setEditingRequest(null);
                 }}
                 aria-label="Tutup modal kebutuhan"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#064E3B] shadow-sm"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#064E3B] shadow-sm dark:bg-[#0E2720] dark:text-[#A7F3D0]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <form onSubmit={handleSaveRequest} className="space-y-4 p-5">
+            <form onSubmit={handleSaveRequest} className="space-y-4 p-5 dark:bg-[#0E2720]">
               <div>
-                <label className="mb-1 block text-xs font-extrabold">
-                  Apa yang kamu butuhkan? <span className="text-[#B81D3B]">*</span>
+                <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
+                  Apa yang kamu butuhkan? <span className="text-[#D12C4A]">*</span>
                 </label>
                 <input
                   required
                   value={form.requiredMaterial}
                   onChange={(e) => setForm({ ...form, requiredMaterial: e.target.value })}
                   placeholder="Masukkan barang atau bahan yang sedang dicari"
-                  className="sketch-input w-full rounded-xl px-3.5 py-2 text-sm font-bold outline-none"
+                  className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3.5 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
                 />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-extrabold">Kategori</label>
+                  <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">Kategori</label>
                   <select
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-bold"
+                    className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
                     {MATERIAL_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -540,11 +540,11 @@ export function RequestsMatchingView({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-extrabold">Jenis Bahan</label>
+                  <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">Jenis Bahan</label>
                   <select
                     value={form.materialType}
                     onChange={(e) => setForm({ ...form, materialType: e.target.value })}
-                    className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-bold"
+                    className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
                     {MATERIAL_TYPES.map((t) => (
                       <option key={t} value={t}>
@@ -554,8 +554,8 @@ export function RequestsMatchingView({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-extrabold">
-                    Jumlah & Satuan <span className="text-[#B81D3B]">*</span>
+                  <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
+                    Jumlah &amp; Satuan <span className="text-[#D12C4A]">*</span>
                   </label>
                   <div className="flex gap-2">
                     <input
@@ -565,12 +565,12 @@ export function RequestsMatchingView({
                       required
                       value={form.requiredQuantity}
                       onChange={(e) => setForm({ ...form, requiredQuantity: e.target.value })}
-                      className="sketch-input w-full rounded-xl px-3 py-2 font-mono text-sm font-bold"
+                      className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2 font-mono text-sm font-semibold text-[#172B25] tabular-nums outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     />
                     <select
                       value={form.unit}
                       onChange={(e) => setForm({ ...form, unit: e.target.value })}
-                      className="sketch-input rounded-xl bg-white px-3 py-2 text-sm font-bold"
+                      className="rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     >
                       <option value="kg">kg</option>
                       <option value="buah">buah</option>
@@ -579,14 +579,14 @@ export function RequestsMatchingView({
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-extrabold">
-                    Lokasi <span className="text-[#B81D3B]">*</span>
+                  <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
+                    Lokasi <span className="text-[#D12C4A]">*</span>
                   </label>
                   <select
                     required
                     value={form.locationPreference}
                     onChange={(e) => setForm({ ...form, locationPreference: e.target.value })}
-                    className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-bold outline-none"
+                    className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
                     <option value="">Pilih wilayah...</option>
                     {LOCATION_OPTIONS.map((loc) => (
@@ -597,11 +597,11 @@ export function RequestsMatchingView({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-extrabold">Kondisi Minimum</label>
+                  <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">Kondisi Minimum</label>
                   <select
                     value={form.requiredCondition}
                     onChange={(e) => setForm({ ...form, requiredCondition: e.target.value })}
-                    className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-bold"
+                    className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
                     {CONDITION_OPTIONS.map((c) => (
                       <option key={c} value={c}>
@@ -611,13 +611,13 @@ export function RequestsMatchingView({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-extrabold">Kualitas Minimum</label>
+                  <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">Kualitas Minimum</label>
                   <select
                     value={form.minimumQuality}
                     onChange={(e) =>
                       setForm({ ...form, minimumQuality: e.target.value as 'A' | 'B' | 'C' })
                     }
-                    className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-bold"
+                    className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
                     {QUALITY_GRADES.map((g) => (
                       <option key={g} value={g}>
@@ -634,14 +634,14 @@ export function RequestsMatchingView({
                     setModalOpen(false);
                     setEditingRequest(null);
                   }}
-                  className="sketch-btn rounded-xl bg-white px-4 py-2 text-sm font-extrabold"
+                  className="sl-btn-secondary rounded-xl px-4 py-2 text-sm font-semibold"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={savingRequest}
-                  className="sketch-btn rounded-xl bg-[#17675F] px-5 py-2 text-sm font-extrabold text-white disabled:opacity-60"
+                  className="sl-btn-primary rounded-xl px-5 py-2 text-sm font-semibold disabled:opacity-60"
                 >
                   {savingRequest
                     ? 'Menyimpan...'

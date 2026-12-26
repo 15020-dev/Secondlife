@@ -86,7 +86,7 @@ function getPasswordStrength(pass: string): {
   barColor: string;
   textColor: string;
 } {
-  if (!pass) return { score: 0, label: '', barColor: 'bg-[#DDF1EA]', textColor: 'text-[#4B635E]' };
+  if (!pass) return { score: 0, label: '', barColor: 'bg-[#D1FAE5] dark:bg-[#194035]', textColor: 'text-[#3F5951] dark:text-[#B4CDC6]' };
   let score = 0;
   if (pass.length >= 6) score += 1;
   if (pass.length >= 8) score += 1;
@@ -94,10 +94,10 @@ function getPasswordStrength(pass: string): {
   if (/[0-9]/.test(pass)) score += 1;
   if (/[^A-Za-z0-9]/.test(pass)) score += 1;
 
-  if (score <= 1) return { score: 1, label: 'Lemah', barColor: 'bg-[#D12C4A]', textColor: 'text-[#A11D38]' };
-  if (score <= 2) return { score: 2, label: 'Cukup', barColor: 'bg-[#C99B3B]', textColor: 'text-[#7A5B14]' };
-  if (score <= 3) return { score: 3, label: 'Baik', barColor: 'bg-[#287A70]', textColor: 'text-[#17675F]' };
-  return { score: 4, label: 'Kuat', barColor: 'bg-[#17675F]', textColor: 'text-[#17675F]' };
+  if (score <= 1) return { score: 1, label: 'Lemah', barColor: 'bg-[#D12C4A]', textColor: 'text-[#A11D38] dark:text-[#FDA4AF]' };
+  if (score <= 2) return { score: 2, label: 'Cukup', barColor: 'bg-[#C99B3B]', textColor: 'text-[#7A5B14] dark:text-[#FDE68A]' };
+  if (score <= 3) return { score: 3, label: 'Baik', barColor: 'bg-[#047857]', textColor: 'text-[#047857] dark:text-[#6EE7B7]' };
+  return { score: 4, label: 'Kuat', barColor: 'bg-[#064E3B] dark:bg-[#6EE7B7]', textColor: 'text-[#064E3B] dark:text-[#A7F3D0]' };
 }
 
 function GoogleMark() {
@@ -464,14 +464,10 @@ export function AuthPage({
           : 'Satu langkah lagi sebelum mengakses seluruh fitur Second Life.';
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#F8FAF8]">
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#F8FAF8] dark:bg-[#071914]">
       {/* Mobile / Global Subtle Ambient Forest-Mint Gradient */}
       <div
-        className="pointer-events-none fixed inset-0"
-        style={{
-          background:
-            'radial-gradient(circle at 12% 10%, rgba(167,243,208,0.34), transparent 46%), radial-gradient(circle at 88% 85%, rgba(209,250,229,0.36), transparent 42%), linear-gradient(155deg, #F8FAF8 0%, #EEF6F2 50%, #E8F6F3 100%)',
-        }}
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_12%_10%,rgba(167,243,208,0.34),transparent_46%),radial-gradient(circle_at_88%_85%,rgba(209,250,229,0.36),transparent_42%),linear-gradient(155deg,#F8FAF8_0%,#EEF6F2_50%,#ECFDF5_100%)] dark:bg-[radial-gradient(circle_at_12%_10%,rgba(16,185,129,0.16),transparent_46%),radial-gradient(circle_at_88%_85%,rgba(6,78,59,0.35),transparent_45%),linear-gradient(155deg,#071914_0%,#0B201A_55%,#0E2720_100%)]"
       />
 
       <div className="relative z-10 grid min-h-screen w-full lg:grid-cols-12">
@@ -547,7 +543,7 @@ export function AuthPage({
           <div className="w-full max-w-[460px]">
             {/* Mobile Brand Header */}
             <div className="mb-5 flex flex-col items-center text-center lg:hidden">
-              <div className="inline-flex items-center rounded-2xl border border-[#064E3B]/12 bg-white/95 px-4 py-2 shadow-[0_10px_28px_rgba(2,44,34,0.1)] backdrop-blur-md">
+              <div className="inline-flex items-center rounded-2xl border border-[#064E3B]/12 bg-white/95 px-4 py-2 shadow-[0_10px_28px_rgba(2,44,34,0.1)] backdrop-blur-md dark:border-[#A7F3D0]/18 dark:bg-[#0E2720]/95">
                 <BrandLogo
                   variant="horizontal"
                   sizeClass="h-7 w-7"
@@ -555,16 +551,16 @@ export function AuthPage({
                   tone="eco"
                 />
               </div>
-              <h1 className="mt-3.5 font-display text-2xl leading-tight font-bold tracking-tight text-[#064E3B] sm:text-3xl">
+              <h1 className="mt-3.5 font-display text-2xl leading-tight font-bold tracking-tight text-[#064E3B] sm:text-3xl dark:text-[#EAF4F1]">
                 Welcome to a Better Way of Living.
               </h1>
-              <p className="mt-1.5 max-w-sm text-xs leading-relaxed font-medium text-[#3F5951]">
+              <p className="mt-1.5 max-w-sm text-xs leading-relaxed font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                 Temukan peluang, jelajahi inovasi, dan bangun masa depan yang lebih berkelanjutan bersama Second Life.
               </p>
             </div>
 
             {/* Glass Auth Card */}
-            <div className="overflow-hidden rounded-[28px] border border-[#064E3B]/12 bg-white/92 shadow-[0_28px_72px_rgba(2,44,34,0.14)] backdrop-blur-2xl">
+            <div className="overflow-hidden rounded-[28px] border border-[#064E3B]/12 bg-white/92 shadow-[0_28px_72px_rgba(2,44,34,0.14)] backdrop-blur-2xl dark:border-[#A7F3D0]/18 dark:bg-[#0E2720]/94 dark:shadow-[0_28px_72px_rgba(0,0,0,0.45)]">
               {/* Subtle top luminous accent bar */}
               <div className="h-1 w-full bg-gradient-to-r from-[#064E3B] via-[#047857] to-[#6EE7B7]" />
 
@@ -574,7 +570,7 @@ export function AuthPage({
                   <button
                     type="button"
                     onClick={() => switchMode('login')}
-                    className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#287A70] transition-colors hover:text-[#17675F]"
+                    className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#047857] transition-colors hover:text-[#064E3B] dark:text-[#6EE7B7] dark:hover:text-[#A7F3D0]"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
                     Kembali ke halaman masuk
@@ -582,10 +578,10 @@ export function AuthPage({
                 )}
 
                 <div className="mb-6">
-                  <h2 className="font-heading text-2xl font-bold tracking-tight text-[#133A35]">
+                  <h2 className="font-heading text-2xl font-bold tracking-tight text-[#172B25] dark:text-[#EAF4F1]">
                     {formHeading}
                   </h2>
-                  <p className="mt-1.5 text-sm font-medium text-[#4B635E]">
+                  <p className="mt-1.5 text-sm font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                     {formSubheading}
                   </p>
                 </div>
@@ -594,7 +590,7 @@ export function AuthPage({
                 {activeError && (
                   <div
                     role="alert"
-                    className="mb-5 flex items-start gap-2.5 rounded-2xl border border-[#D12C4A]/22 bg-[#FDE8EC]/90 px-4 py-3 text-xs leading-relaxed font-semibold text-[#A11D38]"
+                    className="mb-5 flex items-start gap-2.5 rounded-2xl border border-[#D12C4A]/22 bg-[#FDE8EC]/90 px-4 py-3 text-xs leading-relaxed font-semibold text-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#3A161F] dark:text-[#FECDD3]"
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{activeError}</span>
@@ -604,9 +600,9 @@ export function AuthPage({
                 {infoMsg && (
                   <div
                     role="status"
-                    className="mb-5 flex items-start gap-2.5 rounded-2xl border border-[#287A70]/22 bg-[#DDF1EA]/80 px-4 py-3 text-xs leading-relaxed font-semibold text-[#133A35]"
+                    className="mb-5 flex items-start gap-2.5 rounded-2xl border border-[#047857]/22 bg-[#ECFDF5] px-4 py-3 text-xs leading-relaxed font-semibold text-[#172B25] dark:border-[#A7F3D0]/22 dark:bg-[#123128] dark:text-[#EAF4F1]"
                   >
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#17675F]" />
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#064E3B] dark:text-[#6EE7B7]" />
                     <span>{infoMsg}</span>
                   </div>
                 )}
@@ -617,18 +613,18 @@ export function AuthPage({
                     <div>
                       <label
                         htmlFor="sl-login-identifier"
-                        className="mb-1.5 block text-xs font-semibold text-[#133A35]"
+                        className="mb-1.5 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
                       >
                         Email atau Username
                       </label>
                       <div
-                        className={`flex items-center gap-2.5 rounded-2xl border bg-[#F4FAF8]/80 px-3.5 py-3 transition-all focus-within:border-[#17675F] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A5DCD0]/35 ${
+                        className={`flex items-center gap-2.5 rounded-2xl border bg-[#F8FAF8]/85 px-3.5 py-3 transition-all focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
                           fieldErrors.loginIdentifier
                             ? 'border-[#D12C4A]/60'
-                            : 'border-[#17675F]/14'
+                            : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
                         }`}
                       >
-                        <Mail className="h-4 w-4 shrink-0 text-[#287A70]" />
+                        <Mail className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                         <input
                           id="sl-login-identifier"
                           type="text"
@@ -639,11 +635,11 @@ export function AuthPage({
                             clearFieldError('loginIdentifier');
                           }}
                           placeholder="nama@email.com atau username"
-                          className="w-full bg-transparent text-sm font-medium text-[#133A35] placeholder:text-[#4B635E]/55 outline-none"
+                          className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
                         />
                       </div>
                       {fieldErrors.loginIdentifier && (
-                        <p className="mt-1.5 text-[11px] font-semibold text-[#A11D38]">
+                        <p className="mt-1.5 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
                           {fieldErrors.loginIdentifier}
                         </p>
                       )}
@@ -653,7 +649,7 @@ export function AuthPage({
                       <div className="mb-1.5 flex items-center justify-between gap-2">
                         <label
                           htmlFor="sl-login-password"
-                          className="text-xs font-semibold text-[#133A35]"
+                          className="text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
                         >
                           Kata Sandi
                         </label>
@@ -665,19 +661,19 @@ export function AuthPage({
                             }
                             switchMode('forgot');
                           }}
-                          className="text-xs font-semibold text-[#287A70] transition-colors hover:text-[#17675F] hover:underline"
+                          className="text-xs font-semibold text-[#047857] transition-colors hover:text-[#064E3B] hover:underline dark:text-[#6EE7B7] dark:hover:text-[#A7F3D0]"
                         >
                           Lupa kata sandi?
                         </button>
                       </div>
                       <div
-                        className={`flex items-center gap-2.5 rounded-2xl border bg-[#F4FAF8]/80 px-3.5 py-3 transition-all focus-within:border-[#17675F] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A5DCD0]/35 ${
+                        className={`flex items-center gap-2.5 rounded-2xl border bg-[#F8FAF8]/85 px-3.5 py-3 transition-all focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
                           fieldErrors.loginPassword
                             ? 'border-[#D12C4A]/60'
-                            : 'border-[#17675F]/14'
+                            : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
                         }`}
                       >
-                        <KeyRound className="h-4 w-4 shrink-0 text-[#287A70]" />
+                        <KeyRound className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                         <input
                           id="sl-login-password"
                           type={showLoginPassword ? 'text' : 'password'}
@@ -688,13 +684,13 @@ export function AuthPage({
                             clearFieldError('loginPassword');
                           }}
                           placeholder="Masukkan kata sandi"
-                          className="w-full bg-transparent text-sm font-medium text-[#133A35] placeholder:text-[#4B635E]/55 outline-none"
+                          className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
                         />
                         <button
                           type="button"
                           onClick={() => setShowLoginPassword((prev) => !prev)}
                           aria-label={showLoginPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
-                          className="text-[#4B635E] transition-colors hover:text-[#17675F]"
+                          className="text-[#3F5951] transition-colors hover:text-[#064E3B] dark:text-[#B4CDC6] dark:hover:text-[#EAF4F1]"
                         >
                           {showLoginPassword ? (
                             <EyeOff className="h-4 w-4" />
@@ -704,19 +700,19 @@ export function AuthPage({
                         </button>
                       </div>
                       {fieldErrors.loginPassword && (
-                        <p className="mt-1.5 text-[11px] font-semibold text-[#A11D38]">
+                        <p className="mt-1.5 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
                           {fieldErrors.loginPassword}
                         </p>
                       )}
                     </div>
 
                     <div className="flex items-center justify-between pt-0.5">
-                      <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#4B635E] select-none">
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#3F5951] select-none dark:text-[#B4CDC6]">
                         <input
                           type="checkbox"
                           checked={rememberMe}
                           onChange={(e) => setRememberMe(e.target.checked)}
-                          className="h-4 w-4 rounded border-[#17675F]/30 text-[#17675F] accent-[#17675F]"
+                          className="h-4 w-4 rounded border-[#064E3B]/30 text-[#064E3B] accent-[#064E3B] dark:accent-[#047857]"
                         />
                         Ingat saya di perangkat ini
                       </label>
@@ -725,7 +721,7 @@ export function AuthPage({
                     <button
                       type="submit"
                       disabled={busy || googleBusy}
-                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(23,103,95,0.28)] transition-all hover:brightness-105 active:scale-[0.99] disabled:opacity-65"
+                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(2,44,34,0.28)] transition-all hover:brightness-105 active:scale-[0.99] disabled:opacity-65"
                     >
                       {busy ? (
                         <>
@@ -741,21 +737,21 @@ export function AuthPage({
                     </button>
 
                     <div className="relative flex items-center py-2">
-                      <div className="flex-1 border-t border-[#17675F]/12" />
-                      <span className="px-3 text-[11px] font-semibold tracking-wider text-[#4B635E]/80 uppercase">
+                      <div className="flex-1 border-t border-[#064E3B]/12 dark:border-[#A7F3D0]/14" />
+                      <span className="px-3 text-[11px] font-semibold tracking-wider text-[#3F5951]/80 uppercase dark:text-[#B4CDC6]/80">
                         atau
                       </span>
-                      <div className="flex-1 border-t border-[#17675F]/12" />
+                      <div className="flex-1 border-t border-[#064E3B]/12 dark:border-[#A7F3D0]/14" />
                     </div>
 
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-[#4B635E]">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                         <span>Wilayah awal akun Google</span>
                         <select
                           value={googleLocation}
                           onChange={(e) => setGoogleLocation(e.target.value as SupportedLocation)}
                           aria-label="Pilih wilayah awal untuk masuk dengan Google"
-                          className="rounded-lg border border-[#17675F]/15 bg-[#F4FAF8] px-2 py-1 text-[11px] font-semibold text-[#17675F] outline-none"
+                          className="rounded-lg border border-[#064E3B]/15 bg-[#F8FAF8] px-2 py-1 text-[11px] font-semibold text-[#064E3B] outline-none dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1]"
                         >
                           {LOCATION_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -768,11 +764,11 @@ export function AuthPage({
                         type="button"
                         disabled={busy || googleBusy}
                         onClick={() => onGoogleLogin(googleLocation, 'both', rememberMe)}
-                        className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-full border border-[#17675F]/18 bg-white px-5 py-2.5 text-sm font-semibold text-[#133A35] shadow-sm transition-colors hover:bg-[#F4FAF8] disabled:opacity-65"
+                        className="flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-full border border-[#064E3B]/18 bg-white px-5 py-2.5 text-sm font-semibold text-[#172B25] shadow-sm transition-colors hover:bg-[#ECFDF5] disabled:opacity-65 dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#EAF4F1] dark:hover:bg-[#194035]"
                       >
                         {googleBusy ? (
                           <>
-                            <Loader2 className="h-4 w-4 animate-spin text-[#17675F]" />
+                            <Loader2 className="h-4 w-4 animate-spin text-[#064E3B] dark:text-[#6EE7B7]" />
                             Membuka Google...
                           </>
                         ) : (
@@ -784,11 +780,11 @@ export function AuthPage({
                       </button>
                     </div>
 
-                    <div className="border-t border-[#17675F]/10 pt-5 text-center">
+                    <div className="border-t border-[#064E3B]/10 pt-5 text-center dark:border-[#A7F3D0]/14">
                       <button
                         type="button"
                         onClick={() => switchMode('register')}
-                        className="text-sm font-semibold text-[#17675F] transition-colors hover:text-[#287A70] hover:underline"
+                        className="text-sm font-semibold text-[#064E3B] transition-colors hover:text-[#047857] hover:underline dark:text-[#A7F3D0] dark:hover:text-[#6EE7B7]"
                       >
                         Belum punya akun? Daftar Sekarang
                       </button>
@@ -802,16 +798,18 @@ export function AuthPage({
                     <div>
                       <label
                         htmlFor="sl-reg-name"
-                        className="mb-1 block text-xs font-semibold text-[#133A35]"
+                        className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
                       >
                         Nama Lengkap
                       </label>
                       <div
-                        className={`flex items-center gap-2.5 rounded-2xl border bg-[#F4FAF8]/80 px-3.5 py-2.5 focus-within:border-[#17675F] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A5DCD0]/35 ${
-                          fieldErrors.regName ? 'border-[#D12C4A]/60' : 'border-[#17675F]/14'
+                        className={`flex items-center gap-2.5 rounded-2xl border bg-[#F8FAF8]/85 px-3.5 py-2.5 focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
+                          fieldErrors.regName
+                            ? 'border-[#D12C4A]/60'
+                            : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
                         }`}
                       >
-                        <User className="h-4 w-4 shrink-0 text-[#287A70]" />
+                        <User className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                         <input
                           id="sl-reg-name"
                           type="text"
@@ -822,11 +820,11 @@ export function AuthPage({
                             clearFieldError('regName');
                           }}
                           placeholder="Contoh: Nadya Pratama"
-                          className="w-full bg-transparent text-sm font-medium text-[#133A35] placeholder:text-[#4B635E]/55 outline-none"
+                          className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
                         />
                       </div>
                       {fieldErrors.regName && (
-                        <p className="mt-1 text-[11px] font-semibold text-[#A11D38]">
+                        <p className="mt-1 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
                           {fieldErrors.regName}
                         </p>
                       )}
@@ -836,16 +834,18 @@ export function AuthPage({
                       <div>
                         <label
                           htmlFor="sl-reg-email"
-                          className="mb-1 block text-xs font-semibold text-[#133A35]"
+                          className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
                         >
                           Email
                         </label>
                         <div
-                          className={`flex items-center gap-2 rounded-2xl border bg-[#F4FAF8]/80 px-3 py-2.5 focus-within:border-[#17675F] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A5DCD0]/35 ${
-                            fieldErrors.regEmail ? 'border-[#D12C4A]/60' : 'border-[#17675F]/14'
+                          className={`flex items-center gap-2 rounded-2xl border bg-[#F8FAF8]/85 px-3 py-2.5 focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
+                            fieldErrors.regEmail
+                              ? 'border-[#D12C4A]/60'
+                              : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
                           }`}
                         >
-                          <Mail className="h-4 w-4 shrink-0 text-[#287A70]" />
+                          <Mail className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                           <input
                             id="sl-reg-email"
                             type="email"
@@ -856,11 +856,11 @@ export function AuthPage({
                               clearFieldError('regEmail');
                             }}
                             placeholder="nama@email.com"
-                            className="w-full min-w-0 bg-transparent text-sm font-medium text-[#133A35] placeholder:text-[#4B635E]/55 outline-none"
+                            className="w-full min-w-0 bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
                           />
                         </div>
                         {fieldErrors.regEmail && (
-                          <p className="mt-1 text-[11px] font-semibold text-[#A11D38]">
+                          <p className="mt-1 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
                             {fieldErrors.regEmail}
                           </p>
                         )}
@@ -869,18 +869,18 @@ export function AuthPage({
                       <div>
                         <label
                           htmlFor="sl-reg-username"
-                          className="mb-1 block text-xs font-semibold text-[#133A35]"
+                          className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
                         >
                           Username
                         </label>
                         <div
-                          className={`flex items-center gap-1.5 rounded-2xl border bg-[#F4FAF8]/80 px-3 py-2.5 focus-within:border-[#17675F] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A5DCD0]/35 ${
+                          className={`flex items-center gap-1.5 rounded-2xl border bg-[#F8FAF8]/85 px-3 py-2.5 focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
                             fieldErrors.regUsername
                               ? 'border-[#D12C4A]/60'
-                              : 'border-[#17675F]/14'
+                              : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
                           }`}
                         >
-                          <span className="text-sm font-semibold text-[#287A70]">@</span>
+                          <span className="text-sm font-semibold text-[#047857] dark:text-[#6EE7B7]">@</span>
                           <input
                             id="sl-reg-username"
                             type="text"
@@ -891,11 +891,11 @@ export function AuthPage({
                               clearFieldError('regUsername');
                             }}
                             placeholder="nadya.sl"
-                            className="w-full min-w-0 bg-transparent text-sm font-medium text-[#133A35] placeholder:text-[#4B635E]/55 outline-none"
+                            className="w-full min-w-0 bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
                           />
                         </div>
                         {fieldErrors.regUsername && (
-                          <p className="mt-1 text-[11px] font-semibold text-[#A11D38]">
+                          <p className="mt-1 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
                             {fieldErrors.regUsername}
                           </p>
                         )}
@@ -906,15 +906,15 @@ export function AuthPage({
                       <div>
                         <label
                           htmlFor="sl-reg-password"
-                          className="mb-1 block text-xs font-semibold text-[#133A35]"
+                          className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
                         >
                           Password
                         </label>
                         <div
-                          className={`flex items-center gap-1.5 rounded-2xl border bg-[#F4FAF8]/80 px-3 py-2.5 focus-within:border-[#17675F] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A5DCD0]/35 ${
+                          className={`flex items-center gap-1.5 rounded-2xl border bg-[#F8FAF8]/85 px-3 py-2.5 focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
                             fieldErrors.regPassword
                               ? 'border-[#D12C4A]/60'
-                              : 'border-[#17675F]/14'
+                              : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
                           }`}
                         >
                           <input
@@ -927,13 +927,13 @@ export function AuthPage({
                               clearFieldError('regPassword');
                             }}
                             placeholder="Min. 6 karakter"
-                            className="w-full min-w-0 bg-transparent text-sm font-medium text-[#133A35] placeholder:text-[#4B635E]/55 outline-none"
+                            className="w-full min-w-0 bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
                           />
                           <button
                             type="button"
                             onClick={() => setShowRegPassword((v) => !v)}
                             aria-label={showRegPassword ? 'Sembunyikan password' : 'Lihat password'}
-                            className="text-[#4B635E] hover:text-[#17675F]"
+                            className="text-[#3F5951] hover:text-[#064E3B] dark:text-[#B4CDC6] dark:hover:text-[#EAF4F1]"
                           >
                             {showRegPassword ? (
                               <EyeOff className="h-4 w-4" />
@@ -943,7 +943,7 @@ export function AuthPage({
                           </button>
                         </div>
                         {fieldErrors.regPassword && (
-                          <p className="mt-1 text-[11px] font-semibold text-[#A11D38]">
+                          <p className="mt-1 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
                             {fieldErrors.regPassword}
                           </p>
                         )}
@@ -952,15 +952,15 @@ export function AuthPage({
                       <div>
                         <label
                           htmlFor="sl-reg-confirm"
-                          className="mb-1 block text-xs font-semibold text-[#133A35]"
+                          className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
                         >
                           Konfirmasi Password
                         </label>
                         <div
-                          className={`flex items-center gap-1.5 rounded-2xl border bg-[#F4FAF8]/80 px-3 py-2.5 focus-within:border-[#17675F] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A5DCD0]/35 ${
+                          className={`flex items-center gap-1.5 rounded-2xl border bg-[#F8FAF8]/85 px-3 py-2.5 focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
                             fieldErrors.regConfirmPassword
                               ? 'border-[#D12C4A]/60'
-                              : 'border-[#17675F]/14'
+                              : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
                           }`}
                         >
                           <input
@@ -973,7 +973,7 @@ export function AuthPage({
                               clearFieldError('regConfirmPassword');
                             }}
                             placeholder="Ulangi password"
-                            className="w-full min-w-0 bg-transparent text-sm font-medium text-[#133A35] placeholder:text-[#4B635E]/55 outline-none"
+                            className="w-full min-w-0 bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
                           />
                           <button
                             type="button"
@@ -983,7 +983,7 @@ export function AuthPage({
                                 ? 'Sembunyikan konfirmasi password'
                                 : 'Lihat konfirmasi password'
                             }
-                            className="text-[#4B635E] hover:text-[#17675F]"
+                            className="text-[#3F5951] hover:text-[#064E3B] dark:text-[#B4CDC6] dark:hover:text-[#EAF4F1]"
                           >
                             {showRegConfirm ? (
                               <EyeOff className="h-4 w-4" />
@@ -993,7 +993,7 @@ export function AuthPage({
                           </button>
                         </div>
                         {fieldErrors.regConfirmPassword && (
-                          <p className="mt-1 text-[11px] font-semibold text-[#A11D38]">
+                          <p className="mt-1 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
                             {fieldErrors.regConfirmPassword}
                           </p>
                         )}
@@ -1010,7 +1010,7 @@ export function AuthPage({
                               className={`h-1.5 rounded-full transition-colors ${
                                 passwordStrength.score >= lvl
                                   ? passwordStrength.barColor
-                                  : 'bg-[#DDF1EA]'
+                                  : 'bg-[#D1FAE5] dark:bg-[#194035]'
                               }`}
                             />
                           ))}
@@ -1022,7 +1022,7 @@ export function AuthPage({
                     )}
 
                     {/* Kalimantan Location Picker */}
-                    <div className="rounded-2xl border border-[#17675F]/12 bg-[#F4FAF8]/70 p-3">
+                    <div className="rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8]/75 p-3 dark:border-[#A7F3D0]/14 dark:bg-[#123128]/75">
                       <LocationPicker
                         value={regLoc}
                         onChange={(next) => {
@@ -1043,7 +1043,7 @@ export function AuthPage({
                         label="Lokasi Domisili (Kalimantan)"
                       />
                       {fieldErrors.regLocation && (
-                        <p className="mt-1.5 text-[11px] font-semibold text-[#A11D38]">
+                        <p className="mt-1.5 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
                           {fieldErrors.regLocation}
                         </p>
                       )}
@@ -1051,7 +1051,7 @@ export function AuthPage({
 
                     {/* Terms & Conditions */}
                     <div>
-                      <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed font-medium text-[#4B635E]">
+                      <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                         <input
                           type="checkbox"
                           checked={acceptTerms}
@@ -1059,14 +1059,14 @@ export function AuthPage({
                             setAcceptTerms(e.target.checked);
                             clearFieldError('acceptTerms');
                           }}
-                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#17675F]/30 accent-[#17675F]"
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#064E3B]/30 accent-[#064E3B] dark:accent-[#047857]"
                         />
                         <span>
                           Saya menyetujui{' '}
                           <button
                             type="button"
                             onClick={() => setTermsModalOpen(true)}
-                            className="font-semibold text-[#17675F] underline hover:text-[#287A70]"
+                            className="font-semibold text-[#064E3B] underline hover:text-[#047857] dark:text-[#A7F3D0] dark:hover:text-[#6EE7B7]"
                           >
                             Syarat &amp; Ketentuan
                           </button>{' '}
@@ -1074,7 +1074,7 @@ export function AuthPage({
                         </span>
                       </label>
                       {fieldErrors.acceptTerms && (
-                        <p className="mt-1 text-[11px] font-semibold text-[#A11D38]">
+                        <p className="mt-1 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
                           {fieldErrors.acceptTerms}
                         </p>
                       )}
@@ -1083,7 +1083,7 @@ export function AuthPage({
                     <button
                       type="submit"
                       disabled={busy || googleBusy}
-                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(23,103,95,0.28)] transition-all hover:brightness-105 active:scale-[0.99] disabled:opacity-65"
+                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(2,44,34,0.28)] transition-all hover:brightness-105 active:scale-[0.99] disabled:opacity-65"
                     >
                       {busy ? (
                         <>
@@ -1098,11 +1098,11 @@ export function AuthPage({
                       )}
                     </button>
 
-                    <div className="border-t border-[#17675F]/10 pt-4 text-center">
+                    <div className="border-t border-[#064E3B]/10 pt-4 text-center dark:border-[#A7F3D0]/14">
                       <button
                         type="button"
                         onClick={() => switchMode('login')}
-                        className="text-sm font-semibold text-[#17675F] hover:text-[#287A70] hover:underline"
+                        className="text-sm font-semibold text-[#064E3B] hover:text-[#047857] hover:underline dark:text-[#A7F3D0] dark:hover:text-[#6EE7B7]"
                       >
                         Sudah punya akun? Masuk di sini
                       </button>
@@ -1116,18 +1116,18 @@ export function AuthPage({
                     <div>
                       <label
                         htmlFor="sl-forgot-email"
-                        className="mb-1.5 block text-xs font-semibold text-[#133A35]"
+                        className="mb-1.5 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]"
                       >
                         Email Terdaftar
                       </label>
                       <div
-                        className={`flex items-center gap-2.5 rounded-2xl border bg-[#F4FAF8]/80 px-3.5 py-3 focus-within:border-[#17675F] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A5DCD0]/35 ${
+                        className={`flex items-center gap-2.5 rounded-2xl border bg-[#F8FAF8]/85 px-3.5 py-3 focus-within:border-[#064E3B] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#A7F3D0]/35 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7] dark:focus-within:bg-[#123128] dark:focus-within:ring-[#6EE7B7]/20 ${
                           fieldErrors.forgotEmail
                             ? 'border-[#D12C4A]/60'
-                            : 'border-[#17675F]/14'
+                            : 'border-[#064E3B]/14 dark:border-[#A7F3D0]/18'
                         }`}
                       >
-                        <Mail className="h-4 w-4 shrink-0 text-[#287A70]" />
+                        <Mail className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                         <input
                           id="sl-forgot-email"
                           type="email"
@@ -1138,11 +1138,11 @@ export function AuthPage({
                             clearFieldError('forgotEmail');
                           }}
                           placeholder="nama@email.com"
-                          className="w-full bg-transparent text-sm font-medium text-[#133A35] placeholder:text-[#4B635E]/55 outline-none"
+                          className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/55 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/55"
                         />
                       </div>
                       {fieldErrors.forgotEmail && (
-                        <p className="mt-1.5 text-[11px] font-semibold text-[#A11D38]">
+                        <p className="mt-1.5 text-[11px] font-semibold text-[#A11D38] dark:text-[#FDA4AF]">
                           {fieldErrors.forgotEmail}
                         </p>
                       )}
@@ -1151,7 +1151,7 @@ export function AuthPage({
                     <button
                       type="submit"
                       disabled={busy}
-                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(23,103,95,0.28)] transition-all hover:brightness-105 disabled:opacity-65"
+                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(2,44,34,0.28)] transition-all hover:brightness-105 disabled:opacity-65"
                     >
                       {busy ? (
                         <>
@@ -1171,16 +1171,16 @@ export function AuthPage({
                 {/* ================= VERIFY EMAIL VIEW ================= */}
                 {mode === 'verify' && (
                   <div className="space-y-4">
-                    <div className="flex flex-col items-center rounded-2xl border border-[#17675F]/12 bg-gradient-to-br from-[#E8F6F3] to-[#F6F3E9] px-5 py-6 text-center">
-                      <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#17675F] to-[#287A70] text-white shadow-md">
+                    <div className="flex flex-col items-center rounded-2xl border border-[#064E3B]/12 bg-gradient-to-br from-[#ECFDF5] to-[#FAF8F2] px-5 py-6 text-center dark:border-[#A7F3D0]/14 dark:from-[#123128] dark:to-[#0E2720]">
+                      <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#064E3B] to-[#047857] text-white shadow-md">
                         <MailCheck className="h-7 w-7" />
                       </div>
-                      <p className="text-sm font-semibold text-[#133A35]">
+                      <p className="text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                         Cek kotak masuk emailmu
                       </p>
-                      <p className="mt-1.5 text-xs leading-relaxed text-[#4B635E]">
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
                         Kami telah mengirimkan tautan verifikasi ke{' '}
-                        <strong className="font-semibold text-[#17675F]">
+                        <strong className="font-semibold text-[#064E3B] dark:text-[#A7F3D0]">
                           {verifyEmailAddress || 'email terdaftar'}
                         </strong>
                         . Klik tautan tersebut agar akunmu aktif sepenuhnya.
@@ -1191,7 +1191,7 @@ export function AuthPage({
                       type="button"
                       disabled={busy}
                       onClick={handleCheckVerification}
-                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(23,103,95,0.28)] transition-all hover:brightness-105 disabled:opacity-65"
+                      className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(2,44,34,0.28)] transition-all hover:brightness-105 disabled:opacity-65"
                     >
                       {busy ? (
                         <>
@@ -1210,7 +1210,7 @@ export function AuthPage({
                       type="button"
                       disabled={busy || resendCooldown > 0}
                       onClick={handleResendClick}
-                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[#17675F]/18 bg-white px-5 py-2.5 text-sm font-semibold text-[#17675F] transition-colors hover:bg-[#F4FAF8] disabled:opacity-60"
+                      className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[#064E3B]/18 bg-white px-5 py-2.5 text-sm font-semibold text-[#064E3B] transition-colors hover:bg-[#ECFDF5] disabled:opacity-60 dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#EAF4F1] dark:hover:bg-[#194035]"
                     >
                       <RefreshCw className="h-4 w-4" />
                       {resendCooldown > 0
@@ -1218,11 +1218,11 @@ export function AuthPage({
                         : 'Kirim Ulang Email Verifikasi'}
                     </button>
 
-                    <div className="border-t border-[#17675F]/10 pt-4 text-center">
+                    <div className="border-t border-[#064E3B]/10 pt-4 text-center dark:border-[#A7F3D0]/14">
                       <button
                         type="button"
                         onClick={() => void onLogoutFromVerify?.()}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A11D38] hover:underline"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A11D38] hover:underline dark:text-[#FDA4AF]"
                       >
                         <LogOut className="h-3.5 w-3.5" />
                         Keluar / Ganti Akun
@@ -1233,8 +1233,8 @@ export function AuthPage({
               </div>
             </div>
 
-            <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-[#315D4D]/85">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#17675F]" />
+            <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#064E3B] dark:text-[#6EE7B7]" />
               Autentikasi terenkripsi &amp; seluruh akses terlindungi oleh server Second Life.
             </p>
           </div>
@@ -1244,31 +1244,31 @@ export function AuthPage({
       {/* Terms & Conditions Modal */}
       {termsModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#133A35]/55 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="Syarat dan Ketentuan Second Life"
           onClick={() => setTermsModalOpen(false)}
         >
           <div
-            className="animate-fade-up flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-[26px] border border-white/70 bg-white shadow-[0_28px_72px_rgba(19,58,53,0.3)]"
+            className="animate-fade-up flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-[26px] border border-[#064E3B]/14 bg-white shadow-[0_28px_72px_rgba(2,44,34,0.3)] dark:border-[#A7F3D0]/18 dark:bg-[#0E2720]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#17675F]/12 bg-gradient-to-r from-[#E8F6F3] to-[#F6F3E9] px-5 py-4">
-              <h2 className="font-heading text-xl font-bold text-[#17675F]">
+            <div className="flex items-center justify-between border-b border-[#064E3B]/12 bg-gradient-to-r from-[#ECFDF5] to-[#FAF8F2] px-5 py-4 dark:border-[#A7F3D0]/14 dark:from-[#123128] dark:to-[#0E2720]">
+              <h2 className="font-heading text-xl font-bold text-[#064E3B] dark:text-[#EAF4F1]">
                 Syarat &amp; Ketentuan
               </h2>
               <button
                 type="button"
                 onClick={() => setTermsModalOpen(false)}
                 aria-label="Tutup syarat dan ketentuan"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#17675F] shadow-sm hover:bg-[#DDF1EA]"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#064E3B] shadow-sm hover:bg-[#D1FAE5] dark:bg-[#123128] dark:text-[#EAF4F1] dark:hover:bg-[#194035]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 space-y-3 overflow-y-auto p-5 text-xs leading-relaxed font-medium text-[#3D4A47]">
-              <p className="font-semibold text-[#133A35]">
+            <div className="flex-1 space-y-3 overflow-y-auto p-5 text-xs leading-relaxed font-medium text-[#3F5951] dark:text-[#B4CDC6]">
+              <p className="font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                 Selamat datang di ekosistem berkelanjutan Second Life Kalimantan.
               </p>
               <p>
@@ -1284,7 +1284,7 @@ export function AuthPage({
                 4. <strong>Bantuan AI:</strong> Rekomendasi AI Agent dan Compatibility Score bersifat transparan serta dapat ditinjau ulang sebelum pengguna mengambil keputusan akhir.
               </p>
             </div>
-            <div className="border-t border-[#17675F]/10 bg-[#F4FAF8] px-5 py-3.5">
+            <div className="border-t border-[#064E3B]/10 bg-[#F8FAF8] px-5 py-3.5 dark:border-[#A7F3D0]/14 dark:bg-[#123128]">
               <button
                 type="button"
                 onClick={() => {
@@ -1292,7 +1292,7 @@ export function AuthPage({
                   clearFieldError('acceptTerms');
                   setTermsModalOpen(false);
                 }}
-                className="w-full rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] py-2.5 text-sm font-semibold text-white shadow-sm hover:brightness-105"
+                className="w-full rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] py-2.5 text-sm font-semibold text-white shadow-sm hover:brightness-105"
               >
                 Saya Mengerti &amp; Setuju
               </button>

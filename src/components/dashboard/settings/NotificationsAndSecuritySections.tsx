@@ -102,7 +102,7 @@ export function NotificationsSection({
       {/* Asymmetric Priority Grouping */}
       <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
         {/* Tier 1: Urgent Transaction & Request Responses (5 cols, Dark Editorial Anchor) */}
-        <div className="rounded-[26px] bg-[#F6F3E9] p-6 sm:p-7 lg:col-span-5 dark:bg-[#102B23]">
+        <div className="rounded-[26px] bg-[#FAF8F2] p-6 sm:p-7 lg:col-span-5 dark:bg-[#102B23]">
           <div className="border-b border-[#064E3B]/14 pb-4 dark:border-[#A7F3D0]/14">
             <span className="font-mono text-[11px] font-semibold text-[#047857] uppercase dark:text-[#6EE7B7]">
               Prioritas Tinggi · Interaksi Langsung
@@ -110,7 +110,7 @@ export function NotificationsSection({
             <h3 className="font-serif-editorial mt-1.5 text-2xl font-semibold text-[#064E3B] dark:text-white">
               Permintaan &amp; Respons
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-[#4B635E] dark:text-[#B4CDC6]">
+            <p className="mt-1 text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
               Kabar krusial agar permintaan material, persetujuan, dan obrolan komunitas tidak terlewat.
             </p>
           </div>
@@ -140,7 +140,7 @@ export function NotificationsSection({
         {/* Tier 2: Material Recommendations, Suppliers, Stock, AI & System (7 cols, Hairline Editorial List) */}
         <div className="space-y-6 lg:col-span-7">
           <div className="border-b border-[#064E3B]/14 pb-3 dark:border-[#A7F3D0]/14">
-            <span className="font-mono text-[11px] font-semibold text-[#4B635E] uppercase dark:text-[#9BBDB3]">
+            <span className="font-mono text-[11px] font-semibold text-[#3F5951] uppercase dark:text-[#9BBDB3]">
               Sinyal Sekunder · Pemantauan Ekosistem
             </span>
             <h3 className="font-serif-editorial mt-1 text-2xl font-semibold text-[#172B25] dark:text-white">
@@ -299,7 +299,7 @@ export function SecurityPrivacySection({
                 <p className="text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                   {isVerified ? 'Alamat Email Terverifikasi' : 'Email Belum Diverifikasi'}
                 </p>
-                <p className="mt-0.5 font-mono text-xs text-[#4B635E] dark:text-[#9BBDB3]">
+                <p className="mt-0.5 font-mono text-xs text-[#3F5951] dark:text-[#9BBDB3]">
                   {user.email}
                 </p>
               </div>
@@ -380,14 +380,14 @@ export function SecurityPrivacySection({
             </div>
 
             {/* Live What Others See */}
-            <div className="rounded-2xl bg-[#F6F3E9] p-4 dark:bg-[#102B23]">
-              <p className="font-mono text-[10px] tracking-wider text-[#047857] uppercase dark:text-[#6EE7B7]">
+            <div className="rounded-2xl bg-[#FAF8F2] p-4 dark:bg-[#102B23]">
+              <p className="font-mono text-[11px] tracking-wider text-[#047857] uppercase dark:text-[#6EE7B7]">
                 Yang Terlihat oleh Pengguna Lain
               </p>
               <p className="font-serif-editorial mt-1.5 text-xl font-semibold text-[#172B25] dark:text-white">
                 {privacyLabel.title}
               </p>
-              <p className="text-xs text-[#4B635E] dark:text-[#B4CDC6]">
+              <p className="text-xs text-[#3F5951] dark:text-[#B4CDC6]">
                 {privacyLabel.sub} · {privacyLabel.detail}
               </p>
             </div>
@@ -423,7 +423,7 @@ export function SecurityPrivacySection({
                       type="button"
                       onClick={() => setShowCurrentPw((v) => !v)}
                       aria-label="Tampilkan sandi saat ini"
-                      className="absolute top-3 right-3 text-[#4B635E] dark:text-[#9BBDB3]"
+                      className="absolute top-3 right-3 text-[#3F5951] dark:text-[#9BBDB3]"
                     >
                       {showCurrentPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -449,7 +449,7 @@ export function SecurityPrivacySection({
                         type="button"
                         onClick={() => setShowNewPw((v) => !v)}
                         aria-label="Tampilkan sandi baru"
-                        className="absolute top-3 right-3 text-[#4B635E] dark:text-[#9BBDB3]"
+                        className="absolute top-3 right-3 text-[#3F5951] dark:text-[#9BBDB3]"
                       >
                         {showNewPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
@@ -483,7 +483,7 @@ export function SecurityPrivacySection({
                         }}
                       />
                     </div>
-                    <p className="text-[11px] font-medium text-[#4B635E] dark:text-[#9BBDB3]">
+                    <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#9BBDB3]">
                       Kekuatan sandi: <span className="font-semibold text-[#172B25] dark:text-white">{pwStrength.label}</span>
                     </p>
                   </div>
@@ -504,7 +504,7 @@ export function SecurityPrivacySection({
                 </button>
               </form>
             ) : (
-              <p className="text-xs leading-relaxed text-[#4B635E] dark:text-[#B4CDC6]">
+              <p className="text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
                 Akun ini terhubung melalui Google Sign-In. Perubahan kata sandi dan autentikasi dua faktor dikelola langsung melalui Pengaturan Akun Google milikmu.
               </p>
             )}
@@ -554,7 +554,7 @@ export function SecurityPrivacySection({
             <h3 className="font-serif-editorial text-2xl font-semibold text-[#064E3B] dark:text-[#ECFDF5]">
               Akhiri sesi di perangkat lain?
             </h3>
-            <p className="text-xs leading-relaxed text-[#4B635E] dark:text-[#B4CDC6]">
+            <p className="text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
               Token refresh di perangkat lain akan dicabut oleh server sehingga perangkat lain diminta masuk ulang. Sesi perangkat ini tetap dipertahankan.
             </p>
             <div className="flex justify-end gap-2 pt-2">

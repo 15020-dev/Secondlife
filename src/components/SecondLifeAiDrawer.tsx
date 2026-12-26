@@ -402,7 +402,7 @@ export function SecondLifeAiDrawer({
       onClick={onClose}
     >
       <div
-        className="sl-ai-drawer-enter relative flex h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-[#064E3B]/15 bg-gradient-to-b from-[#F8FAF8] via-white to-[#ECFDF5]/60 shadow-[0_28px_80px_rgba(2,44,34,0.32)] sm:h-[min(740px,88vh)] sm:rounded-[30px]"
+        className="sl-ai-drawer-enter relative flex h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border border-[#064E3B]/15 bg-gradient-to-b from-[#F8FAF8] via-white to-[#ECFDF5]/60 shadow-[0_28px_80px_rgba(2,44,34,0.32)] sm:h-[min(740px,88vh)] sm:rounded-[30px] dark:border-[#A7F3D0]/16 dark:from-[#071914] dark:via-[#0B201A] dark:to-[#0E2720]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile grab handle */}
@@ -410,11 +410,11 @@ export function SecondLifeAiDrawer({
           className="flex justify-center pt-2.5 pb-1 sm:hidden"
           aria-hidden="true"
         >
-          <span className="h-1 w-10 rounded-full bg-[#064E3B]/20" />
+          <span className="h-1 w-10 rounded-full bg-[#064E3B]/20 dark:bg-[#A7F3D0]/25" />
         </div>
 
         {/* Header */}
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#064E3B]/10 bg-white/90 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-4">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[#064E3B]/10 bg-white/90 px-4 py-3 backdrop-blur-md sm:px-6 sm:py-4 dark:border-[#A7F3D0]/12 dark:bg-[#0B201A]/90">
           <div className="flex min-w-0 items-center gap-3">
             <BrandLogo variant="mark" sizeClass="h-9 w-9 shrink-0" />
             <div className="min-w-0">
@@ -423,7 +423,7 @@ export function SecondLifeAiDrawer({
                   Second Life AI
                 </h2>
                 <Sparkles
-                  className="h-4 w-4 shrink-0 text-[#047857]"
+                  className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]"
                   aria-hidden="true"
                 />
               </div>
@@ -440,7 +440,7 @@ export function SecondLifeAiDrawer({
                 onClick={handleReset}
                 aria-label="Percakapan baru"
                 title="Percakapan baru"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-[#3F5951] transition-colors hover:bg-[#D1FAE5] hover:text-[#064E3B]"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-[#3F5951] transition-colors hover:bg-[#D1FAE5] hover:text-[#064E3B] dark:hover:bg-[#123128]"
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
@@ -450,7 +450,7 @@ export function SecondLifeAiDrawer({
               onClick={onClose}
               aria-label="Tutup AI Agent"
               title="Tutup AI Agent"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#D1FAE5]/75 text-[#064E3B] transition-colors hover:bg-[#A7F3D0]"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#D1FAE5]/75 text-[#064E3B] transition-colors hover:bg-[#A7F3D0] dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184034]"
             >
               <X className="h-5 w-5" />
             </button>
@@ -461,8 +461,8 @@ export function SecondLifeAiDrawer({
         <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
           {messages.length === 0 ? (
             <div className="mx-auto flex max-w-lg flex-col items-center space-y-6 py-4 text-center sm:py-6">
-              <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#D1FAE5] to-[#6EE7B7]/60 shadow-[0_12px_28px_rgba(6,78,59,0.16)] ring-1 ring-white">
-                <Sparkles className="h-8 w-8 text-[#064E3B]" strokeWidth={1.7} />
+              <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#D1FAE5] to-[#6EE7B7]/60 shadow-[0_12px_28px_rgba(6,78,59,0.16)] ring-1 ring-white dark:from-[#123128] dark:to-[#047857]/55 dark:ring-[#A7F3D0]/20">
+                <Sparkles className="h-8 w-8 text-[#064E3B] dark:text-[#A7F3D0]" strokeWidth={1.7} />
               </div>
 
               <div className="space-y-2">
@@ -609,7 +609,7 @@ export function SecondLifeAiDrawer({
                                       strokeDashoffset={dash}
                                     />
                                   </svg>
-                                  <span className="absolute inset-0 flex items-center justify-center font-mono text-[10px] font-bold text-[#064E3B] tabular-nums">
+                                  <span className="absolute inset-0 flex items-center justify-center font-mono text-[11px] font-bold text-[#064E3B] tabular-nums">
                                     {cm.compatibilityScore}%
                                   </span>
                                 </div>
@@ -618,12 +618,12 @@ export function SecondLifeAiDrawer({
                                     {cm.materialName}
                                   </p>
                                   <p
-                                    className="truncate text-[10px] font-semibold"
+                                    className="truncate text-[11px] font-semibold"
                                     style={{ color: cm.tier.color }}
                                   >
                                     {cm.tier.label}
                                   </p>
-                                  <p className="truncate text-[10px] text-[#3F5951]">
+                                  <p className="truncate text-[11px] text-[#3F5951]">
                                     {cm.supplierName} · {cm.availableQuantity} {cm.unit}
                                     {cm.shortfallMeters ? ` (kurang ${cm.shortfallMeters} m)` : ''}
                                   </p>
@@ -633,7 +633,7 @@ export function SecondLifeAiDrawer({
                           })}
                         </div>
                         {msg.multiSupplierSuggestion?.canSuggest && (
-                          <p className="rounded-xl border border-[#D8C99A]/60 bg-[#FAF6EA] px-3 py-2 text-[11px] leading-relaxed text-[#5D4E2E]">
+                          <p className="rounded-xl border border-[#D8C99A]/60 bg-[#FAF6EA] px-3 py-2 text-[11px] leading-relaxed text-[#5D4E2E] dark:border-[#E8DFC0]/25 dark:bg-[#232016] dark:text-[#E8DFC0]">
                             {msg.multiSupplierSuggestion.explanation}
                           </p>
                         )}
@@ -742,13 +742,13 @@ export function SecondLifeAiDrawer({
         </div>
 
         {/* Input Composer */}
-        <footer className="shrink-0 border-t border-[#064E3B]/10 bg-white/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] backdrop-blur-md sm:px-5 sm:py-3.5">
+        <footer className="shrink-0 border-t border-[#064E3B]/10 bg-white/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] backdrop-blur-md sm:px-5 sm:py-3.5 dark:border-[#A7F3D0]/12 dark:bg-[#0B201A]/95">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               sendMessage();
             }}
-            className="flex items-center gap-2 rounded-full border border-[#064E3B]/18 bg-[#F8FAF8] p-1.5 pl-4 transition-all focus-within:border-[#047857] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#6EE7B7]/60"
+            className="flex items-center gap-2 rounded-full border border-[#064E3B]/18 bg-[#F8FAF8] p-1.5 pl-4 transition-all focus-within:border-[#047857] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#6EE7B7]/60 dark:border-[#A7F3D0]/16 dark:bg-[#102B23] dark:focus-within:bg-[#123128]"
           >
             <input
               ref={inputRef}
@@ -769,7 +769,7 @@ export function SecondLifeAiDrawer({
               }}
               aria-label="Unggah foto untuk analisis material"
               title="Unggah foto untuk analisis material"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#047857] transition-colors hover:bg-[#D1FAE5] hover:text-[#064E3B]"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#047857] transition-colors hover:bg-[#D1FAE5] hover:text-[#064E3B] dark:text-[#6EE7B7] dark:hover:bg-[#123128]"
             >
               <Camera className="h-4.5 w-4.5" />
             </button>
@@ -785,7 +785,7 @@ export function SecondLifeAiDrawer({
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${
                   isListening
                     ? 'bg-[#D12C4A] text-white'
-                    : 'text-[#047857] hover:bg-[#D1FAE5] hover:text-[#064E3B]'
+                    : 'text-[#047857] hover:bg-[#D1FAE5] hover:text-[#064E3B] dark:text-[#6EE7B7] dark:hover:bg-[#123128]'
                 }`}
               >
                 {isListening ? (
@@ -808,7 +808,7 @@ export function SecondLifeAiDrawer({
           </form>
 
           {!providerStatus?.isLlmActive && providerStatus && (
-            <p className="mt-2 px-2 text-center text-[10px] leading-snug text-[#3F5951]">
+            <p className="mt-2 px-2 text-center text-[11px] leading-snug text-[#3F5951]">
               Menampilkan hasil pencarian database nyata. Ringkasan cerdas aktif otomatis saat layanan LLM tersedia di server.
             </p>
           )}

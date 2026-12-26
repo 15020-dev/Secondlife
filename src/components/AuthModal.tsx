@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Leaf,
   LogIn,
   Mail,
   MapPin,
@@ -22,7 +23,6 @@ import {
   type UserRole,
 } from '../shared/constants.ts';
 import { BrandLogo } from './BrandLogo.tsx';
-import { LeafMascot } from './SketchDoodles.tsx';
 
 interface AuthModalProps {
   open: boolean;
@@ -199,17 +199,17 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#133A35]/48 p-3 backdrop-blur-[6px] sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-3 backdrop-blur-[6px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Masuk atau daftar ke Second Life"
       onClick={onClose}
     >
       <div
-        className="animate-fade-up flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-[#287A70]/15 bg-[#F4FAF8] shadow-[0_24px_70px_rgba(23,103,95,0.26)]"
+        className="animate-fade-up flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[28px] border border-[#064E3B]/14 bg-[#F8FAF8] shadow-[0_24px_70px_rgba(2,44,34,0.28)] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#287A70]/12 bg-gradient-to-r from-[#E8F6F3] to-white px-4 py-3.5 sm:px-5">
+        <div className="flex items-center justify-between border-b border-[#064E3B]/10 bg-gradient-to-r from-[#ECFDF5] to-white px-4 py-3.5 sm:px-5 dark:border-[#A7F3D0]/12 dark:from-[#123128] dark:to-[#0E2720]">
           <BrandLogo
             variant="horizontal"
             sizeClass="h-8 w-8"
@@ -220,26 +220,26 @@ export function AuthModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup jendela masuk"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#287A70]/15 bg-[#DDF1EA] text-[#17675F] transition-colors hover:bg-[#A5DCD0]"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#064E3B]/15 bg-[#D1FAE5] text-[#064E3B] transition-colors hover:bg-[#A7F3D0] dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#ECFDF5]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
-          <div className="flex items-center gap-3 rounded-2xl border border-[#287A70]/12 bg-white p-3.5 shadow-sm">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#E8F6F3]">
-              <LeafMascot className="h-10 w-10" />
+          <div className="flex items-center gap-3 rounded-2xl border border-[#064E3B]/12 bg-white p-3.5 shadow-sm dark:border-[#A7F3D0]/14 dark:bg-[#123128]">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#064E3B] to-[#047857] text-[#A7F3D0]">
+              <Leaf className="h-6 w-6" strokeWidth={1.8} />
             </div>
             <div>
-              <h2 className="font-heading text-lg font-bold leading-tight text-[#17675F] sm:text-xl">
+              <h2 className="font-heading text-lg font-bold leading-tight text-[#064E3B] sm:text-xl dark:text-[#ECFDF5]">
                 {tab === 'login'
                   ? 'Selamat datang di Second Life'
                   : tab === 'register'
                     ? 'Buat akun barumu'
                     : 'Atur ulang kata sandi'}
               </h2>
-              <p className="text-xs font-medium text-[#4B635E]">
+              <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                 Berbagi &amp; menemukan peluang berkelanjutan di Samarinda dan Kalimantan.
               </p>
             </div>
@@ -247,14 +247,14 @@ export function AuthModal({
 
           {/* Tab Switcher */}
           {tab !== 'forgot' && (
-            <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-white/80 p-1 ring-1 ring-[#17675F]/10">
+            <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-white/90 p-1 ring-1 ring-[#064E3B]/10 dark:bg-[#123128] dark:ring-[#A7F3D0]/15">
               <button
                 type="button"
                 onClick={() => switchTab('login')}
                 className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold transition-all ${
                   tab === 'login'
-                    ? 'bg-gradient-to-r from-[#17675F] to-[#287A70] text-white shadow-sm'
-                    : 'text-[#4B635E] hover:text-[#17675F]'
+                    ? 'bg-gradient-to-r from-[#064E3B] to-[#047857] text-white shadow-sm'
+                    : 'text-[#3F5951] hover:text-[#064E3B] dark:text-[#B4CDC6] dark:hover:text-[#A7F3D0]'
                 }`}
               >
                 <LogIn className="h-4 w-4" />
@@ -265,8 +265,8 @@ export function AuthModal({
                 onClick={() => switchTab('register')}
                 className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold transition-all ${
                   tab === 'register'
-                    ? 'bg-gradient-to-r from-[#17675F] to-[#287A70] text-white shadow-sm'
-                    : 'text-[#4B635E] hover:text-[#17675F]'
+                    ? 'bg-gradient-to-r from-[#064E3B] to-[#047857] text-white shadow-sm'
+                    : 'text-[#3F5951] hover:text-[#064E3B] dark:text-[#B4CDC6] dark:hover:text-[#A7F3D0]'
                 }`}
               >
                 <UserPlus className="h-4 w-4" />
@@ -276,14 +276,14 @@ export function AuthModal({
           )}
 
           {activeError && (
-            <div className="rounded-2xl border border-[#D12C4A]/25 bg-[#FDE8EC] p-3 text-xs font-semibold text-[#A11D38]">
+            <div className="rounded-2xl border border-[#D12C4A]/25 bg-[#FDE8EC] p-3 text-xs font-semibold text-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#3A161F] dark:text-[#FECDD3]">
               {activeError}
             </div>
           )}
 
           {infoMessage && (
-            <div className="flex items-start gap-2 rounded-2xl border border-[#287A70]/20 bg-[#DDF1EA]/70 p-3 text-xs font-semibold text-[#133A35]">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#17675F]" />
+            <div className="flex items-start gap-2 rounded-2xl border border-[#047857]/20 bg-[#ECFDF5] p-3 text-xs font-semibold text-[#172B25] dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#EAF4F1]">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#064E3B] dark:text-[#6EE7B7]" />
               <span>{infoMessage}</span>
             </div>
           )}
@@ -292,14 +292,14 @@ export function AuthModal({
           {tab === 'login' && (
             <form
               onSubmit={handleLoginSubmit}
-              className="space-y-3 rounded-2xl border border-[#287A70]/12 bg-white p-4 shadow-sm"
+              className="space-y-3 rounded-2xl border border-[#064E3B]/12 bg-white p-4 shadow-sm dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]"
             >
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#133A35]">
+                <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                   Email
                 </label>
-                <div className="sketch-input flex items-center gap-2 rounded-xl bg-[#F4FAF8] px-3 py-2.5">
-                  <Mail className="h-4 w-4 shrink-0 text-[#287A70]" />
+                <div className="flex items-center gap-2 rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2.5 focus-within:border-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7]">
+                  <Mail className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                   <input
                     type="email"
                     required
@@ -307,14 +307,14 @@ export function AuthModal({
                     onChange={(e) => setLoginEmail(e.target.value)}
                     placeholder="nama@email.com"
                     autoComplete="email"
-                    className="w-full bg-transparent text-sm font-medium text-[#133A35] outline-none"
+                    className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/60 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/60"
                   />
                 </div>
               </div>
 
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="text-xs font-semibold text-[#133A35]">
+                  <label className="text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                     Kata Sandi
                   </label>
                   <button
@@ -323,13 +323,13 @@ export function AuthModal({
                       setForgotEmail(loginEmail);
                       switchTab('forgot');
                     }}
-                    className="text-[11px] font-semibold text-[#287A70] underline"
+                    className="text-[11px] font-semibold text-[#047857] underline dark:text-[#6EE7B7]"
                   >
                     Lupa kata sandi?
                   </button>
                 </div>
-                <div className="sketch-input flex items-center gap-2 rounded-xl bg-[#F4FAF8] px-3 py-2.5">
-                  <KeyRound className="h-4 w-4 shrink-0 text-[#287A70]" />
+                <div className="flex items-center gap-2 rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2.5 focus-within:border-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7]">
+                  <KeyRound className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                   <input
                     type={showPass ? 'text' : 'password'}
                     required
@@ -337,13 +337,13 @@ export function AuthModal({
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="Masukkan kata sandi"
                     autoComplete="current-password"
-                    className="w-full bg-transparent text-sm font-medium text-[#133A35] outline-none"
+                    className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/60 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/60"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPass((v) => !v)}
                     aria-label={showPass ? 'Sembunyikan sandi' : 'Lihat sandi'}
-                    className="text-[#4B635E]"
+                    className="text-[#3F5951] dark:text-[#B4CDC6]"
                   >
                     {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -353,7 +353,7 @@ export function AuthModal({
               <button
                 type="submit"
                 disabled={busy || googleBusy}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 disabled:opacity-60"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 disabled:opacity-60"
               >
                 <LogIn className="h-4 w-4" />
                 {busy ? 'Memeriksa akun...' : 'Masuk ke Akun'}
@@ -365,10 +365,10 @@ export function AuthModal({
           {tab === 'register' && (
             <form
               onSubmit={handleRegisterSubmit}
-              className="space-y-3 rounded-2xl border border-[#287A70]/12 bg-white p-4 shadow-sm"
+              className="space-y-3 rounded-2xl border border-[#064E3B]/12 bg-white p-4 shadow-sm dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]"
             >
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#133A35]">
+                <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                   Nama Lengkap <span className="text-[#D12C4A]">*</span>
                 </label>
                 <input
@@ -378,13 +378,13 @@ export function AuthModal({
                   onChange={(e) => setRegName(e.target.value)}
                   placeholder="Contoh: Budi Santoso"
                   autoComplete="name"
-                  className="sketch-input w-full rounded-xl bg-[#F4FAF8] px-3 py-2 text-sm font-medium outline-none"
+                  className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2 text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/60 outline-none focus:border-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/60 dark:focus:border-[#6EE7B7]"
                 />
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#133A35]">
+                  <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                     Email <span className="text-[#D12C4A]">*</span>
                   </label>
                   <input
@@ -394,22 +394,22 @@ export function AuthModal({
                     onChange={(e) => setRegEmail(e.target.value)}
                     placeholder="nama@email.com"
                     autoComplete="email"
-                    className="sketch-input w-full rounded-xl bg-[#F4FAF8] px-3 py-2 text-sm font-medium outline-none"
+                    className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2 text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/60 outline-none focus:border-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/60 dark:focus:border-[#6EE7B7]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#133A35]">
+                  <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                     Nomor Telepon
                   </label>
-                  <div className="sketch-input flex items-center gap-1.5 rounded-xl bg-[#F4FAF8] px-3 py-2">
-                    <Phone className="h-3.5 w-3.5 shrink-0 text-[#287A70]" />
+                  <div className="flex items-center gap-1.5 rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2 focus-within:border-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:focus-within:border-[#6EE7B7]">
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                     <input
                       type="tel"
                       value={regPhone}
                       onChange={(e) => setRegPhone(e.target.value)}
                       placeholder="0812xxxxxxxx"
                       autoComplete="tel"
-                      className="w-full bg-transparent text-sm font-medium outline-none"
+                      className="w-full bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/60 outline-none dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/60"
                     />
                   </div>
                 </div>
@@ -417,7 +417,7 @@ export function AuthModal({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#133A35]">
+                  <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                     Kata Sandi <span className="text-[#D12C4A]">*</span>
                   </label>
                   <input
@@ -428,11 +428,11 @@ export function AuthModal({
                     onChange={(e) => setRegPassword(e.target.value)}
                     placeholder="Minimal 6 karakter"
                     autoComplete="new-password"
-                    className="sketch-input w-full rounded-xl bg-[#F4FAF8] px-3 py-2 text-sm font-medium outline-none"
+                    className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2 text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/60 outline-none focus:border-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/60 dark:focus:border-[#6EE7B7]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-[#133A35]">
+                  <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                     Ulangi Sandi <span className="text-[#D12C4A]">*</span>
                   </label>
                   <input
@@ -443,14 +443,14 @@ export function AuthModal({
                     onChange={(e) => setRegConfirmPassword(e.target.value)}
                     placeholder="Samakan kata sandi"
                     autoComplete="new-password"
-                    className="sketch-input w-full rounded-xl bg-[#F4FAF8] px-3 py-2 text-sm font-medium outline-none"
+                    className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2 text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/60 outline-none focus:border-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/60 dark:focus:border-[#6EE7B7]"
                   />
                 </div>
               </div>
 
               <div>
-                <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-[#133A35]">
-                  <MapPin className="h-3.5 w-3.5 text-[#287A70]" />
+                <p className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
+                  <MapPin className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
                   Kota <span className="text-[#D12C4A]">*</span>
                 </p>
                 <div className="grid grid-cols-2 gap-2">
@@ -461,14 +461,14 @@ export function AuthModal({
                       onClick={() => setRegLocation(loc.value)}
                       className={`rounded-xl border px-3 py-2 text-left transition-all ${
                         regLocation === loc.value
-                          ? 'border-[#17675F] bg-[#DDF1EA]/70'
-                          : 'border-[#287A70]/15 bg-white hover:bg-[#F4FAF8]'
+                          ? 'border-[#064E3B] bg-[#D1FAE5]/70 dark:border-[#6EE7B7] dark:bg-[#123128]'
+                          : 'border-[#064E3B]/15 bg-white hover:bg-[#F8FAF8] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:hover:bg-[#123128]'
                       }`}
                     >
-                      <span className="font-heading block text-sm font-bold text-[#17675F]">
+                      <span className="font-heading block text-sm font-bold text-[#064E3B] dark:text-[#EAF4F1]">
                         {loc.label}
                       </span>
-                      <span className="text-[10px] font-medium text-[#4B635E]">
+                      <span className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                         Kalimantan Timur
                       </span>
                     </button>
@@ -477,7 +477,7 @@ export function AuthModal({
               </div>
 
               <div>
-                <p className="mb-1.5 text-xs font-semibold text-[#133A35]">
+                <p className="mb-1.5 text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                   Jenis Akun <span className="text-[#D12C4A]">*</span>
                 </p>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -492,8 +492,8 @@ export function AuthModal({
                       onClick={() => setRegRole(opt.key)}
                       className={`rounded-xl border px-2 py-2 text-xs font-semibold transition-colors ${
                         regRole === opt.key
-                          ? 'border-[#17675F] bg-[#17675F] text-white'
-                          : 'border-[#287A70]/15 bg-[#F4FAF8] text-[#133A35] hover:bg-[#DDF1EA]/70'
+                          ? 'border-[#064E3B] bg-[#064E3B] text-white dark:border-[#047857] dark:bg-[#047857]'
+                          : 'border-[#064E3B]/15 bg-[#F8FAF8] text-[#172B25] hover:bg-[#D1FAE5]/60 dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#EAF4F1] dark:hover:bg-[#194035]'
                       }`}
                     >
                       {opt.label}
@@ -505,12 +505,12 @@ export function AuthModal({
               <button
                 type="submit"
                 disabled={busy || googleBusy}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 disabled:opacity-60"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 disabled:opacity-60"
               >
                 <UserPlus className="h-4 w-4" />
                 {busy ? 'Membuat akun...' : 'Daftar Sekarang'}
               </button>
-              <p className="text-center text-[11px] font-medium text-[#4B635E]">
+              <p className="text-center text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                 Tautan verifikasi email akan dikirim otomatis setelah pendaftaran selesai.
               </p>
             </form>
@@ -520,9 +520,9 @@ export function AuthModal({
           {tab === 'forgot' && (
             <form
               onSubmit={handleForgotSubmit}
-              className="space-y-3 rounded-2xl border border-[#287A70]/12 bg-white p-4 shadow-sm"
+              className="space-y-3 rounded-2xl border border-[#064E3B]/12 bg-white p-4 shadow-sm dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]"
             >
-              <p className="text-xs font-medium leading-relaxed text-[#4B635E]">
+              <p className="text-xs font-medium leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
                 Masukkan email yang kamu pakai saat mendaftar. Kami akan kirim tautan untuk mengatur ulang kata sandimu.
               </p>
               <input
@@ -531,19 +531,19 @@ export function AuthModal({
                 value={forgotEmail}
                 onChange={(e) => setForgotEmail(e.target.value)}
                 placeholder="nama@email.com"
-                className="sketch-input w-full rounded-xl bg-[#F4FAF8] px-3 py-2 text-sm font-medium outline-none"
+                className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2 text-sm font-medium text-[#172B25] placeholder:text-[#3F5951]/60 outline-none focus:border-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/60 dark:focus:border-[#6EE7B7]"
               />
               <button
                 type="submit"
                 disabled={busy}
-                className="min-h-[44px] w-full rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-60"
+                className="min-h-[44px] w-full rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-60"
               >
                 {busy ? 'Mengirim tautan...' : 'Kirim Tautan Reset Sandi'}
               </button>
               <button
                 type="button"
                 onClick={() => switchTab('login')}
-                className="w-full py-1 text-center text-xs font-semibold text-[#17675F] underline"
+                className="w-full py-1 text-center text-xs font-semibold text-[#064E3B] underline dark:text-[#6EE7B7]"
               >
                 Kembali ke halaman masuk
               </button>
@@ -552,16 +552,16 @@ export function AuthModal({
 
           {/* Google Sign-In */}
           {tab !== 'forgot' && (
-            <div className="space-y-2.5 rounded-2xl border border-[#287A70]/12 bg-[#F6F3E9]/85 p-3.5">
+            <div className="space-y-2.5 rounded-2xl border border-[#064E3B]/12 bg-[#FAF8F2]/90 p-3.5 dark:border-[#A7F3D0]/14 dark:bg-[#123128]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-[#133A35]">
+                <p className="text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                   Atau masuk lebih cepat dengan Google
                 </p>
                 <select
                   value={googleLocation}
                   onChange={(e) => setGoogleLocation(e.target.value as SupportedLocation)}
                   aria-label="Wilayah akun Google"
-                  className="rounded-lg border border-[#287A70]/20 bg-white px-2.5 py-1 text-xs font-semibold text-[#17675F] outline-none"
+                  className="rounded-lg border border-[#064E3B]/20 bg-white px-2.5 py-1 text-xs font-semibold text-[#064E3B] outline-none dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
                 >
                   {LOCATION_OPTIONS.map((loc) => (
                     <option key={loc.value} value={loc.value}>
@@ -574,9 +574,9 @@ export function AuthModal({
                 type="button"
                 onClick={handleGoogleClick}
                 disabled={googleBusy || busy}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#287A70]/18 bg-white py-2.5 text-sm font-semibold text-[#17675F] shadow-sm transition-colors hover:bg-[#E8F6F3] disabled:opacity-60"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#064E3B]/18 bg-white py-2.5 text-sm font-semibold text-[#064E3B] shadow-sm transition-colors hover:bg-[#ECFDF5] disabled:opacity-60 dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#EAF4F1] dark:hover:bg-[#194035]"
               >
-                <LogIn className="h-4 w-4 text-[#287A70]" />
+                <LogIn className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" />
                 {googleBusy ? 'Membuka login Google...' : 'Lanjutkan dengan Google'}
               </button>
             </div>

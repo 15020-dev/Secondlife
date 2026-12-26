@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Heart,
   HelpCircle,
+  Leaf,
   MessageSquare,
   PackageCheck,
   Truck,
@@ -18,7 +19,6 @@ import {
   type SessionConfig,
 } from '../lib/api.ts';
 import { formatDateTimeId } from '../shared/constants.ts';
-import { EmptyBoxMascot, LeafMascot } from './SketchDoodles.tsx';
 import { SketchItemCard } from './SketchItemCard.tsx';
 import { ContextualSkeleton } from './SecondLifeLoader.tsx';
 
@@ -152,15 +152,15 @@ export function SavedAndInquiriesView({
   if (mode === 'faq') {
     return (
       <div className="mx-auto w-full max-w-4xl space-y-5 pb-8 animate-fade-up">
-        <div className="sl-bento-card flex items-center gap-3.5 rounded-2xl bg-[#FAF8F2] p-5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] text-[#A7F3D0]">
+        <div className="sl-bento-card flex items-center gap-3.5 rounded-2xl bg-[#FAF8F2] p-5 dark:bg-[#0E2720]">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] text-[#A7F3D0] dark:bg-[#123128]">
             <HelpCircle className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl">
+            <h1 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl dark:text-[#EAF4F1]">
               FAQ &amp; Panduan
             </h1>
-            <p className="mt-0.5 text-xs font-semibold text-[#3F5951] sm:text-sm">
+            <p className="mt-0.5 text-xs font-semibold text-[#3F5951] sm:text-sm dark:text-[#B4CDC6]">
               Jawaban singkat seputar cara berbagi, mencari, dan memanfaatkan barang di SECOND LIFE.
             </p>
           </div>
@@ -172,24 +172,24 @@ export function SavedAndInquiriesView({
             return (
               <div
                 key={item.q}
-                className="sl-bento-card overflow-hidden rounded-xl bg-white"
+                className="sl-bento-card overflow-hidden rounded-xl bg-white dark:bg-[#0E2720]"
               >
                 <button
                   type="button"
                   onClick={() => setOpenFaq(expanded ? -1 : idx)}
                   className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
                 >
-                  <span className="font-heading text-base font-bold leading-snug text-[#172B25]">
+                  <span className="font-heading text-base font-bold leading-snug text-[#172B25] dark:text-[#EAF4F1]">
                     {item.q}
                   </span>
                   <ChevronDown
-                    className={`h-5 w-5 shrink-0 text-[#064E3B] transition-transform ${
+                    className={`h-5 w-5 shrink-0 text-[#064E3B] transition-transform dark:text-[#6EE7B7] ${
                       expanded ? 'rotate-180' : ''
                     }`}
                   />
                 </button>
                 {expanded && (
-                  <div className="border-t border-[#064E3B]/10 bg-[#ECFDF5]/60 px-5 py-4 text-sm font-medium leading-relaxed text-[#172B25]">
+                  <div className="border-t border-[#064E3B]/10 bg-[#ECFDF5]/60 px-5 py-4 text-sm font-medium leading-relaxed text-[#172B25] dark:border-[#A7F3D0]/14 dark:bg-[#123128] dark:text-[#EAF4F1]">
                     {item.a}
                   </div>
                 )}
@@ -198,8 +198,10 @@ export function SavedAndInquiriesView({
           })}
         </div>
 
-        <div className="sl-dark-forest-panel flex flex-col items-center gap-3 rounded-2xl p-6 text-center text-white sm:flex-row sm:text-left">
-          <LeafMascot className="h-16 w-16 shrink-0" />
+        <div className="sl-dark-forest-panel flex flex-col items-center gap-4 rounded-2xl p-6 text-center text-white sm:flex-row sm:text-left">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#A7F3D0]/25 bg-[#047857]/60 text-[#D1FAE5]">
+            <Leaf className="h-7 w-7" />
+          </div>
           <div className="flex-1">
             <h2 className="font-heading text-lg font-bold leading-tight sm:text-xl">
               Masih punya pertanyaan lain?
@@ -211,7 +213,7 @@ export function SavedAndInquiriesView({
           <button
             type="button"
             onClick={() => onOpenTab('agent')}
-            className="sketch-btn shrink-0 rounded-xl bg-[#D1FAE5] px-4 py-2.5 text-sm font-bold text-[#064E3B] hover:bg-[#A7F3D0]"
+            className="shrink-0 rounded-xl bg-[#D1FAE5] px-4 py-2.5 text-sm font-bold text-[#064E3B] shadow-sm transition-colors hover:bg-[#A7F3D0]"
           >
             Buka Agent
           </button>
@@ -225,35 +227,52 @@ export function SavedAndInquiriesView({
 
     const renderNotifStyle = (type: string) => {
       if (type === 'saved') {
-        return { bg: 'bg-[#D1FAE5] text-[#064E3B]', icon: <Heart className="h-5 w-5 fill-[#064E3B] text-[#064E3B]" /> };
+        return {
+          bg: 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]',
+          icon: <Heart className="h-5 w-5 fill-current" />,
+        };
       }
       if (type === 'approval') {
-        return { bg: 'bg-[#064E3B] text-white', icon: <CheckCircle2 className="h-5 w-5" /> };
+        return {
+          bg: 'bg-[#064E3B] text-white dark:bg-[#047857]',
+          icon: <CheckCircle2 className="h-5 w-5" />,
+        };
       }
       if (type === 'message' || type === 'inquiry') {
-        return { bg: 'bg-[#FEF3C7] text-[#92400E]', icon: <MessageSquare className="h-5 w-5" /> };
+        return {
+          bg: 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#3A2B11] dark:text-[#FDE68A]',
+          icon: <MessageSquare className="h-5 w-5" />,
+        };
       }
       if (type === 'status') {
-        return { bg: 'bg-[#ECFDF5] text-[#047857]', icon: <Truck className="h-5 w-5" /> };
+        return {
+          bg: 'bg-[#ECFDF5] text-[#047857] dark:bg-[#123128] dark:text-[#A7F3D0]',
+          icon: <Truck className="h-5 w-5" />,
+        };
       }
-      return { bg: 'bg-[#FAF8F2] text-[#064E3B]', icon: <PackageCheck className="h-5 w-5" /> };
+      return {
+        bg: 'bg-[#FAF8F2] text-[#064E3B] dark:bg-[#123128] dark:text-[#EAF4F1]',
+        icon: <PackageCheck className="h-5 w-5" />,
+      };
     };
 
     if (!session) {
       return (
         <div className="mx-auto max-w-lg py-10">
-          <div className="sl-bento-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
-            <Bell className="h-10 w-10 text-[#064E3B]" />
-            <h1 className="font-heading text-lg font-bold text-[#172B25] sm:text-xl">
+          <div className="sl-bento-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center dark:bg-[#0E2720]">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#6EE7B7]">
+              <Bell className="h-7 w-7" />
+            </div>
+            <h1 className="font-heading text-lg font-bold text-[#172B25] sm:text-xl dark:text-[#EAF4F1]">
               Masuk untuk melihat notifikasi
             </h1>
-            <p className="text-sm font-medium text-[#3F5951]">
+            <p className="text-sm font-medium text-[#3F5951] dark:text-[#B4CDC6]">
               Semua kabar permintaan baru, persetujuan, dan pesan pengguna lain tersimpan aman di akunmu.
             </p>
             <button
               type="button"
               onClick={onRequireAuth}
-              className="sketch-btn rounded-xl bg-[#064E3B] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#047857]"
+              className="rounded-xl bg-[#064E3B] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#047857]"
             >
               Masuk / Daftar
             </button>
@@ -264,16 +283,16 @@ export function SavedAndInquiriesView({
 
     return (
       <div className="mx-auto w-full max-w-4xl space-y-5 pb-8 animate-fade-up">
-        <div className="sl-bento-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/65 p-5">
+        <div className="sl-bento-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/65 p-5 dark:from-[#0C2920] dark:via-[#0E2720] dark:to-[#123128]">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] text-[#A7F3D0]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] text-[#A7F3D0] dark:bg-[#123128]">
               <Bell className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl">
+              <h1 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl dark:text-[#EAF4F1]">
                 Notifikasi
               </h1>
-              <p className="mt-0.5 text-xs font-semibold text-[#3F5951] sm:text-sm">
+              <p className="mt-0.5 text-xs font-semibold text-[#3F5951] sm:text-sm dark:text-[#B4CDC6]">
                 {unreadCount > 0
                   ? `${unreadCount} notifikasi belum dibaca.`
                   : 'Semua kabar sudah kamu baca.'}
@@ -285,7 +304,7 @@ export function SavedAndInquiriesView({
               type="button"
               disabled={markingAll}
               onClick={handleMarkAllRead}
-              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-[#064E3B] disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#064E3B]/18 bg-white px-3.5 py-2 text-xs font-bold text-[#064E3B] shadow-sm transition-colors hover:bg-[#ECFDF5] disabled:opacity-60 dark:border-[#A7F3D0]/20 dark:bg-[#123128] dark:text-[#EAF4F1] dark:hover:bg-[#194035]"
             >
               <CheckCheck className="h-4 w-4" />
               {markingAll ? 'Menyimpan...' : 'Tandai semua dibaca'}
@@ -296,12 +315,14 @@ export function SavedAndInquiriesView({
         {loading && notifications.length === 0 ? (
           <ContextualSkeleton variant="list" count={4} label="Memuat notifikasi..." />
         ) : notifications.length === 0 ? (
-          <div className="sl-bento-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
-            <EmptyBoxMascot className="h-20 w-20" />
-            <p className="font-heading text-lg font-bold text-[#172B25]">
+          <div className="sl-bento-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center dark:bg-[#0E2720]">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#6EE7B7]">
+              <Bell className="h-7 w-7" />
+            </div>
+            <p className="font-heading text-lg font-bold text-[#172B25] dark:text-[#EAF4F1]">
               Belum ada notifikasi baru.
             </p>
-            <p className="text-sm font-medium text-[#3F5951]">
+            <p className="text-sm font-medium text-[#3F5951] dark:text-[#B4CDC6]">
               Pembaruan permintaan, persetujuan, dan pesan baru akan muncul otomatis di sini.
             </p>
           </div>
@@ -315,29 +336,31 @@ export function SavedAndInquiriesView({
                   type="button"
                   onClick={() => handleOpenNotification(n)}
                   className={`sl-bento-card flex w-full items-start gap-3 rounded-xl p-4 text-left transition ${
-                    n.isRead ? 'bg-white opacity-85' : 'bg-[#ECFDF5]/60'
+                    n.isRead
+                      ? 'bg-white opacity-85 dark:bg-[#0E2720]'
+                      : 'bg-[#ECFDF5]/60 dark:bg-[#123128]'
                   }`}
                 >
                   <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#064E3B]/12 ${st.bg}`}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#064E3B]/12 dark:border-[#A7F3D0]/14 ${st.bg}`}
                   >
                     {st.icon}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-heading text-base font-bold leading-snug text-[#172B25]">
+                      <p className="font-heading text-base font-bold leading-snug text-[#172B25] dark:text-[#EAF4F1]">
                         {n.title}
                       </p>
                       {!n.isRead && (
-                        <span className="mt-0.5 shrink-0 rounded border border-[#064E3B]/15 bg-[#D1FAE5] px-1.5 py-0.5 text-[10px] font-bold text-[#064E3B]">
+                        <span className="mt-0.5 shrink-0 rounded border border-[#064E3B]/15 bg-[#D1FAE5] px-1.5 py-0.5 text-[11px] font-bold text-[#064E3B] dark:border-[#6EE7B7]/25 dark:bg-[#064E3B] dark:text-[#D1FAE5]">
                           Baru
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs font-medium text-[#3F5951]">
+                    <p className="mt-0.5 text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
                       {n.description}
                     </p>
-                    <p className="mt-1 text-[11px] font-bold text-[#047857]">
+                    <p className="mt-1 text-[11px] font-bold text-[#047857] dark:text-[#6EE7B7]">
                       {formatDateTimeId(n.createdAt)}
                     </p>
                   </div>
@@ -354,38 +377,40 @@ export function SavedAndInquiriesView({
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8 pb-8 animate-fade-up">
       <section className="space-y-4">
-        <div className="sl-bento-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/65 p-5 text-[#172B25]">
+        <div className="sl-bento-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/65 p-5 text-[#172B25] dark:from-[#0C2920] dark:via-[#0E2720] dark:to-[#123128] dark:text-[#EAF4F1]">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] text-[#A7F3D0]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] text-[#A7F3D0] dark:bg-[#123128]">
               <Heart className="h-5 w-5 fill-current" />
             </div>
             <div>
-              <h1 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl">
+              <h1 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl dark:text-[#EAF4F1]">
                 Favorit
               </h1>
-              <p className="mt-0.5 text-xs font-semibold text-[#3F5951] sm:text-sm">
+              <p className="mt-0.5 text-xs font-semibold text-[#3F5951] sm:text-sm dark:text-[#B4CDC6]">
                 Daftar barang yang sudah kamu simpan agar mudah ditemukan lagi.
               </p>
             </div>
           </div>
-          <span className="rounded-lg border border-[#064E3B]/15 bg-white px-3 py-1 text-sm font-bold text-[#064E3B] tabular-nums">
+          <span className="rounded-lg border border-[#064E3B]/15 bg-white px-3 py-1 text-sm font-bold text-[#064E3B] tabular-nums dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#EAF4F1]">
             {savedItems.length} item
           </span>
         </div>
 
         {savedItems.length === 0 ? (
-          <div className="sl-bento-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
-            <EmptyBoxMascot className="h-20 w-20" />
-            <p className="font-heading text-lg font-bold text-[#172B25]">
+          <div className="sl-bento-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center dark:bg-[#0E2720]">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#064E3B]/14 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/18 dark:bg-[#123128] dark:text-[#6EE7B7]">
+              <Heart className="h-7 w-7" />
+            </div>
+            <p className="font-heading text-lg font-bold text-[#172B25] dark:text-[#EAF4F1]">
               Belum ada barang favorit.
             </p>
-            <p className="max-w-md text-sm font-medium text-[#3F5951]">
+            <p className="max-w-md text-sm font-medium text-[#3F5951] dark:text-[#B4CDC6]">
               Tekan ikon hati pada barang yang kamu suka di Beranda atau halaman kategori untuk menyimpannya di sini.
             </p>
             <button
               type="button"
               onClick={() => onOpenTab('home')}
-              className="sketch-btn rounded-xl bg-[#064E3B] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#047857]"
+              className="rounded-xl bg-[#064E3B] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#047857]"
             >
               Jelajahi Beranda
             </button>
@@ -407,8 +432,8 @@ export function SavedAndInquiriesView({
 
       <section className="space-y-4">
         <div className="flex items-center gap-2">
-          <MessageSquare className="h-5 w-5 text-[#064E3B]" />
-          <h2 className="font-heading text-lg font-bold text-[#064E3B]">
+          <MessageSquare className="h-5 w-5 text-[#064E3B] dark:text-[#6EE7B7]" />
+          <h2 className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#EAF4F1]">
             Riwayat Tanya Barang
           </h2>
         </div>
@@ -416,34 +441,34 @@ export function SavedAndInquiriesView({
         {loading ? (
           <ContextualSkeleton variant="list" count={3} />
         ) : inquiries.length === 0 ? (
-          <div className="sl-bento-card rounded-2xl bg-white p-6 text-center text-sm font-semibold text-[#3F5951]">
+          <div className="sl-bento-card rounded-2xl bg-white p-6 text-center text-sm font-semibold text-[#3F5951] dark:bg-[#0E2720] dark:text-[#B4CDC6]">
             Belum ada riwayat pertanyaan barang yang tercatat.
           </div>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {inquiries.map((inq) => (
-              <div key={inq.id} className="sl-bento-card rounded-xl bg-white p-4">
+              <div key={inq.id} className="sl-bento-card rounded-xl bg-white p-4 dark:bg-[#0E2720]">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <span
-                    className={`rounded border border-[#064E3B]/15 px-2 py-0.5 text-[10px] font-bold ${
+                    className={`rounded border border-[#064E3B]/15 px-2 py-0.5 text-[11px] font-bold dark:border-[#A7F3D0]/18 ${
                       inq.inquiryType === 'contact'
-                        ? 'bg-[#ECFDF5] text-[#064E3B]'
-                        : 'bg-[#FAF8F2] text-[#172B25]'
+                        ? 'bg-[#ECFDF5] text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]'
+                        : 'bg-[#FAF8F2] text-[#172B25] dark:bg-[#123128] dark:text-[#EAF4F1]'
                     }`}
                   >
                     {inq.inquiryType === 'contact' ? 'Pesan Tanya' : 'Permintaan'}
                   </span>
-                  <span className="text-[11px] font-semibold text-[#3F5951]">
+                  <span className="text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
                     {formatDateTimeId(inq.createdAt)}
                   </span>
                 </div>
-                <p className="font-heading text-base font-bold leading-tight text-[#172B25]">
+                <p className="font-heading text-base font-bold leading-tight text-[#172B25] dark:text-[#EAF4F1]">
                   {inq.materialName}
                 </p>
-                <p className="mt-1.5 rounded-lg border border-[#064E3B]/10 bg-[#ECFDF5]/50 p-2.5 text-xs font-medium text-[#172B25]">
+                <p className="mt-1.5 rounded-lg border border-[#064E3B]/10 bg-[#ECFDF5]/50 p-2.5 text-xs font-medium text-[#172B25] dark:border-[#A7F3D0]/14 dark:bg-[#123128] dark:text-[#EAF4F1]">
                   {inq.message}
                 </p>
-                <p className="mt-2 text-[11px] font-semibold text-[#3F5951]">
+                <p className="mt-2 text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
                   Dari: {inq.senderName} → Pemilik: {inq.ownerName}
                 </p>
               </div>

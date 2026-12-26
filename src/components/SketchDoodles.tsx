@@ -275,36 +275,54 @@ export function CategoryPlaceholderArt({
 }) {
   const lower = (category || '').toLowerCase();
   const isCompost = lower.includes('kompos') || lower.includes('organik');
-  const bg =
+  const surfaceClass =
     group === 'FOOD'
       ? isCompost
-        ? '#D9E5C3'
-        : '#F4E5C7'
+        ? 'bg-gradient-to-br from-[#ECF4EA] to-[#DDE9D9] text-[#2B5338] dark:from-[#122B1E] dark:to-[#0C1F15] dark:text-[#A7F3D0]'
+        : 'bg-gradient-to-br from-[#F9F5E8] to-[#EFE8D2] text-[#5D4E2E] dark:from-[#232016] dark:to-[#19160E] dark:text-[#E8DFC0]'
       : group === 'SERVICE'
-        ? '#F2D2DC'
-        : lower.includes('kertas') || lower.includes('kardus') || lower.includes('kayu')
-          ? '#F0DFBE'
-          : lower.includes('tekstil') || lower.includes('kain')
-            ? '#F3D8E0'
-            : '#D5ECE7';
+        ? 'bg-gradient-to-br from-[#F6F3E9] to-[#EAE2CC] text-[#4C3F23] dark:from-[#221F17] dark:to-[#18150F] dark:text-[#E8DFC0]'
+        : 'bg-gradient-to-br from-[#ECFDF5] to-[#D1FAE5] text-[#064E3B] dark:from-[#123128] dark:to-[#0B201A] dark:text-[#A7F3D0]';
 
   return (
     <div
-      className="flex h-full w-full flex-col items-center justify-center gap-1.5 p-4 text-center"
-      style={{ backgroundColor: bg }}
+      className={`relative flex h-full w-full flex-col items-center justify-center gap-2 overflow-hidden p-5 text-center ${surfaceClass}`}
     >
-      {group === 'FOOD' ? (
-        isCompost ? (
-          <LeafMascot className="h-16 w-16" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-8 -right-8 h-28 w-28 rounded-full border border-current/10 bg-white/30 dark:bg-white/5"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-10 -left-10 h-32 w-32 rounded-full border border-current/10 bg-white/25 dark:bg-white/5"
+      />
+      <div className="relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl border border-current/15 bg-white/75 shadow-sm backdrop-blur-sm dark:bg-[#0B201A]/75">
+        {group === 'FOOD' ? (
+          isCompost ? (
+            <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6 stroke-current" strokeWidth="1.9" aria-hidden="true">
+              <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6 stroke-current" strokeWidth="1.9" aria-hidden="true">
+              <path d="M4 11h16a1 1 0 0 1 1 1 8 8 0 0 1-16 0 1 1 0 0 1 1-1Z" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M8 21h8" strokeLinecap="round" />
+              <path d="M12 19v2" strokeLinecap="round" />
+              <path d="M8 7c0-1.5 1-2.5 1-3.5M12 7c0-1.5 1-2.5 1-3.5M16 7c0-1.5 1-2.5 1-3.5" strokeLinecap="round" />
+            </svg>
+          )
+        ) : group === 'SERVICE' ? (
+          <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6 stroke-current" strokeWidth="1.9" aria-hidden="true">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         ) : (
-          <FoodBowlDoodle className="h-16 w-16" />
-        )
-      ) : group === 'SERVICE' ? (
-        <ServicePeopleDoodle className="h-16 w-20" />
-      ) : (
-        <CategoryMiniIcon category={category || ''} className="h-16 w-16" />
-      )}
-      <span className="font-heading text-base text-[#133A35]/85">
+          <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6 stroke-current" strokeWidth="1.9" aria-hidden="true">
+            <path d="M12 3L4 7.5v9L12 21l8-4.5v-9L12 3Z" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M4 7.5L12 12l8-4.5M12 12v9" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
+      </div>
+      <span className="relative z-10 text-xs font-semibold tracking-tight opacity-90">
         {isCompost ? 'Organik Kompos' : category || 'Foto Belum Diunggah'}
       </span>
     </div>
