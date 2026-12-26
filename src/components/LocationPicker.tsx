@@ -174,6 +174,8 @@ function SearchableRegionSelect({
   const wrapRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const prevOpenRef = useRef(false);
   const listboxId = useId();
 
   const filteredItems = useMemo(() => {
@@ -221,15 +223,19 @@ function SearchableRegionSelect({
   }, [flatOptions]);
 
   useEffect(() => {
-    if (!open) return;
+    const justOpened = open && !prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (!justOpened) return;
     setQuery('');
-    const currentIdx = value ? flatIndexById.get(value) ?? 0 : 0;
-    setActiveIndex(currentIdx);
+    const emptyOffset = emptyOptionLabel !== '' ? 1 : 0;
+    const itemIdx = value ? items.findIndex((i) => i.id === value) : -1;
+    setActiveIndex(itemIdx >= 0 ? itemIdx + emptyOffset : 0);
     const raf = window.requestAnimationFrame(() => {
-      searchInputRef.current?.focus();
+      searchInputRef.current?.focus({ preventScroll: true });
+      panelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [open, value, flatIndexById]);
+  }, [open, value, items, emptyOptionLabel]);
 
   // Reset active index when search changes
   useEffect(() => {
@@ -349,7 +355,10 @@ function SearchableRegionSelect({
       </button>
 
       {open && (
-        <div className="absolute z-[70] mt-1.5 w-full overflow-hidden rounded-xl border border-[#064E3B]/16 bg-white shadow-[0_14px_34px_rgba(2,44,34,0.22)] dark:border-[#A7F3D0]/20 dark:bg-[#0E2720]">
+        <div
+          ref={panelRef}
+          className="absolute z-[70] mt-1.5 w-full overflow-hidden rounded-xl border border-[#064E3B]/16 bg-white shadow-[0_14px_34px_rgba(2,44,34,0.22)] dark:border-[#A7F3D0]/20 dark:bg-[#0E2720]"
+        >
           {/* Filter Search Input */}
           <div className="relative border-b border-[#064E3B]/10 p-2 dark:border-[#A7F3D0]/12">
             <Search className="pointer-events-none absolute top-1/2 left-4 h-3.5 w-3.5 -translate-y-1/2 text-[#3F5951]/70 dark:text-[#B4CDC6]/70" />

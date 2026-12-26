@@ -425,12 +425,29 @@ export interface DbNotificationRecord {
   createdAt: string;
 }
 
+export class ApiError extends Error {
+  status?: number;
+  isTransient: boolean;
+
+  constructor(message: string, options?: { status?: number; isTransient?: boolean }) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = options?.status;
+    this.isTransient = Boolean(options?.isTransient);
+  }
+}
+
 const RAW_API_BASE_URL = (() => {
   const candidate = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
   if (!candidate) return '';
   try {
     const parsed = new URL(candidate);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      // Domain apex secondlife.web.id me-redirect HTTP 308 ke www.secondlife.web.id (berisiko merusak POST/PATCH/OPTIONS).
+      if (parsed.hostname === 'secondlife.web.id') {
+        parsed.hostname = 'www.secondlife.web.id';
+        return parsed.toString().replace(/\/+$/, '');
+      }
       return candidate;
     }
   } catch {
@@ -468,7 +485,14 @@ async function fetchWithTimeout(
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError' && !externalSignal?.aborted) {
-      throw new Error('Server tidak merespons tepat waktu. Periksa koneksi internet lalu coba lagi.');
+      throw new ApiError('Server tidak merespons tepat waktu. Periksa koneksi internet lalu coba lagi.', {
+        isTransient: true,
+      });
+    }
+    if (err instanceof TypeError) {
+      throw new ApiError('Koneksi ke server sedang terputus. Periksa jaringanmu lalu coba kembali.', {
+        isTransient: true,
+      });
     }
     throw err;
   } finally {
@@ -733,16 +757,20 @@ async function buildHeaders(_session: SessionConfig, hasBody = false): Promise<H
 export async function apiRequest<T>(
   session: SessionConfig,
   path: string,
-  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+  options: { method?: string; body?: unknown; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<T> {
   const hasBody = options.body !== undefined;
   const headers = await buildHeaders(session, hasBody);
-  const res = await fetchWithTimeout(resolveApiUrl(path), {
-    method: options.method ?? 'GET',
-    headers,
-    signal: options.signal,
-    ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
-  });
+  const res = await fetchWithTimeout(
+    resolveApiUrl(path),
+    {
+      method: options.method ?? 'GET',
+      headers,
+      signal: options.signal,
+      ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
+    },
+    options.timeoutMs,
+  );
 
   const contentType = res.headers.get('content-type') || '';
   const isJson = contentType.includes('application/json');
@@ -757,7 +785,8 @@ export async function apiRequest<T>(
     );
   }
   if (!res.ok) {
-    throw new Error(
+    const isTransient = res.status >= 500 || res.status === 429 || res.status === 408;
+    throw new ApiError(
       data.error ||
         (res.status === 401
           ? 'Sesi masukmu sudah berakhir. Silakan masuk kembali ya.'
@@ -768,11 +797,13 @@ export async function apiRequest<T>(
                 ? 'Server API Second Life belum terhubung pada domain ini. Periksa konfigurasi VITE_API_BASE_URL dan deployment backend.'
                 : 'Data yang dicari tidak ditemukan.'
               : 'Terjadi kesalahan saat memproses permintaan. Coba lagi sebentar.'),
+      { status: res.status, isTransient },
     );
   }
   if (!isJson && res.status !== 204) {
-    throw new Error(
+    throw new ApiError(
       'Server API mengembalikan format yang tidak sesuai. Pastikan alamat API benar dan coba lagi.',
+      { status: res.status, isTransient: true },
     );
   }
   return data;

@@ -878,7 +878,7 @@ export default function App() {
             onModeChange={handleAuthModeChange}
             onGoogleLogin={handleGoogleLogin}
             onEmailAuthSuccess={handleEmailAuthSuccess}
-            googleBusy={googleBusy || Boolean(firebaseUser && !user)}
+            googleBusy={googleBusy || Boolean(firebaseUser && !user && authVerifying)}
             externalError={authError}
             onClearExternalError={() => setAuthError(null)}
             onNotify={notify}

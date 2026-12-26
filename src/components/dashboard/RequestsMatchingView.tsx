@@ -605,7 +605,7 @@ export function RequestsMatchingView({
               </button>
             </div>
             <form onSubmit={handleSaveRequest} className="flex min-h-0 flex-1 flex-col dark:bg-[#0E2720]">
-              <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
+              <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-5 pb-24 sm:pb-6">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
                   Apa yang kamu butuhkan? <span className="text-[#D12C4A]">*</span>
@@ -613,7 +613,7 @@ export function RequestsMatchingView({
                 <input
                   required
                   value={form.requiredMaterial}
-                  onChange={(e) => setForm({ ...form, requiredMaterial: e.target.value })}
+                  onChange={(e) => setForm((prev) => ({ ...prev, requiredMaterial: e.target.value }))}
                   placeholder="Masukkan barang atau bahan yang sedang dicari"
                   className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3.5 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
                 />
@@ -623,7 +623,7 @@ export function RequestsMatchingView({
                   <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">Kategori</label>
                   <select
                     value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))}
                     className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
                     {MATERIAL_CATEGORIES.map((c) => (
@@ -637,7 +637,7 @@ export function RequestsMatchingView({
                   <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">Jenis Bahan</label>
                   <select
                     value={form.materialType}
-                    onChange={(e) => setForm({ ...form, materialType: e.target.value })}
+                    onChange={(e) => setForm((prev) => ({ ...prev, materialType: e.target.value }))}
                     className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
                     {MATERIAL_TYPES.map((t) => (
@@ -658,12 +658,14 @@ export function RequestsMatchingView({
                       min="0.5"
                       required
                       value={form.requiredQuantity}
-                      onChange={(e) => setForm({ ...form, requiredQuantity: e.target.value })}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, requiredQuantity: e.target.value }))
+                      }
                       className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2 font-mono text-sm font-semibold text-[#172B25] tabular-nums outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     />
                     <select
                       value={form.unit}
-                      onChange={(e) => setForm({ ...form, unit: e.target.value })}
+                      onChange={(e) => setForm((prev) => ({ ...prev, unit: e.target.value }))}
                       className="rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     >
                       <option value="kg">kg</option>
@@ -679,7 +681,9 @@ export function RequestsMatchingView({
                   <select
                     required
                     value={form.locationPreference}
-                    onChange={(e) => setForm({ ...form, locationPreference: e.target.value })}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, locationPreference: e.target.value }))
+                    }
                     className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
                     <option value="">Pilih wilayah di Indonesia...</option>
@@ -704,7 +708,9 @@ export function RequestsMatchingView({
                   <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">Kondisi Minimum</label>
                   <select
                     value={form.requiredCondition}
-                    onChange={(e) => setForm({ ...form, requiredCondition: e.target.value })}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, requiredCondition: e.target.value }))
+                    }
                     className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
                     {CONDITION_OPTIONS.map((c) => (
@@ -719,7 +725,7 @@ export function RequestsMatchingView({
                   <select
                     value={form.minimumQuality}
                     onChange={(e) =>
-                      setForm({ ...form, minimumQuality: e.target.value as 'A' | 'B' | 'C' })
+                      setForm((prev) => ({ ...prev, minimumQuality: e.target.value as 'A' | 'B' | 'C' }))
                     }
                     className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >

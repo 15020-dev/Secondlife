@@ -81,7 +81,7 @@ export function AuthField({
           placeholder={placeholder}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="min-w-0 flex-1 bg-transparent text-[14.5px] font-medium text-[#112A26] placeholder:text-[#4D6E68]/58 outline-none disabled:cursor-not-allowed dark:text-[#F0FAF7] dark:placeholder:text-[#A5DCD0]/45"
+          className="min-w-0 flex-1 bg-transparent text-base font-medium text-[#112A26] placeholder:text-[#4D6E68]/58 outline-none disabled:cursor-not-allowed sm:text-[14.5px] dark:text-[#F0FAF7] dark:placeholder:text-[#A5DCD0]/45"
         />
         {trailing && <span className="shrink-0">{trailing}</span>}
       </div>

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth, consumeGoogleRedirectResult, resendVerificationEmail } from '../lib/firebase.ts';
-import { apiRequest, type ApiUser, type SessionConfig } from '../lib/api.ts';
+import { ApiError, apiRequest, type ApiUser, type SessionConfig } from '../lib/api.ts';
 import { toFriendlyErrorMessage } from '../shared/constants.ts';
 
 export const USER_CACHE_PREFIX = 'secondlife_';
@@ -106,9 +106,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     ): Promise<ApiUser | null> => {
       if (!options?.silent) setAuthVerifying(true);
       try {
-        const me = await apiRequest<{ user: ApiUser }>(activeSession, '/api/me');
+        const me = await apiRequest<{ user: ApiUser }>(activeSession, '/api/me', {
+          timeoutMs: 20_000,
+        });
         setUser(me.user);
         setSession(activeSession);
+        setAuthError(null);
         const currentFb = auth.currentUser;
         if (currentFb) {
           setFirebaseUser(currentFb);
@@ -118,9 +121,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch (err) {
         const friendly = toFriendlyErrorMessage(
           err,
-          'Sesi akunmu belum bisa diverifikasi. Silakan masuk kembali ya.',
+          'Sesi akunmu belum bisa diverifikasi. Silakan coba lagi sebentar ya.',
         );
-        await signOutAndClear({ reason: friendly, replaceToLogin: false });
+        const isDefinitiveAuthError =
+          err instanceof ApiError && (err.status === 401 || err.status === 403);
+        if (isDefinitiveAuthError) {
+          await signOutAndClear({ reason: friendly, replaceToLogin: false });
+        } else {
+          setAuthError(friendly);
+        }
         return null;
       } finally {
         if (!options?.silent) setAuthVerifying(false);
@@ -191,7 +200,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Sinkronkan profil & status aktif dari server
       setAuthVerifying(true);
       try {
-        const me = await apiRequest<{ user: ApiUser }>(liveSession, '/api/me');
+        const me = await apiRequest<{ user: ApiUser }>(liveSession, '/api/me', {
+          timeoutMs: 20_000,
+        });
         if (!active) return;
         setUser(me.user);
         setAuthError(null);
@@ -199,14 +210,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!active) return;
         const friendly = toFriendlyErrorMessage(
           err,
-          'Sesi masukmu sudah berakhir. Silakan masuk kembali ya.',
+          'Belum bisa terhubung ke server akun. Silakan coba lagi sebentar.',
         );
-        await signOut(auth).catch(() => undefined);
-        clearSensitiveClientCaches();
-        setFirebaseUser(null);
-        setSession(null);
-        setUser(null);
-        setNeedsEmailVerification(false);
+        const isDefinitiveAuthError =
+          err instanceof ApiError && (err.status === 401 || err.status === 403);
+        if (isDefinitiveAuthError) {
+          await signOut(auth).catch(() => undefined);
+          clearSensitiveClientCaches();
+          setFirebaseUser(null);
+          setSession(null);
+          setUser(null);
+          setNeedsEmailVerification(false);
+        }
         setAuthError(friendly);
       } finally {
         if (active) {

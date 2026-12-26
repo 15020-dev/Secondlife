@@ -58,7 +58,9 @@ export function BrightNatureStage({
         duration: prefersReduced ? 0.05 : exiting ? 0.5 : cinematicSequence ? 0.42 : 0.22,
         ease: SL_EASE,
       }}
-      className={`sl-bright-nature-canvas fixed inset-0 ${zIndexClass} flex min-h-[100dvh] h-[100dvh] flex-col items-center justify-between overflow-hidden px-[max(1.25rem,env(safe-area-inset-left))] pt-[max(1.1rem,env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1.35rem,env(safe-area-inset-bottom))] text-[#0B3B2E] select-none`}
+      className={`sl-bright-nature-canvas fixed inset-0 ${zIndexClass} ${
+        exiting ? 'pointer-events-none' : ''
+      } flex min-h-[100dvh] h-[100dvh] flex-col items-center justify-between overflow-hidden px-[max(1.25rem,env(safe-area-inset-left))] pt-[max(1.1rem,env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1.35rem,env(safe-area-inset-bottom))] text-[#0B3B2E] select-none`}
     >
       {/* 1. Full-Bleed Bright Photorealistic Nature Landscape with Subtle Parallax */}
       <div

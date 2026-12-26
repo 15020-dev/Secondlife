@@ -199,7 +199,7 @@ export function IdentitySection({
                 required
                 disabled={!editingProfile}
                 value={profileForm.name}
-                onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                onChange={(e) => setProfileForm((prev) => ({ ...prev, name: e.target.value }))}
                 className="w-full border-b border-[#064E3B]/22 bg-transparent py-2.5 text-sm font-semibold text-[#172B25] transition-colors outline-none focus:border-[#047857] disabled:opacity-65 dark:border-[#A7F3D0]/22 dark:text-[#EAF4F1]"
               />
             </div>
@@ -212,7 +212,7 @@ export function IdentitySection({
                 disabled={!editingProfile}
                 placeholder="misal: sari.atelier"
                 value={profileForm.username}
-                onChange={(e) => setProfileForm({ ...profileForm, username: e.target.value })}
+                onChange={(e) => setProfileForm((prev) => ({ ...prev, username: e.target.value }))}
                 className="w-full border-b border-[#064E3B]/22 bg-transparent py-2.5 font-mono text-sm font-medium text-[#172B25] transition-colors outline-none focus:border-[#047857] disabled:opacity-65 dark:border-[#A7F3D0]/22 dark:text-[#EAF4F1]"
               />
             </div>
@@ -238,7 +238,9 @@ export function IdentitySection({
                 disabled={!editingProfile}
                 placeholder="+62 812-xxxx-xxxx"
                 value={profileForm.contactPhone}
-                onChange={(e) => setProfileForm({ ...profileForm, contactPhone: e.target.value })}
+                onChange={(e) =>
+                  setProfileForm((prev) => ({ ...prev, contactPhone: e.target.value }))
+                }
                 className="w-full border-b border-[#064E3B]/22 bg-transparent py-2.5 font-mono text-sm font-medium text-[#172B25] transition-colors outline-none focus:border-[#047857] disabled:opacity-65 dark:border-[#A7F3D0]/22 dark:text-[#EAF4F1]"
               />
             </div>
@@ -260,7 +262,7 @@ export function IdentitySection({
                     key={opt.value}
                     type="button"
                     disabled={!editingProfile}
-                    onClick={() => setProfileForm({ ...profileForm, role: opt.value })}
+                    onClick={() => setProfileForm((prev) => ({ ...prev, role: opt.value }))}
                     className={`rounded-2xl border p-3.5 text-left transition-colors disabled:opacity-70 ${
                       active
                         ? 'border-[#064E3B] bg-[#ECFDF5] text-[#064E3B] dark:border-[#6EE7B7] dark:bg-[#123128] dark:text-[#ECFDF5]'
@@ -283,7 +285,9 @@ export function IdentitySection({
               disabled={!editingProfile}
               placeholder="Nama usaha kerajinan, konveksi, atau komunitas"
               value={profileForm.organization}
-              onChange={(e) => setProfileForm({ ...profileForm, organization: e.target.value })}
+              onChange={(e) =>
+                setProfileForm((prev) => ({ ...prev, organization: e.target.value }))
+              }
               className="w-full border-b border-[#064E3B]/22 bg-transparent py-2.5 text-sm font-semibold text-[#172B25] transition-colors outline-none focus:border-[#047857] disabled:opacity-65 dark:border-[#A7F3D0]/22 dark:text-[#EAF4F1]"
             />
           </div>
@@ -303,7 +307,7 @@ export function IdentitySection({
               disabled={!editingProfile}
               placeholder="Ceritakan minat daur ulang, jenis kain atau organik yang sering kamu olah..."
               value={profileForm.bio}
-              onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
+              onChange={(e) => setProfileForm((prev) => ({ ...prev, bio: e.target.value }))}
               className="w-full rounded-2xl border border-[#064E3B]/18 bg-white p-3.5 text-sm leading-relaxed text-[#172B25] outline-none focus:border-[#047857] disabled:opacity-65 dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
             />
           </div>

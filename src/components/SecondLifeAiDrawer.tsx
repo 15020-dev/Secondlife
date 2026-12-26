@@ -765,7 +765,8 @@ export function SecondLifeAiDrawer({
               placeholder="Apa yang sedang kamu cari hari ini?"
               aria-label="Apa yang sedang kamu cari hari ini?"
               disabled={sending}
-              className="min-w-0 flex-1 bg-transparent text-sm text-[#172B25] placeholder:text-[#3F5951]/70 outline-none disabled:opacity-60 dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/65"
+              enterKeyHint="send"
+              className="min-w-0 flex-1 bg-transparent text-base text-[#172B25] placeholder:text-[#3F5951]/70 outline-none disabled:opacity-60 sm:text-sm dark:text-[#EAF4F1] dark:placeholder:text-[#B4CDC6]/65"
             />
 
             <button

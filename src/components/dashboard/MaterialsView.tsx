@@ -728,7 +728,7 @@ export function MaterialsView({
             >
               <div
                 ref={formBodyRef}
-                className="flex-1 space-y-5 overflow-y-auto overscroll-contain p-5"
+                className="flex-1 space-y-5 overflow-y-auto overscroll-contain p-5 pb-24 sm:pb-6"
               >
                 {formError && (
                   <div className="rounded-xl border border-[#D12C4A]/30 bg-[#FDE8EC] px-3.5 py-2.5 text-xs font-bold text-[#A11D38] dark:border-[#FDA4AF]/25 dark:bg-[#3A161F] dark:text-[#FECDD3]">
@@ -817,7 +817,7 @@ export function MaterialsView({
                   <input
                     required
                     value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
                     placeholder="Masukkan nama barang atau jasa"
                     className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3.5 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
                   />
@@ -827,7 +827,7 @@ export function MaterialsView({
                   <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">Kategori</label>
                   <select
                     value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))}
                     className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
                     {CATEGORY_TAXONOMY[form.listingGroup].map((c) => (
@@ -843,7 +843,7 @@ export function MaterialsView({
                   <select
                     value={form.itemStatus}
                     onChange={(e) =>
-                      setForm({ ...form, itemStatus: e.target.value as ItemStatusKey })
+                      setForm((prev) => ({ ...prev, itemStatus: e.target.value as ItemStatusKey }))
                     }
                     className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
@@ -866,12 +866,12 @@ export function MaterialsView({
                       min="0.1"
                       required
                       value={form.quantity}
-                      onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+                      onChange={(e) => setForm((prev) => ({ ...prev, quantity: e.target.value }))}
                       className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2 font-mono text-sm font-semibold text-[#172B25] tabular-nums outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     />
                     <select
                       value={form.unit}
-                      onChange={(e) => setForm({ ...form, unit: e.target.value })}
+                      onChange={(e) => setForm((prev) => ({ ...prev, unit: e.target.value }))}
                       className="rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     >
                       <option value="kg">kg</option>
@@ -887,7 +887,7 @@ export function MaterialsView({
                   <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">Kondisi</label>
                   <select
                     value={form.condition}
-                    onChange={(e) => setForm({ ...form, condition: e.target.value })}
+                    onChange={(e) => setForm((prev) => ({ ...prev, condition: e.target.value }))}
                     className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
                     {CONDITION_OPTIONS.map((c) => (
@@ -936,7 +936,9 @@ export function MaterialsView({
                     <input
                       type="text"
                       value={form.pickupAddressPrivate}
-                      onChange={(e) => setForm({ ...form, pickupAddressPrivate: e.target.value })}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, pickupAddressPrivate: e.target.value }))
+                      }
                       placeholder="Contoh: Dekat pos RT atau gerbang sekolah (hanya dibagikan setelah permintaan disetujui)"
                       className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
                     />
@@ -948,7 +950,9 @@ export function MaterialsView({
                     <input
                       type="text"
                       value={form.pickupMethod}
-                      onChange={(e) => setForm({ ...form, pickupMethod: e.target.value })}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, pickupMethod: e.target.value }))
+                      }
                       placeholder="Contoh: Ambil langsung, antar dalam kota, atau siap kirim ekspedisi se-Indonesia"
                       className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
                     />
@@ -989,7 +993,7 @@ export function MaterialsView({
                   <label className="mb-1 block text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">Jenis Bahan</label>
                   <select
                     value={form.materialType}
-                    onChange={(e) => setForm({ ...form, materialType: e.target.value })}
+                    onChange={(e) => setForm((prev) => ({ ...prev, materialType: e.target.value }))}
                     className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-3 py-2 text-sm font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                   >
                     {MATERIAL_TYPES.map((t) => (
@@ -1005,7 +1009,7 @@ export function MaterialsView({
                   <div className="flex gap-2">
                     <select
                       value={form.cleanliness}
-                      onChange={(e) => setForm({ ...form, cleanliness: e.target.value })}
+                      onChange={(e) => setForm((prev) => ({ ...prev, cleanliness: e.target.value }))}
                       className="w-full rounded-xl border border-[#064E3B]/16 bg-white px-2.5 py-2 text-xs font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     >
                       {CLEANLINESS_OPTIONS.map((c) => (
@@ -1017,7 +1021,7 @@ export function MaterialsView({
                     <select
                       value={form.qualityGrade}
                       onChange={(e) =>
-                        setForm({ ...form, qualityGrade: e.target.value as 'A' | 'B' | 'C' })
+                        setForm((prev) => ({ ...prev, qualityGrade: e.target.value as 'A' | 'B' | 'C' }))
                       }
                       className="rounded-xl border border-[#064E3B]/16 bg-white px-2.5 py-2 text-xs font-semibold text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
                     >
@@ -1035,7 +1039,7 @@ export function MaterialsView({
                   <textarea
                     rows={2}
                     value={form.description}
-                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
                     placeholder="Ceritakan kondisi, ukuran, atau cara pemakaian yang cocok..."
                     className="w-full rounded-xl border border-[#064E3B]/16 bg-[#F8FAF8] px-3 py-2 text-sm font-medium text-[#172B25] outline-none transition-colors focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#7FB3A1]"
                   />

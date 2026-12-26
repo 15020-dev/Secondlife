@@ -1159,8 +1159,9 @@ export function RescueAgentView({
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleComposerKeyDown}
               disabled={sending}
+              enterKeyHint="send"
               placeholder='Tulis kebutuhanmu, contoh: "Aku butuh kardus di Surabaya" atau "Cara memanfaatkan botol plastik"'
-              className="flex-1 resize-none rounded-xl border border-[#064E3B]/15 bg-[#F8FAF8] px-3.5 py-2.5 text-sm font-medium leading-relaxed text-[#172B25] placeholder:text-[#3F5951]/70 outline-none focus:border-[#047857] focus:ring-2 focus:ring-[#047857]/15 disabled:opacity-60 dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#8FB0A6]"
+              className="flex-1 resize-none rounded-xl border border-[#064E3B]/15 bg-[#F8FAF8] px-3.5 py-2.5 text-base font-medium leading-relaxed text-[#172B25] placeholder:text-[#3F5951]/70 outline-none focus:border-[#047857] focus:ring-2 focus:ring-[#047857]/15 disabled:opacity-60 sm:text-sm dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5] dark:placeholder:text-[#8FB0A6]"
             />
             <button
               type="submit"
