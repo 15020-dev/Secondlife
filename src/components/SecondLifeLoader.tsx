@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { AlertCircle, Leaf, RefreshCw } from 'lucide-react';
 import { LeafMascot, StarDoodle } from './SketchDoodles.tsx';
-import { BrandLogo } from './BrandLogo.tsx';
+import { BrightNatureStage } from './BrightNatureStage.tsx';
 
 export type LoadingVariant =
   | 'app'
@@ -613,7 +613,7 @@ export function SecondLifeInlineLoader({
       <div
         role="status"
         aria-live="polite"
-        className={`sketch-card-sm flex flex-wrap items-center justify-center gap-3 rounded-xl bg-white px-4 py-3 text-center ${className}`}
+        className={`sl-glass-card flex flex-wrap items-center justify-center gap-3.5 rounded-2xl px-4 py-3 text-center ${className}`}
       >
         <UpcycleMorphIllustration
           story={cfg.story}
@@ -621,7 +621,7 @@ export function SecondLifeInlineLoader({
           showCaption={false}
         />
         <div className="flex flex-col items-center gap-1.5 sm:items-start">
-          <p className="font-heading text-xl leading-tight text-[#133A35]">
+          <p className="font-heading text-sm font-semibold leading-snug text-[#172B25] sm:text-base">
             {label}
           </p>
           <SketchLoadingIndicator compact />
@@ -634,11 +634,11 @@ export function SecondLifeInlineLoader({
     <div
       role="status"
       aria-live="polite"
-      className={`sketch-card flex flex-col items-center justify-center gap-4 rounded-2xl bg-white px-6 py-8 text-center ${className}`}
+      className={`sl-glass-card flex flex-col items-center justify-center gap-4 rounded-3xl px-6 py-8 text-center ${className}`}
     >
       <UpcycleMorphIllustration story={cfg.story} showCaption />
       <div className="space-y-2.5">
-        <p className="font-heading text-2xl leading-tight text-[#133A35] sm:text-3xl">
+        <p className="font-heading text-lg font-bold tracking-tight text-[#064E3B] sm:text-xl">
           {label}
         </p>
         <SketchLoadingIndicator />
@@ -650,6 +650,7 @@ export function SecondLifeInlineLoader({
 export function SecondLifeLoadingScreen({
   visible,
   variant = 'app',
+  statusOverride,
   error,
   onRetry,
   onBackToLogin,
@@ -657,6 +658,7 @@ export function SecondLifeLoadingScreen({
 }: {
   visible: boolean;
   variant?: LoadingVariant;
+  statusOverride?: string;
   error?: string | null;
   onRetry?: () => void;
   onBackToLogin?: () => void;
@@ -674,7 +676,7 @@ export function SecondLifeLoadingScreen({
     setIsSlow(false);
     const timer = window.setTimeout(() => {
       setRendered(false);
-    }, 280);
+    }, 340);
     return () => window.clearTimeout(timer);
   }, [shouldShow]);
 
@@ -692,93 +694,373 @@ export function SecondLifeLoadingScreen({
   if (!rendered) return null;
 
   const cfg = LOADING_MESSAGES[variant];
+  const activeStatus = error
+    ? 'Koneksi terganggu sementara'
+    : isSlow
+      ? 'Memuat lebih lama dari biasanya...'
+      : statusOverride || cfg.message;
 
-  return (
-    <div
-      role={error ? 'alert' : 'status'}
-      aria-live="polite"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-b from-[#E8F6F3] via-white to-[#DDF1EA] px-6 py-8 transition-opacity duration-300 ${
-        shouldShow ? 'opacity-100' : 'pointer-events-none opacity-0'
-      }`}
-    >
-      {/* Subtle ambient glow behind centered logo */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute h-72 w-72 rounded-full bg-[#A5DCD0]/30 blur-3xl"
-      />
-
-      <div className="relative flex w-full max-w-sm flex-col items-center gap-6 text-center">
-        <BrandLogo
-          variant="stacked"
-          sizeClass="h-28 w-auto sm:h-32"
-          loadingSpin={!error}
-        />
-
-        {error ? (
-          <div className="w-full rounded-3xl border border-[#287A70]/15 bg-white/90 p-6 shadow-[0_14px_38px_rgba(23,103,95,0.1)] backdrop-blur-md">
-            <h2 className="font-heading text-xl font-semibold text-[#17675F]">
-              Belum berhasil memuat
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#4B635E]">
-              {error}
-            </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-              {onRetry && (
-                <button
-                  type="button"
-                  onClick={onRetry}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#287A70] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#17675F]"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  Coba Lagi
-                </button>
-              )}
-              {onBackToLogin && (
-                <button
-                  type="button"
-                  onClick={onBackToLogin}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#287A70]/25 bg-white px-5 py-2.5 text-sm font-semibold text-[#17675F] transition-colors hover:bg-[#E8F6F3]"
-                >
-                  Kembali ke Masuk
-                </button>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-3.5">
-            <SketchLoadingIndicator />
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-[#17675F]">
-                {isSlow ? 'Memuat lebih lama dari biasanya...' : cfg.message}
-              </p>
-              <p className="text-xs font-medium tracking-wide text-[#287A70]/80">
-                Live. Explore. Be Yourself.
-              </p>
-            </div>
-            {isSlow && (
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => (onRetry ? onRetry() : window.location.reload())}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#287A70] px-5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#17675F]"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Muat Ulang
-                </button>
-                {onBackToLogin && (
-                  <button
-                    type="button"
-                    onClick={onBackToLogin}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#287A70]/25 bg-white px-4 py-2 text-xs font-semibold text-[#17675F] transition-colors hover:bg-[#E8F6F3]"
-                  >
-                    Kembali ke Masuk
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
+  const recoveryPanel = error ? (
+    <div className="sl-bright-glass w-full rounded-3xl p-6 text-center">
+      <h2 className="font-heading text-lg font-semibold text-[#0A362A] sm:text-xl">
+        Belum berhasil memuat
+      </h2>
+      <p className="mt-2 text-sm leading-relaxed text-[#1B4D3E]">
+        {error}
+      </p>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#064E3B] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(6,78,59,0.24)] transition-all hover:bg-[#047857] active:scale-[0.98]"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <span>Coba Lagi</span>
+          </button>
+        )}
+        {onBackToLogin && (
+          <button
+            type="button"
+            onClick={onBackToLogin}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#064E3B]/20 bg-white/70 px-5 py-2.5 text-sm font-semibold text-[#0B3B2E] backdrop-blur-md transition-colors hover:bg-white/95"
+          >
+            Kembali ke Masuk
+          </button>
         )}
       </div>
+    </div>
+  ) : isSlow ? (
+    <div className="flex flex-wrap items-center justify-center gap-2.5">
+      <button
+        type="button"
+        onClick={() => (onRetry ? onRetry() : window.location.reload())}
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#064E3B] px-5 py-2 text-xs font-semibold text-white shadow-[0_10px_24px_rgba(6,78,59,0.22)] transition-all hover:bg-[#047857] active:scale-[0.98]"
+      >
+        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>Muat Ulang</span>
+      </button>
+      {onBackToLogin && (
+        <button
+          type="button"
+          onClick={onBackToLogin}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#064E3B]/20 bg-white/70 px-5 py-2 text-xs font-semibold text-[#0B3B2E] backdrop-blur-md transition-colors hover:bg-white/95"
+        >
+          Kembali ke Masuk
+        </button>
+      )}
+    </div>
+  ) : null;
+
+  return (
+    <BrightNatureStage
+      cinematicSequence={false}
+      exiting={!shouldShow}
+      role={error ? 'alert' : 'status'}
+      ariaLabel={error ? 'Gagal memuat Second Life' : 'Memuat Second Life'}
+      statusLabel={activeStatus}
+      recoverySlot={recoveryPanel}
+      hideProgressTrack={Boolean(error)}
+      zIndexClass="z-[100]"
+    />
+  );
+}
+
+export type ContextualSkeletonVariant =
+  | 'cards'
+  | 'dashboard'
+  | 'agent'
+  | 'supplier'
+  | 'profile'
+  | 'list'
+  | 'map'
+  | 'settings';
+
+export function ContextualSkeleton({
+  variant = 'cards',
+  count = 6,
+  label,
+  className = '',
+}: {
+  variant?: ContextualSkeletonVariant;
+  count?: number;
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label={label || 'Memuat konten Second Life'}
+      className={`w-full space-y-5 ${className}`}
+    >
+      {label && (
+        <div className="flex items-center gap-2 text-xs font-semibold text-[#047857] dark:text-[#6EE7B7]">
+          <Leaf className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{label}</span>
+        </div>
+      )}
+
+      {variant === 'cards' && (
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: count }).map((_, idx) => (
+            <div
+              key={idx}
+              className="sl-bento-card flex flex-col justify-between gap-4 rounded-[24px] p-4"
+            >
+              <div className="sl-shimmer aspect-[4/3] w-full rounded-2xl" />
+              <div className="space-y-2.5 px-1">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="sl-shimmer h-3.5 w-20 rounded-full" />
+                  <div className="sl-shimmer h-3.5 w-16 rounded-full" />
+                </div>
+                <div className="sl-shimmer h-5 w-4/5 rounded-lg" />
+                <div className="sl-shimmer h-3.5 w-3/5 rounded-lg" />
+              </div>
+              <div className="flex items-center justify-between border-t border-[#064E3B]/8 pt-3 px-1">
+                <div className="sl-shimmer h-4 w-24 rounded-lg" />
+                <div className="sl-shimmer h-8 w-24 rounded-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {variant === 'dashboard' && (
+        <div className="mx-auto max-w-6xl space-y-6">
+          <div className="sl-bento-card flex items-center justify-between gap-4 rounded-3xl p-6">
+            <div className="space-y-2.5">
+              <div className="sl-shimmer h-3.5 w-28 rounded-full" />
+              <div className="sl-shimmer h-7 w-64 rounded-xl" />
+              <div className="sl-shimmer h-3.5 w-80 max-w-full rounded-lg" />
+            </div>
+            <div className="sl-shimmer hidden h-10 w-28 rounded-full sm:block" />
+          </div>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="sl-bento-card space-y-3 rounded-2xl p-4">
+                <div className="sl-shimmer h-3.5 w-28 rounded-lg" />
+                <div className="sl-shimmer h-8 w-16 rounded-xl" />
+                <div className="sl-shimmer h-3 w-24 rounded-lg" />
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="sl-bento-card h-64 rounded-3xl p-6 lg:col-span-7">
+              <div className="sl-shimmer h-full w-full rounded-2xl" />
+            </div>
+            <div className="sl-bento-card h-64 space-y-3 rounded-3xl p-6 lg:col-span-5">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="sl-shimmer h-12 w-full rounded-xl" />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {variant === 'agent' && (
+        <div className="mx-auto max-w-5xl space-y-5">
+          <div className="sl-bento-card space-y-4 rounded-[28px] p-6">
+            <div className="flex items-center gap-3">
+              <div className="sl-shimmer h-12 w-12 rounded-2xl" />
+              <div className="space-y-2">
+                <div className="sl-shimmer h-5 w-48 rounded-lg" />
+                <div className="sl-shimmer h-3.5 w-72 max-w-full rounded-lg" />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <div className="sl-shimmer h-9 w-36 rounded-full" />
+              <div className="sl-shimmer h-9 w-44 rounded-full" />
+              <div className="sl-shimmer h-9 w-32 rounded-full" />
+            </div>
+            <div className="sl-shimmer h-40 w-full rounded-2xl" />
+          </div>
+        </div>
+      )}
+
+      {(variant === 'supplier' || variant === 'profile') && (
+        <div className="mx-auto max-w-6xl space-y-6">
+          <div className="sl-bento-card rounded-[26px] p-6 sm:p-8">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+              <div className="sl-shimmer h-20 w-20 shrink-0 rounded-2xl" />
+              <div className="flex-1 space-y-2.5">
+                <div className="sl-shimmer h-4 w-32 rounded-full" />
+                <div className="sl-shimmer h-7 w-60 rounded-xl" />
+                <div className="sl-shimmer h-4 w-80 max-w-full rounded-lg" />
+              </div>
+              <div className="sl-shimmer h-11 w-36 rounded-full" />
+            </div>
+          </div>
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={idx} className="sl-bento-card space-y-3 rounded-[24px] p-4">
+                <div className="sl-shimmer aspect-[4/3] w-full rounded-2xl" />
+                <div className="sl-shimmer h-5 w-3/4 rounded-lg" />
+                <div className="sl-shimmer h-3.5 w-1/2 rounded-lg" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {variant === 'list' && (
+        <div className="mx-auto max-w-5xl space-y-3">
+          {Array.from({ length: Math.min(count, 5) }).map((_, idx) => (
+            <div
+              key={idx}
+              className="sl-bento-card flex items-start gap-4 rounded-2xl p-4 sm:p-5"
+            >
+              <div className="sl-shimmer h-11 w-11 shrink-0 rounded-xl" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="sl-shimmer h-4 w-48 rounded-lg" />
+                  <div className="sl-shimmer h-3.5 w-20 rounded-full" />
+                </div>
+                <div className="sl-shimmer h-3.5 w-full rounded-lg" />
+                <div className="sl-shimmer h-3 w-36 rounded-lg" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {variant === 'map' && (
+        <div className="mx-auto max-w-6xl space-y-5">
+          <div className="sl-bento-card rounded-[28px] p-5 sm:p-6">
+            <div className="sl-shimmer h-[340px] w-full rounded-2xl" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <div key={idx} className="sl-bento-card space-y-2 rounded-2xl p-4">
+                <div className="sl-shimmer h-3 w-16 rounded-full" />
+                <div className="sl-shimmer h-5 w-32 rounded-lg" />
+                <div className="sl-shimmer h-3 w-24 rounded-lg" />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {variant === 'settings' && (
+        <div className="mx-auto max-w-6xl space-y-6">
+          <div className="sl-bento-card space-y-3 rounded-[28px] p-7">
+            <div className="sl-shimmer h-3.5 w-28 rounded-full" />
+            <div className="sl-shimmer h-9 w-72 max-w-full rounded-xl" />
+            <div className="sl-shimmer h-4 w-96 max-w-full rounded-lg" />
+          </div>
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="sl-bento-card h-56 rounded-[24px] p-6 lg:col-span-5">
+              <div className="sl-shimmer h-full w-full rounded-2xl" />
+            </div>
+            <div className="sl-bento-card h-56 rounded-[24px] p-6 lg:col-span-7">
+              <div className="sl-shimmer h-full w-full rounded-2xl" />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SecondLifeEmptyState({
+  title,
+  description,
+  actionLabel,
+  onAction,
+  secondaryActionLabel,
+  onSecondaryAction,
+  icon,
+  className = '',
+}: {
+  title: string;
+  description: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
+  icon?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`sl-bento-card flex flex-col items-center gap-3 rounded-[26px] bg-white p-8 text-center ${className}`}
+    >
+      {icon ? (
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#064E3B]/12 bg-[#ECFDF5] text-[#064E3B]">
+          {icon}
+        </div>
+      ) : (
+        <LeafMascot className="h-16 w-16" />
+      )}
+      <h3 className="font-heading text-lg font-bold text-[#172B25]">{title}</h3>
+      <p className="max-w-md text-xs leading-relaxed font-medium text-[#3F5951] sm:text-sm">
+        {description}
+      </p>
+      {(actionLabel || secondaryActionLabel) && (
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+          {actionLabel && onAction && (
+            <button
+              type="button"
+              onClick={onAction}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[#064E3B] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857]"
+            >
+              {actionLabel}
+            </button>
+          )}
+          {secondaryActionLabel && onSecondaryAction && (
+            <button
+              type="button"
+              onClick={onSecondaryAction}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[#064E3B]/18 bg-white px-5 py-2 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#ECFDF5]"
+            >
+              {secondaryActionLabel}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SecondLifeErrorState({
+  title = 'Terjadi kendala saat memuat data',
+  message,
+  onRetry,
+  retryLabel = 'Coba Lagi',
+  className = '',
+}: {
+  title?: string;
+  message: string;
+  onRetry?: () => void;
+  retryLabel?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      role="alert"
+      className={`flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#D12C4A]/22 bg-[#FDE8EC]/85 p-5 sm:flex-row sm:items-center ${className}`}
+    >
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/80 text-[#A11D38]">
+          <AlertCircle className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div>
+          <p className="font-heading text-sm font-bold text-[#A11D38]">{title}</p>
+          <p className="mt-0.5 text-xs font-medium leading-relaxed text-[#7F1D2E]">
+            {message}
+          </p>
+        </div>
+      </div>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-[#A11D38] px-4 py-1.5 text-xs font-semibold text-white transition-all hover:brightness-110"
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          {retryLabel}
+        </button>
+      )}
     </div>
   );
 }

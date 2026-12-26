@@ -273,12 +273,12 @@ function StatCard({
 }) {
   const animated = useCountUp(value, ready);
   return (
-    <div className="sl-card-interactive flex flex-col justify-between rounded-2xl border border-[#287A70]/15 bg-white p-3.5 shadow-[0_6px_18px_rgba(23,103,95,0.08)]">
-      <p className="text-[11px] font-extrabold leading-tight text-[#4D4D46]">{label}</p>
-      <p className={`mt-1.5 text-2xl font-black leading-none tabular-nums sm:text-3xl ${accentClass}`}>
+    <div className="sl-bento-card sl-card-interactive flex flex-col justify-between rounded-2xl bg-white p-3.5">
+      <p className="text-[11px] font-bold leading-tight text-[#3F5951]">{label}</p>
+      <p className={`mt-1.5 text-2xl font-bold leading-none tabular-nums ${accentClass}`}>
         {ready ? animated.toLocaleString('id-ID') : '—'}
       </p>
-      <p className="mt-1.5 text-[10px] font-semibold text-[#6B7280]">{helper}</p>
+      <p className="mt-1.5 text-[10px] font-medium text-[#3F5951]/80">{helper}</p>
     </div>
   );
 }
@@ -347,20 +347,20 @@ function MapViewportController({
 function VerificationBadge({ status }: { status: string }) {
   if (status === 'verified') {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border-[1.5px] border-[#287A70]/18 bg-[#DDF1EA] px-2 py-0.5 text-[10px] font-extrabold text-[#133A35]">
-        <CheckCircle2 className="h-3 w-3" /> Terverifikasi
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#064E3B]/15 bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold text-[#064E3B]">
+        <CheckCircle2 className="h-3 w-3 text-[#047857]" /> Terverifikasi
       </span>
     );
   }
   if (status === 'rejected') {
     return (
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border-[1.5px] border-[#287A70]/18 bg-[#FDE8EC] px-2 py-0.5 text-[10px] font-extrabold text-[#B81D3B]">
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#D12C4A]/20 bg-[#FDE8EC] px-2 py-0.5 text-[10px] font-bold text-[#A11D38]">
         <XCircle className="h-3 w-3" /> Ditolak
       </span>
     );
   }
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border-[1.5px] border-[#287A70]/18 bg-[#F6F3E9] px-2 py-0.5 text-[10px] font-extrabold text-[#133A35]">
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#92400E]/20 bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
       <Clock className="h-3 w-3" /> Menunggu Review
     </span>
   );
@@ -880,28 +880,28 @@ export function KalimantanMapDirectoryView({
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 pb-10 sl-page-enter overflow-x-hidden">
-      {/* 1. HERO / SCRAPBOOK HEADER */}
-      <section className="sketch-card relative overflow-hidden rounded-3xl bg-[#F6F3E9] p-5 sm:p-7">
+      {/* 1. HERO HEADER */}
+      <section className="sl-bento-card relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#FAF8F2] via-white to-[#ECFDF5]/85 p-5 sm:p-7">
         <StarDoodle className="pointer-events-none absolute top-4 right-5 hidden h-5 w-5 opacity-15 sm:block sl-float" />
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#287A70]/15 bg-[#DDF1EA] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide text-[#133A35]">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#064E3B]/15 bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[#064E3B]">
                 <MapPin className="h-3.5 w-3.5" />
                 Explore · Pulau Kalimantan
               </span>
-              <span className="inline-flex items-center gap-1 rounded-lg border-[1.5px] border-[#287A70]/18 bg-white px-2.5 py-1 text-[11px] font-bold text-[#133A35]">
-                <Globe className="h-3.5 w-3.5 text-[#17675F]" />
+              <span className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#172B25]">
+                <Globe className="h-3.5 w-3.5 text-[#047857]" />
                 5 Provinsi · {totals.regencies} Kab/Kota · {totals.districts} Kec
               </span>
             </div>
 
-            <h1 className="font-heading text-3xl leading-[1.08] text-[#133A35] sm:text-4xl lg:text-[2.6rem]">
+            <h1 className="font-heading text-2xl font-bold leading-tight text-[#064E3B] sm:text-3xl">
               Peta Sebaran &amp; Direktori Pengolahan Material
             </h1>
-            <p className="max-w-2xl text-sm font-medium leading-relaxed text-[#3F3F3A]">
+            <p className="max-w-2xl text-sm font-medium leading-relaxed text-[#3F5951]">
               Pantau sebaran nyata material, kebutuhan komunitas, dan fasilitas pengolahan terverifikasi di seluruh{' '}
-              <strong>{totals.villages.toLocaleString('id-ID')} desa/kelurahan</strong> resmi Kepmendagri 2025.
+              <strong className="text-[#172B25]">{totals.villages.toLocaleString('id-ID')} desa/kelurahan</strong> resmi Kepmendagri 2025.
               Alamat rumah pribadi tidak pernah ditampilkan ke publik.
             </p>
           </div>
@@ -911,9 +911,9 @@ export function KalimantanMapDirectoryView({
               <button
                 type="button"
                 onClick={handleRevokeGeolocation}
-                className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-[#133A35]"
+                className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#172B25]"
               >
-                <Trash2 className="h-3.5 w-3.5 text-[#F20B63]" />
+                <Trash2 className="h-3.5 w-3.5 text-[#D12C4A]" />
                 Hapus Lokasi Saya
               </button>
             ) : (
@@ -921,7 +921,7 @@ export function KalimantanMapDirectoryView({
                 type="button"
                 disabled={geoBusy}
                 onClick={handleEnableGeolocation}
-                className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#DDF1EA] px-4 py-2 text-xs font-extrabold text-[#133A35] disabled:opacity-60"
+                className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#ECFDF5] px-4 py-2 text-xs font-bold text-[#064E3B] disabled:opacity-60"
               >
                 {geoBusy ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -934,7 +934,7 @@ export function KalimantanMapDirectoryView({
             <button
               type="button"
               onClick={openProposalModal}
-              className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#F20B63] px-4 py-2 text-xs font-extrabold text-white"
+              className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-bold text-white hover:bg-[#047857]"
             >
               <Plus className="h-4 w-4" />
               Usulkan Fasilitas
@@ -950,18 +950,18 @@ export function KalimantanMapDirectoryView({
       >
         <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div>
-            <h2 className="text-sm font-extrabold tracking-tight text-[#133A35] sm:text-base">
+            <h2 className="text-sm font-bold tracking-tight text-[#064E3B] sm:text-base">
               Statistik Distribusi Material
             </h2>
-            <p className="text-xs font-medium text-[#4D4D46]">
-              Data langsung dari database untuk wilayah: <strong>{activeRegionLabel}</strong>
+            <p className="text-xs font-medium text-[#3F5951]">
+              Data langsung dari database untuk wilayah: <strong className="text-[#172B25]">{activeRegionLabel}</strong>
             </p>
           </div>
           {selectedProvinceId && (
             <button
               type="button"
               onClick={() => handleSelectProvince('')}
-              className="inline-flex items-center gap-1 rounded-lg border-[1.5px] border-[#287A70]/18 bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#133A35] hover:bg-[#A5DCD0]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1 text-[11px] font-bold text-[#064E3B] hover:bg-[#ECFDF5]"
             >
               <RotateCcw className="h-3 w-3" /> Lihat Semua Provinsi
             </button>
@@ -973,42 +973,42 @@ export function KalimantanMapDirectoryView({
             label="Available Materials"
             value={displayStats.availableMaterials}
             ready={statsReady}
-            accentClass="text-[#17675F]"
+            accentClass="text-[#064E3B]"
             helper="Material siap dimanfaatkan"
           />
           <StatCard
             label="Open Material Requests"
             value={displayStats.openMaterialRequests}
             ready={statsReady}
-            accentClass="text-[#133A35]"
+            accentClass="text-[#172B25]"
             helper="Kebutuhan terbuka"
           />
           <StatCard
             label="Verified Facilities"
             value={displayStats.verifiedFacilities}
             ready={statsReady}
-            accentClass="text-[#F20B63]"
+            accentClass="text-[#D97706]"
             helper="Fasilitas terverifikasi"
           />
           <StatCard
             label="Active Regions"
             value={displayStats.activeRegions}
             ready={statsReady}
-            accentClass="text-[#17675F]"
+            accentClass="text-[#047857]"
             helper="Kab/Kota beraktivitas"
           />
           <StatCard
             label="Successful Matches"
             value={displayStats.successfulMatches}
             ready={statsReady}
-            accentClass="text-[#133A35]"
+            accentClass="text-[#064E3B]"
             helper="Pencocokan berhasil"
           />
           <StatCard
             label="Confirmed Reuse"
             value={displayStats.confirmedReuse}
             ready={statsReady}
-            accentClass="text-[#F20B63]"
+            accentClass="text-[#047857]"
             helper="Pemanfaatan terkonfirmasi"
           />
         </div>
@@ -1120,24 +1120,24 @@ export function KalimantanMapDirectoryView({
 
         {/* Selected Province Detail Drawer / Panel */}
         {activeProvinceStat && (
-          <div className="sketch-card sl-drawer-in rounded-3xl bg-[#E8F6F3]/60 p-4 sm:p-5">
+          <div className="sl-bento-card sl-drawer-in rounded-3xl bg-[#ECFDF5]/80 p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md border-[1.5px] border-[#287A70]/18 bg-[#DDF1EA] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#133A35]">
+                  <span className="rounded-md border border-[#064E3B]/15 bg-[#D1FAE5] px-2 py-0.5 text-[10px] font-bold uppercase text-[#064E3B]">
                     Detail Provinsi
                   </span>
                   <span
-                    className={`rounded-md border-[1.5px] border-[#287A70]/18 px-2 py-0.5 text-[10px] font-extrabold ${
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
                       activeProvinceStat.activityStatus === 'Aktif'
-                        ? 'bg-white text-[#17675F]'
-                        : 'bg-[#F6F3E9] text-[#4D4D46]'
+                        ? 'border-[#064E3B]/15 bg-white text-[#047857]'
+                        : 'border-[#064E3B]/12 bg-[#FAF8F2] text-[#3F5951]'
                     }`}
                   >
                     Status: {activeProvinceStat.activityStatus}
                   </span>
                 </div>
-                <h3 className="font-heading text-3xl leading-tight text-[#133A35]">
+                <h3 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl">
                   {activeProvinceStat.name}
                 </h3>
                 <p className="text-xs font-semibold text-[#3F3F3A]">
@@ -1262,24 +1262,24 @@ export function KalimantanMapDirectoryView({
         </div>
 
         {/* Map Legend Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-[1.5px] border-[#287A70]/14 bg-white px-4 py-2 text-[11px] font-bold text-[#3F3F3A] sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#064E3B]/10 bg-white px-4 py-2 text-[11px] font-semibold text-[#3F5951] sm:px-5">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-full border-[1.5px] border-[#287A70]/18 bg-[#DDF1EA]" />
+              <span className="h-3 w-3 rounded-full border border-[#064E3B]/20 bg-[#047857]" />
               Material / Kebutuhan
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-full border-[1.5px] border-[#287A70]/18 bg-[#F20B63]" />
+              <span className="h-3 w-3 rounded-full border border-[#92400E]/20 bg-[#D97706]" />
               Fasilitas Terverifikasi
             </span>
             {userCoords && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-3 w-3 rounded-full border-[1.5px] border-[#287A70]/18 bg-[#17675F]" />
+                <span className="h-3 w-3 rounded-full border border-[#064E3B]/20 bg-[#064E3B]" />
                 Lokasi Perangkat (Privat)
               </span>
             )}
           </div>
-          <span className="text-[10px] font-semibold text-[#6B7280]">
+          <span className="text-[10px] font-semibold text-[#3F5951]">
             Fokus: {activeRegionLabel}
           </span>
         </div>
@@ -1363,9 +1363,9 @@ export function KalimantanMapDirectoryView({
                           className="sl-marker-pulse pointer-events-none absolute -inset-1 rounded-full bg-[#A5DCD0]/35"
                         />
                         <Pin
-                          background={cluster.materialCount > 0 ? '#287A70' : '#F6F3E9'}
-                          borderColor="#17675F"
-                          glyphColor="#17675F"
+                          background={cluster.materialCount > 0 ? '#047857' : '#FAF8F2'}
+                          borderColor="#064E3B"
+                          glyphColor={cluster.materialCount > 0 ? '#FFFFFF' : '#064E3B'}
                           glyphText={String(cluster.materialCount + cluster.needCount)}
                         />
                       </div>
@@ -1382,8 +1382,8 @@ export function KalimantanMapDirectoryView({
                     >
                       <div className="relative flex items-center justify-center transition-transform hover:scale-110">
                         <Pin
-                          background="#F20B63"
-                          borderColor="#17675F"
+                          background="#D97706"
+                          borderColor="#92400E"
                           glyphColor="#FFFFFF"
                           glyphText="F"
                         />
@@ -1447,7 +1447,7 @@ export function KalimantanMapDirectoryView({
                         ) : (
                           <>
                             <p className="text-sm font-black">{selectedMarker.name}</p>
-                            <p className="text-[11px] font-extrabold text-[#F20B63]">
+                            <p className="text-[11px] font-bold text-[#D97706]">
                               {getServiceTypeLabel(selectedMarker.serviceType)}
                             </p>
                             <p className="text-[11px] font-semibold">{selectedMarker.publicAddress}</p>
@@ -1576,13 +1576,13 @@ export function KalimantanMapDirectoryView({
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-[#F20B63]">
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#047857]">
               <Sparkles className="h-3 w-3" /> Mitra Nyata Terverifikasi
             </span>
-            <h2 className="font-heading text-3xl leading-tight text-[#133A35]">
+            <h2 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl">
               Direktori Layanan Pengolahan Material
             </h2>
-            <p className="text-xs font-medium text-[#4D4D46]">
+            <p className="text-xs font-medium text-[#3F5951]">
               Cari bank sampah, pusat daur ulang, jasa perbaikan, upcycling, hingga pengangkutan material di seluruh Kalimantan.
             </p>
           </div>
@@ -1590,7 +1590,7 @@ export function KalimantanMapDirectoryView({
             <button
               type="button"
               onClick={() => setFiltersOpenMobile((v) => !v)}
-              className="sketch-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#F6F3E9] px-3.5 py-2 text-xs font-extrabold text-[#133A35] lg:hidden"
+              className="sketch-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#FAF8F2] px-3.5 py-2 text-xs font-bold text-[#172B25] lg:hidden"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               Filter {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
@@ -1598,7 +1598,7 @@ export function KalimantanMapDirectoryView({
             <button
               type="button"
               onClick={openProposalModal}
-              className="sketch-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#DDF1EA] px-4 py-2 text-xs font-extrabold text-[#133A35]"
+              className="sketch-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#ECFDF5] px-4 py-2 text-xs font-bold text-[#064E3B]"
             >
               <Plus className="h-4 w-4" />
               Usulkan Fasilitas
@@ -1608,17 +1608,17 @@ export function KalimantanMapDirectoryView({
 
         {/* Autocomplete Search Bar */}
         <div ref={searchWrapRef} className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#4D4D46]" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#3F5951]" />
           <input
             type="text"
             value={directorySearch}
             onFocus={() => autoSuggestions.length > 0 && setAutoOpen(true)}
             onChange={(e) => setDirectorySearch(e.target.value)}
             placeholder="Cari fasilitas, kota/kabupaten, kecamatan, atau jenis material (mis. plastik, Samarinda, bank sampah)..."
-            className="sketch-input w-full rounded-xl bg-[#F5F5F2] py-2.5 pr-10 pl-10 text-sm font-semibold text-[#133A35] placeholder:text-[#6B7280] focus:bg-white focus:outline-none"
+            className="sketch-input w-full rounded-xl bg-[#F8FAF8] py-2.5 pr-10 pl-10 text-sm font-medium text-[#172B25] placeholder:text-[#6B7280] focus:bg-white focus:outline-none"
           />
           {autoBusy ? (
-            <Loader2 className="absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 animate-spin text-[#17675F]" />
+            <Loader2 className="absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 animate-spin text-[#064E3B]" />
           ) : directorySearch ? (
             <button
               type="button"
@@ -1628,29 +1628,29 @@ export function KalimantanMapDirectoryView({
                 setAutoSuggestions([]);
                 setAutoOpen(false);
               }}
-              className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-0.5 text-[#133A35] hover:bg-[#E5E7EB]"
+              className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-0.5 text-[#172B25] hover:bg-[#E8EEEA]"
             >
               <X className="h-4 w-4" />
             </button>
           ) : null}
 
           {autoOpen && autoSuggestions.length > 0 && (
-            <div className="sl-dropdown-in absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-2xl border border-[#287A70]/15 bg-white p-1.5 shadow-[0_6px_18px_rgba(23,103,95,0.08)]">
+            <div className="sl-dropdown-in absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-2xl border border-[#064E3B]/15 bg-white p-1.5 shadow-[0_6px_18px_rgba(6,78,59,0.08)]">
               {autoSuggestions.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => handleSuggestionPick(s)}
-                  className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#133A35] hover:bg-[#E8F6F3]"
+                  className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-[#172B25] hover:bg-[#ECFDF5]"
                 >
                   <span className="min-w-0 flex-1 truncate">{s.label}</span>
                   <span
-                    className={`shrink-0 rounded-md border border-[#287A70]/18 px-1.5 py-0.5 text-[10px] font-extrabold ${
+                    className={`shrink-0 rounded-md border border-[#064E3B]/15 px-1.5 py-0.5 text-[10px] font-bold ${
                       s.kind === 'facility'
-                        ? 'bg-[#FDE5EE]'
+                        ? 'bg-[#FEF3C7] text-[#92400E]'
                         : s.kind === 'material'
-                          ? 'bg-[#DDF1EA]'
-                          : 'bg-[#F6F3E9]'
+                          ? 'bg-[#D1FAE5] text-[#064E3B]'
+                          : 'bg-[#FAF8F2] text-[#172B25]'
                     }`}
                   >
                     {s.subtitle}
@@ -1663,19 +1663,19 @@ export function KalimantanMapDirectoryView({
 
         {/* Advanced Filter Grid */}
         <div
-          className={`space-y-3 rounded-2xl border-[1.5px] border-[#287A70]/18 bg-[#F5F5F2] p-4 ${
+          className={`space-y-3 rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8] p-4 ${
             filtersOpenMobile ? 'block' : 'hidden lg:block'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#133A35]">
-              <Filter className="h-3.5 w-3.5 text-[#17675F]" /> Filter Lanjutan
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#064E3B]">
+              <Filter className="h-3.5 w-3.5 text-[#047857]" /> Filter Lanjutan
             </span>
             {activeFilterCount > 0 && (
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#F20B63] hover:underline"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#D12C4A] hover:underline"
               >
                 <RotateCcw className="h-3 w-3" /> Reset Semua ({activeFilterCount})
               </button>
@@ -1850,21 +1850,21 @@ export function KalimantanMapDirectoryView({
             {[0, 1].map((i) => (
               <div
                 key={i}
-                className="h-44 animate-pulse rounded-2xl border border-[#287A70]/15/20 bg-[#F5F5F2]"
+                className="h-44 sl-shimmer rounded-2xl border border-[#064E3B]/10"
               />
             ))}
           </div>
         ) : directoryItems.length === 0 ? (
-          <div className="flex flex-col items-center gap-4 rounded-3xl border-2 border-dashed border-[#8DBAB3] bg-[#F6F3E9]/45 px-6 py-10 text-center">
+          <div className="flex flex-col items-center gap-4 rounded-3xl border border-dashed border-[#047857]/30 bg-[#ECFDF5]/45 px-6 py-10 text-center">
             <div className="flex items-end justify-center gap-1">
               <EmptyBoxMascot className="h-20 w-20 sl-float" />
               <LeafMascot className="-ml-5 h-14 w-14 sl-leaf-sway" />
             </div>
             <div className="max-w-md space-y-1.5">
-              <p className="font-heading text-2xl leading-tight text-[#133A35] sm:text-3xl">
+              <p className="font-heading text-lg font-bold leading-tight text-[#172B25] sm:text-xl">
                 Belum ada fasilitas terverifikasi di wilayah ini.
               </p>
-              <p className="text-xs font-semibold leading-relaxed text-[#4D4D46] sm:text-sm">
+              <p className="text-xs font-medium leading-relaxed text-[#3F5951] sm:text-sm">
                 Jadilah bagian dari perubahan. Bantu kami menemukan fasilitas pengolahan di daerahmu.
               </p>
             </div>
@@ -1872,7 +1872,7 @@ export function KalimantanMapDirectoryView({
               <button
                 type="button"
                 onClick={openProposalModal}
-                className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#F20B63] px-5 py-2 text-xs font-extrabold text-white"
+                className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-5 py-2 text-xs font-bold text-white hover:bg-[#047857]"
               >
                 <Plus className="h-4 w-4" />
                 Usulkan Fasilitas
@@ -1881,7 +1881,7 @@ export function KalimantanMapDirectoryView({
                 <button
                   type="button"
                   onClick={resetAllFilters}
-                  className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-[#133A35]"
+                  className="sketch-btn inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#172B25]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   Reset Filter
@@ -1895,9 +1895,9 @@ export function KalimantanMapDirectoryView({
               <article
                 key={svc.id}
                 style={{ animationDelay: `${Math.min(idx, 6) * 55}ms` }}
-                className="sl-stagger-item sl-card-interactive flex flex-col overflow-hidden rounded-2xl border border-[#287A70]/15 bg-white shadow-[0_6px_18px_rgba(23,103,95,0.08)]"
+                className="sl-stagger-item sl-eco-card sl-card-interactive flex flex-col overflow-hidden rounded-2xl bg-white"
               >
-                <div className="relative h-36 w-full border-b border-[#287A70]/12 bg-[#E8F6F3]">
+                <div className="relative h-36 w-full border-b border-[#064E3B]/10 bg-[#ECFDF5]">
                   {svc.photoUrl ? (
                     <img
                       src={svc.photoUrl}
@@ -1910,29 +1910,29 @@ export function KalimantanMapDirectoryView({
                   <div className="absolute top-2.5 right-2.5">
                     <VerificationBadge status={svc.verificationStatus} />
                   </div>
-                  <span className="absolute bottom-2.5 left-2.5 rounded-md border-[1.5px] border-[#287A70]/18 bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#F20B63]">
+                  <span className="absolute bottom-2.5 left-2.5 rounded-md border border-[#064E3B]/15 bg-white px-2 py-0.5 text-[10px] font-bold text-[#064E3B]">
                     {getServiceTypeLabel(svc.serviceType)}
                   </span>
                 </div>
 
                 <div className="flex flex-1 flex-col justify-between gap-3 p-4">
                   <div className="space-y-1.5">
-                    <h3 className="text-base font-black leading-snug text-[#133A35]">
+                    <h3 className="text-base font-bold leading-snug text-[#172B25]">
                       {svc.name}
                     </h3>
-                    <p className="inline-flex items-center gap-1 text-xs font-bold text-[#17675F]">
+                    <p className="inline-flex items-center gap-1 text-xs font-bold text-[#047857]">
                       <MapPin className="h-3.5 w-3.5 shrink-0" />
                       {svc.districtName ? `Kec. ${svc.districtName}, ` : ''}
                       {svc.regencyName}, {svc.provinceName}
                     </p>
-                    <p className="text-xs font-medium text-[#3F3F3A]">{svc.publicAddress}</p>
+                    <p className="text-xs font-medium text-[#3F5951]">{svc.publicAddress}</p>
 
                     {svc.acceptedMaterials?.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {svc.acceptedMaterials.slice(0, 5).map((mat) => (
                           <span
                             key={mat}
-                            className="rounded-md border border-[#287A70]/26 bg-[#F6F3E9] px-1.5 py-0.5 text-[10px] font-bold text-[#133A35]"
+                            className="rounded-md border border-[#064E3B]/15 bg-[#FAF8F2] px-1.5 py-0.5 text-[10px] font-bold text-[#172B25]"
                           >
                             {mat}
                           </span>
@@ -1941,18 +1941,18 @@ export function KalimantanMapDirectoryView({
                     )}
                   </div>
 
-                  <div className="space-y-2 border-t border-[#287A70]/10 pt-2.5">
+                  <div className="space-y-2 border-t border-[#064E3B]/10 pt-2.5">
                     {(svc.operatingHours || svc.contactInfo) && (
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold text-[#4D4D46]">
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold text-[#3F5951]">
                         {svc.operatingHours && (
                           <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3 w-3 text-[#17675F]" />
+                            <Clock className="h-3 w-3 text-[#047857]" />
                             {svc.operatingHours}
                           </span>
                         )}
                         {svc.contactInfo && (
                           <span className="inline-flex items-center gap-1">
-                            <Phone className="h-3 w-3 text-[#F20B63]" />
+                            <Phone className="h-3 w-3 text-[#064E3B]" />
                             {svc.contactInfo}
                           </span>
                         )}
@@ -1960,13 +1960,13 @@ export function KalimantanMapDirectoryView({
                     )}
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="truncate text-[10px] font-semibold text-[#6B7280]">
+                      <span className="truncate text-[10px] font-semibold text-[#3F5951]">
                         Sumber: {svc.sourceNote || 'Pengajuan komunitas'}
                       </span>
                       <button
                         type="button"
                         onClick={() => setSelectedFacility(svc)}
-                        className="inline-flex items-center gap-1 rounded-lg border-[1.5px] border-[#287A70]/18 bg-[#E8F6F3] px-2.5 py-1 text-[11px] font-extrabold text-[#133A35] hover:bg-[#A5DCD0]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/15 bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-bold text-[#064E3B] hover:bg-[#D1FAE5]"
                       >
                         Detail <ExternalLink className="h-3 w-3" />
                       </button>
@@ -1982,16 +1982,16 @@ export function KalimantanMapDirectoryView({
       {/* Facility Detail Modal */}
       {selectedFacility && (
         <div
-          className="fixed inset-0 z-[75] flex items-center justify-center bg-[#133A35]/45 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           onClick={() => setSelectedFacility(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="sketch-card sl-drawer-in max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white"
+            className="sl-bento-card sl-drawer-in max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white"
           >
-            <div className="relative h-48 border-b border-[#287A70]/12 bg-[#E8F6F3]">
+            <div className="relative h-48 border-b border-[#064E3B]/10 bg-[#ECFDF5]">
               {selectedFacility.photoUrl ? (
                 <img
                   src={selectedFacility.photoUrl}
@@ -2008,7 +2008,7 @@ export function KalimantanMapDirectoryView({
                 type="button"
                 onClick={() => setSelectedFacility(null)}
                 aria-label="Tutup detail fasilitas"
-                className="absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-xl border border-[#287A70]/15 bg-white hover:bg-[#F5F5F2]"
+                className="absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-xl border border-[#064E3B]/15 bg-white text-[#172B25] hover:bg-[#F8FAF8]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2016,10 +2016,10 @@ export function KalimantanMapDirectoryView({
             <div className="space-y-4 p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <span className="text-[11px] font-extrabold text-[#F20B63]">
+                  <span className="text-[11px] font-bold text-[#047857]">
                     {getServiceTypeLabel(selectedFacility.serviceType)}
                   </span>
-                  <h2 className="font-heading text-3xl leading-tight text-[#133A35]">
+                  <h2 className="font-heading text-xl font-bold leading-tight text-[#064E3B]">
                     {selectedFacility.name}
                   </h2>
                 </div>
@@ -2027,12 +2027,12 @@ export function KalimantanMapDirectoryView({
               </div>
 
               {selectedFacility.description && (
-                <p className="text-sm font-medium leading-relaxed text-[#3F3F3A]">
+                <p className="text-sm font-medium leading-relaxed text-[#3F5951]">
                   {selectedFacility.description}
                 </p>
               )}
 
-              <div className="space-y-2 rounded-2xl border-[1.5px] border-[#287A70]/18 bg-[#F5F5F2] p-4 text-xs font-semibold text-[#133A35]">
+              <div className="space-y-2 rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8] p-4 text-xs font-medium text-[#172B25]">
                 <p>
                   <strong>Wilayah:</strong>{' '}
                   {[
@@ -2060,12 +2060,12 @@ export function KalimantanMapDirectoryView({
 
               {selectedFacility.acceptedMaterials?.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-xs font-extrabold text-[#133A35]">Material yang Diterima</p>
+                  <p className="text-xs font-bold text-[#064E3B]">Material yang Diterima</p>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedFacility.acceptedMaterials.map((m) => (
                       <span
                         key={m}
-                        className="rounded-lg border-[1.5px] border-[#287A70]/18 bg-[#F6F3E9] px-2.5 py-1 text-xs font-bold text-[#133A35]"
+                        className="rounded-lg border border-[#064E3B]/15 bg-[#FAF8F2] px-2.5 py-1 text-xs font-bold text-[#172B25]"
                       >
                         {m}
                       </span>
@@ -2075,12 +2075,12 @@ export function KalimantanMapDirectoryView({
               )}
 
               {user.isAdmin && selectedFacility.verificationStatus === 'pending_verification' && (
-                <div className="flex flex-wrap gap-2 border-t border-[#287A70]/12/10 pt-3">
+                <div className="flex flex-wrap gap-2 border-t border-[#064E3B]/10 pt-3">
                   <button
                     type="button"
                     disabled={verifyingId === selectedFacility.id}
                     onClick={() => handleAdminVerify(selectedFacility.id, 'verified')}
-                    className="sketch-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#DDF1EA] px-4 py-2 text-xs font-extrabold text-[#133A35]"
+                    className="sketch-btn inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D1FAE5] px-4 py-2 text-xs font-bold text-[#064E3B]"
                   >
                     <CheckCircle2 className="h-4 w-4" /> Verifikasi &amp; Terbitkan
                   </button>
@@ -2088,7 +2088,7 @@ export function KalimantanMapDirectoryView({
                     type="button"
                     disabled={verifyingId === selectedFacility.id}
                     onClick={() => handleAdminVerify(selectedFacility.id, 'rejected')}
-                    className="sketch-btn inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#FDE8EC] px-4 py-2 text-xs font-extrabold text-[#B81D3B]"
+                    className="sketch-btn inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#FDE8EC] px-4 py-2 text-xs font-bold text-[#A11D38]"
                   >
                     <XCircle className="h-4 w-4" /> Tolak
                   </button>
@@ -2102,28 +2102,28 @@ export function KalimantanMapDirectoryView({
       {/* Submit Real Facility Proposal Modal */}
       {showSubmitModal && (
         <div
-          className="fixed inset-0 z-[75] flex items-center justify-center bg-[#133A35]/45 p-3 sm:p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-[#022C22]/55 p-3 sm:p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           onClick={() => setShowSubmitModal(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="sketch-card sl-drawer-in max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-5 sm:p-6"
+            className="sl-bento-card sl-drawer-in max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-5 sm:p-6"
           >
             <div className="mb-4 flex items-center justify-between gap-2">
               <div>
-                <h2 className="font-heading text-3xl leading-tight text-[#133A35]">
+                <h2 className="font-heading text-xl font-bold leading-tight text-[#064E3B]">
                   Usulkan Fasilitas Pengolahan
                 </h2>
-                <p className="text-xs font-semibold text-[#4D4D46]">
+                <p className="text-xs font-medium text-[#3F5951]">
                   Usulan akan ditinjau admin sebelum tampil publik di direktori.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowSubmitModal(false)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#287A70]/15 hover:bg-[#F5F5F2]"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#064E3B]/15 text-[#172B25] hover:bg-[#F8FAF8]"
                 aria-label="Tutup modal"
               >
                 <X className="h-4 w-4" />
@@ -2271,18 +2271,18 @@ export function KalimantanMapDirectoryView({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#287A70]/12/10 pt-3">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#064E3B]/10 pt-3">
                 <button
                   type="button"
                   onClick={() => setShowSubmitModal(false)}
-                  className="min-h-[40px] rounded-xl border border-[#287A70]/15 px-4 py-2 text-xs font-extrabold text-[#133A35] hover:bg-[#F5F5F2]"
+                  className="min-h-[40px] rounded-xl border border-[#064E3B]/15 px-4 py-2 text-xs font-bold text-[#172B25] hover:bg-[#F8FAF8]"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="sketch-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#DDF1EA] px-5 py-2 text-xs font-extrabold text-[#133A35] disabled:opacity-60"
+                  className="sketch-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-5 py-2 text-xs font-bold text-white hover:bg-[#047857] disabled:opacity-60"
                 >
                   {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Kirim untuk Verifikasi

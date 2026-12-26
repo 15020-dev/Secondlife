@@ -252,10 +252,10 @@ export function LocationPicker({
       {(label || allowGeolocation) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {label && (
-            <label className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#133A35]">
-              <MapPin className="h-3.5 w-3.5 text-[#F20B63]" />
+            <label className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#064E3B]">
+              <MapPin className="h-3.5 w-3.5 text-[#047857]" />
               {label}
-              {required && <span className="text-[#F20B63]">*</span>}
+              {required && <span className="text-[#D12C4A]">*</span>}
             </label>
           )}
           {allowGeolocation && (
@@ -488,7 +488,7 @@ export function LocationPicker({
       </div>
 
       {geoError && (
-        <p className="rounded-lg border border-[#F20B63] bg-[#FDE8EC] px-2.5 py-1.5 text-xs font-bold text-[#9F1239]">
+        <p className="rounded-lg border border-[#D12C4A]/35 bg-[#FDE8EC] px-2.5 py-1.5 text-xs font-bold text-[#A11D38]">
           {geoError}
         </p>
       )}

@@ -33,8 +33,10 @@ import {
   type ListingGroup,
   type SupportedLocation,
 } from '../shared/constants.ts';
+import { motion } from 'framer-motion';
 import { BrandLogo } from './BrandLogo.tsx';
-import { ScrollProgressBar } from './MotionPrimitives.tsx';
+import { SL_EASE, ScrollProgressBar } from './MotionPrimitives.tsx';
+import { NavbarMountReveal } from './PageTransition.tsx';
 
 export type NavTab =
   | 'home'
@@ -268,21 +270,22 @@ export function DashboardShell({
     <div className="sl-eco-canvas min-h-screen text-[#172B25]">
       <ScrollProgressBar />
       {/* Translucent Glass Sticky Header — 3 Clean Zones */}
-      <header
-        className={`sl-glass-header sticky top-0 z-30 transition-all duration-300 ${
-          scrolled
-            ? 'border-b border-[#064E3B]/12 bg-[#F8FAF8]/92 shadow-[0_8px_30px_rgba(2,44,34,0.06)] backdrop-blur-xl'
-            : 'border-b border-[#064E3B]/6 bg-[#F8FAF8]/80 backdrop-blur-md'
-        }`}
-      >
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-3.5 sm:h-16 sm:px-6 lg:gap-8">
+      <NavbarMountReveal className="sticky top-0 z-30">
+        <header
+          className={`sl-glass-header transition-all duration-300 ${
+            scrolled
+              ? 'border-b border-[#064E3B]/12 bg-[#F8FAF8]/92 shadow-[0_8px_30px_rgba(2,44,34,0.06)] backdrop-blur-xl'
+              : 'border-b border-[#064E3B]/6 bg-[#F8FAF8]/80 backdrop-blur-md'
+          }`}
+        >
+        <div className="mx-auto flex h-[52px] max-w-7xl items-center justify-between gap-3 px-3.5 sm:h-16 sm:gap-4 sm:px-6 lg:gap-8">
           {/* Zone 1: Hamburger + Brand Logo */}
-          <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Buka semua menu"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-[#17675F] transition-colors hover:bg-[#DDF1EA]/80"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[#064E3B] transition-colors hover:bg-[#D1FAE5]/70 sm:h-10 sm:w-10"
             >
               <Menu className="h-5 w-5" strokeWidth={2.2} />
             </button>
@@ -344,12 +347,14 @@ export function DashboardShell({
               >
                 {item.isAi && <Sparkles className="h-3.5 w-3.5 text-[#047857]" aria-hidden="true" />}
                 {item.label}
-                <span
-                  aria-hidden="true"
-                  className={`absolute right-0 -bottom-0.5 left-0 h-[2px] origin-left rounded-full bg-[#047857] transition-all duration-200 ${
-                    item.active ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
-                  }`}
-                />
+                {item.active && (
+                  <motion.span
+                    layoutId="sl-desktop-nav-indicator"
+                    transition={{ duration: 0.28, ease: SL_EASE }}
+                    aria-hidden="true"
+                    className="absolute right-0 -bottom-0.5 left-0 h-[2px] rounded-full bg-[#047857]"
+                  />
+                )}
               </button>
             ))}
           </nav>
@@ -361,10 +366,10 @@ export function DashboardShell({
                 type="button"
                 onClick={() => handleNav('messages')}
                 aria-label={`Pesan (${unreadMessagesCount} belum dibaca)`}
-                className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#17675F] transition-colors hover:bg-[#DDF1EA]/80"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#064E3B] transition-colors hover:bg-[#D1FAE5]/70 sm:h-10 sm:w-10"
               >
-                <MessageSquare className="h-[19px] w-[19px]" strokeWidth={2} />
-                <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-[#287A70] ring-2 ring-white" />
+                <MessageSquare className="h-[18px] w-[18px]" strokeWidth={2} />
+                <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-[#047857] ring-2 ring-white" />
               </button>
             )}
 
@@ -372,14 +377,14 @@ export function DashboardShell({
               type="button"
               onClick={() => handleNav('notifications')}
               aria-label="Notifikasi"
-              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white/80 text-[#17675F] ring-1 ring-[#17675F]/10 transition-all hover:bg-[#DDF1EA]"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#064E3B] ring-1 ring-[#064E3B]/10 transition-all hover:bg-[#D1FAE5]/70 sm:h-10 sm:w-10"
             >
               <Bell
-                className={`h-[19px] w-[19px] ${notificationCount > 0 ? 'sl-bell-wiggle' : ''}`}
+                className={`h-[18px] w-[18px] ${notificationCount > 0 ? 'sl-bell-wiggle' : ''}`}
                 strokeWidth={2}
               />
               {notificationCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#F20B63] px-1 text-[10px] font-bold text-white ring-2 ring-white tabular-nums">
+                <span className="absolute -top-0.5 -right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#D12C4A] px-1 text-[10px] font-bold text-white ring-2 ring-white tabular-nums">
                   {notificationCount > 9 ? '9+' : notificationCount}
                 </span>
               )}
@@ -538,7 +543,8 @@ export function DashboardShell({
             )}
           </div>
         </div>
-      </header>
+        </header>
+      </NavbarMountReveal>
 
       {/* Full Navigation Drawer */}
       {drawerOpen && (
@@ -730,7 +736,7 @@ export function DashboardShell({
         aria-label="Navigasi bawah ponsel"
         className="sl-glass-bottom-nav fixed right-0 bottom-0 left-0 z-30 pb-[env(safe-area-inset-bottom,0px)] md:hidden"
       >
-        <div className="grid h-16 grid-cols-5 items-center px-1">
+        <div className="grid h-14 grid-cols-5 items-center px-1">
           {PRIMARY_NAV.map((tab) => {
             const Icon = tab.icon;
             const active = tab.matchTabs.includes(activeTab);
@@ -740,32 +746,32 @@ export function DashboardShell({
                 key={tab.id}
                 type="button"
                 onClick={() => handlePrimaryNavClick(tab.id)}
-                className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-2xl transition-all duration-200 ${
+                className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl transition-all duration-200 ${
                   isAi
-                    ? 'text-[#17675F]'
+                    ? 'text-[#064E3B]'
                     : active
-                      ? 'text-[#17675F]'
-                      : 'text-[#5B726D]'
+                      ? 'text-[#064E3B]'
+                      : 'text-[#4B635E]'
                 }`}
               >
                 <span
                   className={`flex items-center justify-center rounded-full transition-all duration-200 ${
                     isAi
-                      ? 'h-9 w-11 bg-gradient-to-br from-[#17675F] to-[#287A70] text-white shadow-[0_6px_16px_rgba(23,103,95,0.3)]'
+                      ? 'h-8 w-10 bg-gradient-to-br from-[#064E3B] to-[#047857] text-white shadow-[0_6px_14px_rgba(2,44,34,0.28)]'
                       : active
-                        ? 'h-7 w-10 bg-[#DDF1EA] text-[#17675F]'
-                        : 'h-7 w-10 bg-transparent'
+                        ? 'h-6 w-9 bg-[#D1FAE5] text-[#064E3B]'
+                        : 'h-6 w-9 bg-transparent'
                   }`}
                 >
                   <Icon
-                    className={`h-[18px] w-[18px] ${
-                      tab.id === 'favorites' && active ? 'fill-[#17675F]' : ''
+                    className={`h-[17px] w-[17px] ${
+                      tab.id === 'favorites' && active ? 'fill-[#064E3B]' : ''
                     }`}
                   />
                 </span>
                 <span
                   className={`text-[10px] leading-none whitespace-nowrap ${
-                    isAi || active ? 'font-bold text-[#17675F]' : 'font-medium'
+                    isAi || active ? 'font-bold text-[#064E3B]' : 'font-medium'
                   }`}
                 >
                   {tab.mobileLabel}

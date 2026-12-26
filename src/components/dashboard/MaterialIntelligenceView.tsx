@@ -63,6 +63,7 @@ import {
   type SortingClassKey,
 } from '../../shared/materialTaxonomy.ts';
 import { BrandLogo } from '../BrandLogo.tsx';
+import { SecondLifeInlineLoader } from '../SecondLifeLoader.tsx';
 import { EmptyBoxMascot } from '../SketchDoodles.tsx';
 
 interface MaterialIntelligenceViewProps {
@@ -401,22 +402,22 @@ export function MaterialIntelligenceView({
     : null;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 sl-page-enter">
+    <div className="mx-auto max-w-6xl space-y-5 pb-10 sl-page-enter">
       {/* Header Banner */}
-      <div className="sketch-card flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white p-5 sm:p-6">
-        <div className="flex items-start gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#287A70]/15 bg-[#17675F] text-white shadow-[0_10px_28px_rgba(23,103,95,0.08)]">
+      <div className="sl-bento-card flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#064E3B]/12 bg-white p-5 sm:p-6">
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#064E3B] text-white shadow-[0_10px_28px_rgba(6,78,59,0.16)]">
             <Recycle className="h-6 w-6" />
           </div>
           <div>
-            <span className="inline-flex items-center gap-1 rounded-md border border-[#287A70]/15 bg-[#F6F3E9] px-2 py-0.5 text-[10px] font-black tracking-wider text-[#133A35]">
-              <Sparkles className="h-3 w-3" />
-              SMART MATERIAL SORTING &amp; RECYCLING AI
+            <span className="inline-flex items-center gap-1 rounded-md border border-[#064E3B]/12 bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#064E3B] uppercase">
+              <Sparkles className="h-3 w-3 text-[#047857]" />
+              Smart Material Sorting &amp; Recycling AI
             </span>
-            <h1 className="font-heading mt-1 text-3xl leading-tight text-[#133A35] sm:text-4xl">
+            <h1 className="font-heading mt-1.5 text-xl font-bold tracking-tight text-[#172B25] sm:text-2xl">
               Kenali, Pilah &amp; Cocokkan Materialmu
             </h1>
-            <p className="text-xs font-semibold text-[#4D4D46] sm:text-sm">
+            <p className="mt-0.5 text-xs font-medium text-[#3F5951] sm:text-sm">
               12 kelompok material universal, pengecekan keamanan khusus, dan pencocokan nyata khusus Samarinda &amp; Balikpapan.
             </p>
           </div>
@@ -427,9 +428,9 @@ export function MaterialIntelligenceView({
           onClick={() =>
             onOpenAgent('Aku punya beberapa material bekas di rumah. Tolong bantu pilah dan carikan cara pemanfaatannya.')
           }
-          className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#FDE5EE] px-4 py-2.5 text-xs font-extrabold text-[#133A35]"
+          className="inline-flex items-center gap-2 rounded-full border border-[#064E3B]/18 bg-[#ECFDF5] px-4 py-2.5 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#D1FAE5]"
         >
-          <Bot className="h-4 w-4" />
+          <Bot className="h-4 w-4 text-[#047857]" />
           Tanya Agen AI
         </button>
       </div>
@@ -437,9 +438,9 @@ export function MaterialIntelligenceView({
       {/* Tab Switcher */}
       <div className="flex flex-wrap gap-2">
         {[
-          { key: 'analyze' as const, label: 'ANALYZE MATERIAL', icon: Sparkles, bg: 'bg-[#17675F] text-white' },
-          { key: 'dashboard' as const, label: 'Dashboard Intelijen', icon: BarChart3, bg: 'bg-[#F6F3E9] text-[#133A35]' },
-          { key: 'history' as const, label: 'Riwayat & Uji Kecocokan', icon: History, bg: 'bg-[#FDE5EE] text-[#133A35]' },
+          { key: 'analyze' as const, label: 'Analisis Material', icon: Sparkles, bg: 'bg-[#064E3B] text-white' },
+          { key: 'dashboard' as const, label: 'Dashboard Intelijen', icon: BarChart3, bg: 'bg-[#D1FAE5] text-[#064E3B]' },
+          { key: 'history' as const, label: 'Riwayat & Uji Kecocokan', icon: History, bg: 'bg-[#FAF8F2] text-[#064E3B] border border-[#064E3B]/20' },
         ].map((t) => {
           const Icon = t.icon;
           const active = tab === t.key;
@@ -448,8 +449,8 @@ export function MaterialIntelligenceView({
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
-              className={`sketch-btn inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black ${
-                active ? t.bg : 'bg-white text-[#133A35] hover:bg-[#E8F6F3]'
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                active ? t.bg : 'border border-[#064E3B]/12 bg-white text-[#172B25] hover:bg-[#ECFDF5]'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -714,7 +715,7 @@ export function MaterialIntelligenceView({
             <button
               type="submit"
               disabled={analyzing}
-              className="sketch-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#17675F] px-4 py-3 text-sm font-black text-white disabled:opacity-65"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#064E3B] px-4 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#047857] disabled:opacity-65"
             >
               {analyzing ? (
                 <>
@@ -724,7 +725,7 @@ export function MaterialIntelligenceView({
               ) : (
                 <>
                   <Sparkles className="h-4 w-4" />
-                  ANALYZE MATERIAL
+                  Analisis Material
                 </>
               )}
             </button>
@@ -733,32 +734,32 @@ export function MaterialIntelligenceView({
           {/* Results Column */}
           <div className="space-y-4 lg:col-span-7">
             {!activeResult && !analyzing && (
-              <div className="sketch-card flex flex-col items-center gap-3 rounded-3xl bg-[#E8F6F3]/55 p-8 text-center">
+              <div className="sl-bento-card flex flex-col items-center gap-3 rounded-3xl border border-[#064E3B]/12 bg-[#ECFDF5]/50 p-8 text-center">
                 <EmptyBoxMascot className="h-24 w-24" />
-                <h2 className="font-heading text-3xl text-[#133A35]">
+                <h2 className="font-heading text-xl font-bold text-[#064E3B]">
                   Siap Memilah Materialmu
                 </h2>
-                <p className="max-w-md text-xs font-bold leading-relaxed text-[#4D4D46]">
+                <p className="max-w-md text-xs font-medium leading-relaxed text-[#3F5951]">
                   Masukkan deskripsi barang, unggah foto, atau pilih kategori manual. Sistem akan memproses 7 langkah backend nyata untuk menentukan jenis, keamanan, kelas pemilahan, rekomendasi, dan kandidat pencocokan di Samarinda/Balikpapan.
                 </p>
               </div>
             )}
 
             {analyzing && (
-              <div className="sketch-card relative flex flex-col items-center gap-4 overflow-hidden rounded-3xl bg-white p-10 text-center">
+              <div className="sl-bento-card relative flex flex-col items-center gap-4 overflow-hidden rounded-3xl border border-[#064E3B]/12 bg-white p-10 text-center">
                 <div
                   aria-hidden="true"
-                  className="sl-scan-line pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#287A70] shadow-[0_0_12px_rgba(40,122,112,0.55)]"
+                  className="sl-scan-line pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#047857] shadow-[0_0_12px_rgba(4,120,87,0.55)]"
                 />
                 <BrandLogo variant="mark" sizeClass="h-14 w-14" loadingSpin />
-                <p className="font-heading text-xl font-semibold text-[#17675F]">
+                <p className="font-heading text-lg font-bold text-[#064E3B]">
                   Sedang menganalisis material...
                 </p>
-                <p className="max-w-sm text-xs font-medium text-[#4B635E]">
+                <p className="max-w-sm text-xs font-medium text-[#3F5951]">
                   Menjalankan klasifikasi, pengecekan keamanan khusus, dan penyusunan rekomendasi dari database nyata.
                 </p>
-                <div className="relative h-1.5 w-48 overflow-hidden rounded-full bg-[#DDF1EA]">
-                  <div className="sl-progress-runner absolute inset-y-0 left-0 w-2/5 rounded-full bg-[#287A70]" />
+                <div className="relative h-1.5 w-48 overflow-hidden rounded-full bg-[#D1FAE5]">
+                  <div className="sl-progress-runner absolute inset-y-0 left-0 w-2/5 rounded-full bg-[#047857]" />
                 </div>
               </div>
             )}
@@ -766,16 +767,16 @@ export function MaterialIntelligenceView({
             {activeResult && !analyzing && activeGroupDef && activeSortDef && (
               <div className="space-y-4 sl-morph-enter">
                 {/* Main Classification Card */}
-                <div className="sketch-card overflow-hidden rounded-3xl bg-white">
+                <div className="sl-bento-card overflow-hidden rounded-3xl border border-[#064E3B]/12 bg-white">
                   <div
-                    className="flex flex-wrap items-center justify-between gap-2 border-b-[2.5px] border-[#287A70]/18 px-5 py-3.5"
+                    className="flex flex-wrap items-center justify-between gap-2 border-b border-[#064E3B]/12 px-5 py-3.5"
                     style={{ backgroundColor: activeSortDef.bg, color: activeSortDef.text }}
                   >
                     <div>
-                      <p className="text-[10px] font-black tracking-widest opacity-90">
-                        HASIL PEMILAHAN ({activeResult.providerUsed === 'deepseek' ? 'DEEPSEEK + ATURAN' : 'ATURAN LOKAL'})
+                      <p className="text-[10px] font-bold tracking-wider uppercase opacity-90">
+                        Hasil Pemilahan ({activeResult.providerUsed === 'deepseek' ? 'DeepSeek + Aturan' : 'Aturan Lokal'})
                       </p>
-                      <h2 className="font-heading text-3xl leading-none">
+                      <h2 className="font-heading text-xl font-bold leading-snug sm:text-2xl">
                         {activeSortDef.label}
                       </h2>
                     </div>
@@ -875,12 +876,12 @@ export function MaterialIntelligenceView({
                       </p>
                       <div className="grid gap-2 sm:grid-cols-2">
                         {[
-                          { label: 'Pakai Ulang (Reusable)', val: activeResult.reusePotential.reusable, color: 'bg-[#17675F]' },
-                          { label: 'Perbaikan (Repairable)', val: activeResult.reusePotential.repairable, color: 'bg-[#8DBAB3]' },
-                          { label: 'Upcycling Kreatif', val: activeResult.reusePotential.upcyclable, color: 'bg-[#FDE5EE]' },
-                          { label: 'Daur Ulang (Recyclable)', val: activeResult.reusePotential.recyclable, color: 'bg-[#F6F3E9]' },
+                          { label: 'Pakai Ulang (Reusable)', val: activeResult.reusePotential.reusable, color: 'bg-[#064E3B]' },
+                          { label: 'Perbaikan (Repairable)', val: activeResult.reusePotential.repairable, color: 'bg-[#047857]' },
+                          { label: 'Upcycling Kreatif', val: activeResult.reusePotential.upcyclable, color: 'bg-[#6EE7B7]' },
+                          { label: 'Daur Ulang (Recyclable)', val: activeResult.reusePotential.recyclable, color: 'bg-[#D1FAE5]' },
                           ...(activeResult.reusePotential.organic > 0
-                            ? [{ label: 'Pengolahan Organik', val: activeResult.reusePotential.organic, color: 'bg-[#7DB484]' }]
+                            ? [{ label: 'Pengolahan Organik', val: activeResult.reusePotential.organic, color: 'bg-[#10B981]' }]
                             : []),
                         ].map((bar) => (
                           <div key={bar.label}>
@@ -888,38 +889,38 @@ export function MaterialIntelligenceView({
                               <span>{bar.label}</span>
                               <span className="tabular-nums">{bar.val}%</span>
                             </div>
-                            <div className="h-2.5 overflow-hidden rounded-full border border-[#287A70]/18 bg-white">
+                            <div className="h-2.5 overflow-hidden rounded-full border border-[#064E3B]/14 bg-white">
                               <div className={`h-full ${bar.color}`} style={{ width: `${bar.val}%` }} />
                             </div>
                           </div>
                         ))}
                       </div>
-                      <p className="mt-2 text-[10px] font-semibold text-[#4D4D46]">
+                      <p className="mt-2 text-[10px] font-semibold text-[#3F5951]">
                         {activeResult.reusePotential.basis}
                       </p>
                     </div>
 
                     {/* Recommendations */}
                     <div>
-                      <p className="mb-2 text-xs font-extrabold text-[#133A35]">
+                      <p className="mb-2 text-xs font-bold text-[#172B25]">
                         Rekomendasi Pemanfaatan &amp; Alasannya
                       </p>
                       <div className="space-y-2">
                         {activeResult.recommendations.map((rec, i) => (
                           <div
                             key={`${rec.title}-${i}`}
-                            className="sketch-card-sm rounded-xl bg-white p-3"
+                            className="rounded-xl border border-[#064E3B]/12 bg-white p-3"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-xs font-black text-[#133A35]">{rec.title}</p>
-                              <span className="rounded border border-[#287A70]/18 bg-[#F6F3E9] px-1.5 py-0.5 text-[9px] font-black">
+                              <p className="text-xs font-bold text-[#172B25]">{rec.title}</p>
+                              <span className="rounded border border-[#064E3B]/14 bg-[#FAF8F2] px-1.5 py-0.5 text-[9px] font-bold text-[#064E3B]">
                                 {rec.channel}
                               </span>
                             </div>
-                            <p className="mt-1 text-xs font-semibold text-[#4D4D46]">
+                            <p className="mt-1 text-xs font-medium text-[#3F5951]">
                               {rec.description}
                             </p>
-                            <p className="mt-1 text-[11px] font-bold text-[#17675F]">
+                            <p className="mt-1 text-[11px] font-bold text-[#047857]">
                               Alasan: {rec.reason}
                             </p>
                           </div>
@@ -928,7 +929,7 @@ export function MaterialIntelligenceView({
                     </div>
 
                     {/* Action Bar */}
-                    <div className="flex flex-wrap gap-2 border-t-2 border-dashed border-[#287A70]/20 pt-3">
+                    <div className="flex flex-wrap gap-2 border-t border-[#064E3B]/12 pt-3">
                       <button
                         type="button"
                         disabled={matchBusy || activeResult.specialHandlingFlag || !activeResult.id}
@@ -1050,23 +1051,23 @@ export function MaterialIntelligenceView({
 
                     {/* Real Backend Processing Trace */}
                     {activeResult.trace && activeResult.trace.length > 0 && (
-                      <details className="rounded-xl border border-[#287A70]/15/40 bg-white p-3">
-                        <summary className="cursor-pointer text-xs font-extrabold text-[#133A35]">
+                      <details className="rounded-xl border border-[#064E3B]/14 bg-white p-3">
+                        <summary className="cursor-pointer text-xs font-bold text-[#172B25]">
                           Lihat Langkah Proses Backend Nyata ({activeResult.trace.length} langkah)
                         </summary>
                         <ol className="mt-2 space-y-1.5 text-[11px]">
                           {activeResult.trace.map((st) => (
                             <li
                               key={st.step}
-                              className="flex items-start justify-between gap-2 rounded-lg bg-[#E8F6F3]/30 px-2.5 py-1.5"
+                              className="flex items-start justify-between gap-2 rounded-lg bg-[#ECFDF5]/45 px-2.5 py-1.5"
                             >
                               <div>
-                                <p className="font-extrabold text-[#133A35]">
+                                <p className="font-bold text-[#172B25]">
                                   {st.step}. {st.label}
                                 </p>
-                                <p className="font-semibold text-[#4D4D46]">{st.detail}</p>
+                                <p className="font-medium text-[#3F5951]">{st.detail}</p>
                               </div>
-                              <span className="shrink-0 font-mono text-[10px] font-bold text-[#17675F]">
+                              <span className="shrink-0 font-mono text-[10px] font-bold text-[#064E3B] tabular-nums">
                                 {st.durationMs}ms
                               </span>
                             </li>
@@ -1079,29 +1080,29 @@ export function MaterialIntelligenceView({
 
                 {/* Matching Results */}
                 {matchResult && (
-                  <div className="sketch-card space-y-3 rounded-3xl bg-white p-5">
-                    <h3 className="font-heading text-2xl text-[#133A35]">
+                  <div className="sl-bento-card space-y-3 rounded-3xl border border-[#064E3B]/12 bg-white p-5">
+                    <h3 className="font-heading text-lg font-bold text-[#064E3B]">
                       Hasil Pencocokan Nyata di Database
                     </h3>
-                    <p className="rounded-xl bg-[#F6F3E9]/55 px-3 py-2 text-[11px] font-bold text-[#133A35]">
+                    <p className="rounded-xl bg-[#FAF8F2] px-3 py-2 text-[11px] font-semibold text-[#172B25]">
                       {matchResult.quantityMatch.notice}
                     </p>
 
                     <div className="grid gap-3 md:grid-cols-2">
-                      <div className="rounded-2xl border border-[#287A70]/15 bg-[#E8F6F3]/25 p-3">
-                        <p className="mb-2 text-xs font-black">
+                      <div className="rounded-2xl border border-[#064E3B]/12 bg-[#ECFDF5]/45 p-3">
+                        <p className="mb-2 text-xs font-bold text-[#064E3B]">
                           Kebutuhan Pengguna Cocok ({matchResult.compatibleNeeds.length})
                         </p>
                         {matchResult.compatibleNeeds.length === 0 ? (
-                          <p className="text-xs font-semibold text-[#4D4D46]">
+                          <p className="text-xs font-medium text-[#3F5951]">
                             Belum ada kebutuhan terbuka yang cocok di {formatLocationLabel(activeResult.location)}.
                           </p>
                         ) : (
                           <div className="space-y-2">
                             {matchResult.compatibleNeeds.map((n) => (
-                              <div key={n.id} className="rounded-xl border border-[#287A70]/18 bg-white p-2.5 text-xs">
-                                <p className="font-extrabold">{n.title}</p>
-                                <p className="text-[11px] font-bold text-[#17675F]">
+                              <div key={n.id} className="rounded-xl border border-[#064E3B]/12 bg-white p-2.5 text-xs">
+                                <p className="font-bold text-[#172B25]">{n.title}</p>
+                                <p className="text-[11px] font-bold text-[#047857]">
                                   Butuh {n.quantity} {n.unit} · Skor {n.compatibility.score}%
                                 </p>
                               </div>
@@ -1110,28 +1111,28 @@ export function MaterialIntelligenceView({
                         )}
                       </div>
 
-                      <div className="rounded-2xl border border-[#287A70]/15 bg-[#F2D2DC]/30 p-3">
-                        <p className="mb-2 text-xs font-black">
+                      <div className="rounded-2xl border border-[#064E3B]/12 bg-[#FAF8F2] p-3">
+                        <p className="mb-2 text-xs font-bold text-[#064E3B]">
                           Penawaran Tersedia Cocok ({matchResult.compatibleOffers.length})
                         </p>
                         {matchResult.compatibleOffers.length === 0 ? (
-                          <p className="text-xs font-semibold text-[#4D4D46]">
+                          <p className="text-xs font-medium text-[#3F5951]">
                             Belum ada penawaran aktif serupa dari pengguna lain.
                           </p>
                         ) : (
                           <div className="space-y-2">
                             {matchResult.compatibleOffers.map((o) => (
-                              <div key={o.id} className="flex items-center justify-between gap-2 rounded-xl border border-[#287A70]/18 bg-white p-2.5 text-xs">
+                              <div key={o.id} className="flex items-center justify-between gap-2 rounded-xl border border-[#064E3B]/12 bg-white p-2.5 text-xs">
                                 <div>
-                                  <p className="font-extrabold">{o.name}</p>
-                                  <p className="text-[11px] font-bold text-[#17675F]">
+                                  <p className="font-bold text-[#172B25]">{o.name}</p>
+                                  <p className="text-[11px] font-bold text-[#047857]">
                                     {o.quantity} {o.unit} · Skor {o.compatibility.score}%
                                   </p>
                                 </div>
                                 <button
                                   type="button"
                                   onClick={() => handlePrepareRequest(o)}
-                                  className="sketch-btn inline-flex items-center gap-1 rounded-lg bg-[#17675F] px-2.5 py-1.5 text-[10px] font-black text-white"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#064E3B] px-2.5 py-1.5 text-[10px] font-bold text-white transition-colors hover:bg-[#047857]"
                                 >
                                   <Send className="h-3 w-3" />
                                   Ajukan
@@ -1147,11 +1148,11 @@ export function MaterialIntelligenceView({
 
                 {/* Pending HITL Approval */}
                 {pendingApproval && (
-                  <div className="sketch-card rounded-2xl bg-[#F6F3E9] p-4">
-                    <p className="text-xs font-black text-[#133A35]">
+                  <div className="sl-bento-card rounded-2xl border border-[#064E3B]/15 bg-[#FAF8F2] p-4">
+                    <p className="text-xs font-bold text-[#064E3B]">
                       Konfirmasi Persetujuan (Human-in-the-Loop)
                     </p>
-                    <p className="mt-1 text-xs font-bold text-[#133A35]">
+                    <p className="mt-1 text-xs font-medium text-[#172B25]">
                       {pendingApproval.summary}
                     </p>
                     <div className="mt-3 flex gap-2">
@@ -1159,7 +1160,7 @@ export function MaterialIntelligenceView({
                         type="button"
                         disabled={approvalBusy}
                         onClick={() => handleDecideApproval(true)}
-                        className="sketch-btn rounded-xl bg-[#17675F] px-4 py-2 text-xs font-extrabold text-white"
+                        className="rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#047857]"
                       >
                         {approvalBusy ? 'Memproses...' : 'Setujui & Kirim Permintaan'}
                       </button>
@@ -1167,7 +1168,7 @@ export function MaterialIntelligenceView({
                         type="button"
                         disabled={approvalBusy}
                         onClick={() => handleDecideApproval(false)}
-                        className="sketch-btn rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-[#133A35]"
+                        className="rounded-xl border border-[#064E3B]/14 bg-white px-4 py-2 text-xs font-bold text-[#172B25]"
                       >
                         Batalkan
                       </button>
@@ -1184,38 +1185,49 @@ export function MaterialIntelligenceView({
       {tab === 'dashboard' && (
         <div className="space-y-5">
           {dashLoading || !dashboard ? (
-            <div className="sketch-card rounded-3xl bg-white p-10 text-center text-sm font-bold text-[#4D4D46]">
-              Memuat statistik nyata dari database...
+            <div className="space-y-4">
+              <div className="sl-bento-card rounded-3xl border border-[#064E3B]/12 bg-white p-6">
+                <SecondLifeInlineLoader
+                  variant="analyze"
+                  compact
+                  messageOverride="Memuat statistik nyata dari database..."
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[0, 1, 2, 3].map((idx) => (
+                  <div key={idx} className="sl-shimmer h-24 rounded-2xl" />
+                ))}
+              </div>
             </div>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
-                  { label: 'Total Dianalisis', val: dashboard.summary.totalAnalyzed, bg: 'bg-white' },
-                  { label: 'Reusable', val: dashboard.summary.reusable, bg: 'bg-[#17675F] text-white' },
-                  { label: 'Repairable', val: dashboard.summary.repairable, bg: 'bg-[#8DBAB3]' },
-                  { label: 'Upcyclable', val: dashboard.summary.upcyclable, bg: 'bg-[#FDE5EE]' },
-                  { label: 'Recyclable', val: dashboard.summary.recyclable, bg: 'bg-[#F6F3E9]' },
-                  { label: 'Organik', val: dashboard.summary.organicProcessing, bg: 'bg-[#DCEAD0]' },
-                  { label: 'Perlu Verifikasi', val: dashboard.summary.needsVerification, bg: 'bg-[#FDE8EC]' },
+                  { label: 'Total Dianalisis', val: dashboard.summary.totalAnalyzed, bg: 'bg-white text-[#172B25]' },
+                  { label: 'Reusable', val: dashboard.summary.reusable, bg: 'bg-[#064E3B] text-white' },
+                  { label: 'Repairable', val: dashboard.summary.repairable, bg: 'bg-[#D1FAE5] text-[#064E3B]' },
+                  { label: 'Upcyclable', val: dashboard.summary.upcyclable, bg: 'bg-[#ECFDF5] text-[#064E3B]' },
+                  { label: 'Recyclable', val: dashboard.summary.recyclable, bg: 'bg-[#FAF8F2] text-[#172B25]' },
+                  { label: 'Organik', val: dashboard.summary.organicProcessing, bg: 'bg-[#DCEAD0] text-[#172B25]' },
+                  { label: 'Perlu Verifikasi', val: dashboard.summary.needsVerification, bg: 'bg-[#FEF3C7] text-[#92400E]' },
                   { label: 'Penanganan Khusus', val: dashboard.summary.specialHandling, bg: 'bg-[#D12C4A] text-white' },
                 ].map((kpi) => (
-                  <div key={kpi.label} className={`sketch-card-sm rounded-2xl p-4 ${kpi.bg}`}>
-                    <p className="text-[11px] font-extrabold opacity-85">{kpi.label}</p>
-                    <p className="font-heading mt-1 text-4xl leading-none tabular-nums">{kpi.val}</p>
+                  <div key={kpi.label} className={`sl-bento-card rounded-2xl border border-[#064E3B]/12 p-4 ${kpi.bg}`}>
+                    <p className="text-[11px] font-bold opacity-85">{kpi.label}</p>
+                    <p className="font-mono mt-1.5 text-2xl font-bold leading-none tabular-nums sm:text-3xl">{kpi.val}</p>
                   </div>
                 ))}
               </div>
 
               <div className="grid gap-4 lg:grid-cols-2">
                 {/* Category Distribution */}
-                <div className="sketch-card rounded-3xl bg-white p-5">
-                  <h2 className="font-heading text-2xl text-[#133A35]">
+                <div className="sl-bento-card rounded-3xl border border-[#064E3B]/12 bg-white p-5">
+                  <h2 className="font-heading text-lg font-bold text-[#064E3B]">
                     Distribusi Kategori Material
                   </h2>
                   {dashboard.categoryDistribution.length === 0 ? (
-                    <p className="mt-3 text-xs font-bold text-[#4D4D46]">
-                      Belum ada material yang dianalisis. Mulai di tab ANALYZE MATERIAL ya.
+                    <p className="mt-3 text-xs font-medium text-[#3F5951]">
+                      Belum ada material yang dianalisis. Mulai di tab Analisis Material ya.
                     </p>
                   ) : (
                     <div className="mt-3 space-y-2.5">
@@ -1469,7 +1481,11 @@ export function MaterialIntelligenceView({
             </div>
 
             {historyLoading ? (
-              <p className="text-xs font-bold text-[#4D4D46]">Memuat riwayat...</p>
+              <div className="space-y-2.5">
+                {[0, 1, 2].map((idx) => (
+                  <div key={idx} className="sl-shimmer h-16 rounded-2xl" />
+                ))}
+              </div>
             ) : historyItems.length === 0 ? (
               <div className="rounded-2xl bg-[#E8F6F3]/40 p-6 text-center text-xs font-bold text-[#4D4D46]">
                 Belum ada riwayat analisis yang cocok.

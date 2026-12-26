@@ -20,7 +20,7 @@ import {
 import { formatDateTimeId } from '../shared/constants.ts';
 import { EmptyBoxMascot, LeafMascot } from './SketchDoodles.tsx';
 import { SketchItemCard } from './SketchItemCard.tsx';
-import { SecondLifeInlineLoader } from './SecondLifeLoader.tsx';
+import { ContextualSkeleton } from './SecondLifeLoader.tsx';
 
 interface SavedAndInquiriesViewProps {
   mode: 'saved' | 'notifications' | 'faq';
@@ -152,13 +152,15 @@ export function SavedAndInquiriesView({
   if (mode === 'faq') {
     return (
       <div className="mx-auto w-full max-w-4xl space-y-5 pb-8 animate-fade-up">
-        <div className="sketch-card flex items-center gap-3 rounded-2xl bg-[#F6F3E9] p-5">
-          <HelpCircle className="h-8 w-8 shrink-0 text-[#133A35]" />
+        <div className="sl-bento-card flex items-center gap-3.5 rounded-2xl bg-[#FAF8F2] p-5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] text-[#A7F3D0]">
+            <HelpCircle className="h-5 w-5" />
+          </div>
           <div>
-            <h1 className="font-heading text-4xl leading-none text-[#133A35]">
+            <h1 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl">
               FAQ &amp; Panduan
             </h1>
-            <p className="mt-1 text-sm font-bold text-[#133A35]/80">
+            <p className="mt-0.5 text-xs font-semibold text-[#3F5951] sm:text-sm">
               Jawaban singkat seputar cara berbagi, mencari, dan memanfaatkan barang di SECOND LIFE.
             </p>
           </div>
@@ -170,24 +172,24 @@ export function SavedAndInquiriesView({
             return (
               <div
                 key={item.q}
-                className="sketch-card overflow-hidden rounded-xl bg-white"
+                className="sl-bento-card overflow-hidden rounded-xl bg-white"
               >
                 <button
                   type="button"
                   onClick={() => setOpenFaq(expanded ? -1 : idx)}
                   className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
                 >
-                  <span className="font-heading text-2xl leading-snug text-[#133A35]">
+                  <span className="font-heading text-base font-bold leading-snug text-[#172B25]">
                     {item.q}
                   </span>
                   <ChevronDown
-                    className={`h-5 w-5 shrink-0 transition-transform ${
+                    className={`h-5 w-5 shrink-0 text-[#064E3B] transition-transform ${
                       expanded ? 'rotate-180' : ''
                     }`}
                   />
                 </button>
                 {expanded && (
-                  <div className="border-t border-[#287A70]/12/15 bg-[#E8F6F3]/40 px-5 py-4 text-sm font-semibold leading-relaxed text-[#133A35]">
+                  <div className="border-t border-[#064E3B]/10 bg-[#ECFDF5]/60 px-5 py-4 text-sm font-medium leading-relaxed text-[#172B25]">
                     {item.a}
                   </div>
                 )}
@@ -196,20 +198,20 @@ export function SavedAndInquiriesView({
           })}
         </div>
 
-        <div className="sketch-card flex flex-col items-center gap-3 rounded-2xl bg-[#17675F] p-6 text-center text-white sm:flex-row sm:text-left">
+        <div className="sl-dark-forest-panel flex flex-col items-center gap-3 rounded-2xl p-6 text-center text-white sm:flex-row sm:text-left">
           <LeafMascot className="h-16 w-16 shrink-0" />
           <div className="flex-1">
-            <h2 className="font-heading text-3xl leading-none">
+            <h2 className="font-heading text-lg font-bold leading-tight sm:text-xl">
               Masih punya pertanyaan lain?
             </h2>
-            <p className="mt-1 text-sm font-semibold text-white/90">
+            <p className="mt-1 text-sm font-medium text-[#D1FAE5]/90">
               Tanyakan langsung ke SECOND LIFE Agent atau mulai cari barang yang kamu butuhkan dari Beranda.
             </p>
           </div>
           <button
             type="button"
             onClick={() => onOpenTab('agent')}
-            className="sketch-btn shrink-0 rounded-xl bg-[#F6F3E9] px-4 py-2.5 text-sm font-extrabold text-[#133A35]"
+            className="sketch-btn shrink-0 rounded-xl bg-[#D1FAE5] px-4 py-2.5 text-sm font-bold text-[#064E3B] hover:bg-[#A7F3D0]"
           >
             Buka Agent
           </button>
@@ -223,35 +225,35 @@ export function SavedAndInquiriesView({
 
     const renderNotifStyle = (type: string) => {
       if (type === 'saved') {
-        return { bg: 'bg-[#FDE5EE]', icon: <Heart className="h-5 w-5 fill-[#17675F]" /> };
+        return { bg: 'bg-[#D1FAE5] text-[#064E3B]', icon: <Heart className="h-5 w-5 fill-[#064E3B] text-[#064E3B]" /> };
       }
       if (type === 'approval') {
-        return { bg: 'bg-[#17675F] text-white', icon: <CheckCircle2 className="h-5 w-5" /> };
+        return { bg: 'bg-[#064E3B] text-white', icon: <CheckCircle2 className="h-5 w-5" /> };
       }
       if (type === 'message' || type === 'inquiry') {
-        return { bg: 'bg-[#FDE5EE]', icon: <MessageSquare className="h-5 w-5" /> };
+        return { bg: 'bg-[#FEF3C7] text-[#92400E]', icon: <MessageSquare className="h-5 w-5" /> };
       }
       if (type === 'status') {
-        return { bg: 'bg-[#8DBAB3]', icon: <Truck className="h-5 w-5" /> };
+        return { bg: 'bg-[#ECFDF5] text-[#047857]', icon: <Truck className="h-5 w-5" /> };
       }
-      return { bg: 'bg-[#F6F3E9]', icon: <PackageCheck className="h-5 w-5" /> };
+      return { bg: 'bg-[#FAF8F2] text-[#064E3B]', icon: <PackageCheck className="h-5 w-5" /> };
     };
 
     if (!session) {
       return (
         <div className="mx-auto max-w-lg py-10">
-          <div className="sketch-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
-            <Bell className="h-10 w-10 text-[#17675F]" />
-            <h1 className="font-heading text-3xl text-[#133A35]">
+          <div className="sl-bento-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
+            <Bell className="h-10 w-10 text-[#064E3B]" />
+            <h1 className="font-heading text-lg font-bold text-[#172B25] sm:text-xl">
               Masuk untuk melihat notifikasi
             </h1>
-            <p className="text-sm font-semibold text-[#4D4D46]">
+            <p className="text-sm font-medium text-[#3F5951]">
               Semua kabar permintaan baru, persetujuan, dan pesan pengguna lain tersimpan aman di akunmu.
             </p>
             <button
               type="button"
               onClick={onRequireAuth}
-              className="sketch-btn rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white"
+              className="sketch-btn rounded-xl bg-[#064E3B] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#047857]"
             >
               Masuk / Daftar
             </button>
@@ -262,14 +264,16 @@ export function SavedAndInquiriesView({
 
     return (
       <div className="mx-auto w-full max-w-4xl space-y-5 pb-8 animate-fade-up">
-        <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDE5EE] p-5">
+        <div className="sl-bento-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/65 p-5">
           <div className="flex items-center gap-3">
-            <Bell className="h-7 w-7 text-[#133A35]" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] text-[#A7F3D0]">
+              <Bell className="h-5 w-5" />
+            </div>
             <div>
-              <h1 className="font-heading text-4xl leading-none text-[#133A35]">
+              <h1 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl">
                 Notifikasi
               </h1>
-              <p className="mt-1 text-sm font-bold text-[#133A35]/85">
+              <p className="mt-0.5 text-xs font-semibold text-[#3F5951] sm:text-sm">
                 {unreadCount > 0
                   ? `${unreadCount} notifikasi belum dibaca.`
                   : 'Semua kabar sudah kamu baca.'}
@@ -281,7 +285,7 @@ export function SavedAndInquiriesView({
               type="button"
               disabled={markingAll}
               onClick={handleMarkAllRead}
-              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#133A35] disabled:opacity-60"
+              className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-[#064E3B] disabled:opacity-60"
             >
               <CheckCheck className="h-4 w-4" />
               {markingAll ? 'Menyimpan...' : 'Tandai semua dibaca'}
@@ -290,14 +294,14 @@ export function SavedAndInquiriesView({
         </div>
 
         {loading && notifications.length === 0 ? (
-          <SecondLifeInlineLoader variant="dashboard" />
+          <ContextualSkeleton variant="list" count={4} label="Memuat notifikasi..." />
         ) : notifications.length === 0 ? (
-          <div className="sketch-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
+          <div className="sl-bento-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
             <EmptyBoxMascot className="h-20 w-20" />
-            <p className="font-heading text-3xl text-[#133A35]">
+            <p className="font-heading text-lg font-bold text-[#172B25]">
               Belum ada notifikasi baru.
             </p>
-            <p className="text-sm font-semibold text-[#4D4D46]">
+            <p className="text-sm font-medium text-[#3F5951]">
               Pembaruan permintaan, persetujuan, dan pesan baru akan muncul otomatis di sini.
             </p>
           </div>
@@ -310,30 +314,30 @@ export function SavedAndInquiriesView({
                   key={n.id}
                   type="button"
                   onClick={() => handleOpenNotification(n)}
-                  className={`sketch-btn flex w-full items-start gap-3 rounded-xl p-4 text-left ${
-                    n.isRead ? 'bg-white opacity-85' : 'bg-[#F5FBF9]'
+                  className={`sl-bento-card flex w-full items-start gap-3 rounded-xl p-4 text-left transition ${
+                    n.isRead ? 'bg-white opacity-85' : 'bg-[#ECFDF5]/60'
                   }`}
                 >
                   <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#287A70]/15 ${st.bg}`}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#064E3B]/12 ${st.bg}`}
                   >
                     {st.icon}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="font-heading text-2xl leading-tight text-[#133A35]">
+                      <p className="font-heading text-base font-bold leading-snug text-[#172B25]">
                         {n.title}
                       </p>
                       {!n.isRead && (
-                        <span className="mt-1 shrink-0 rounded border border-[#287A70]/18 bg-[#F6F3E9] px-1.5 py-0.5 text-[10px] font-black">
+                        <span className="mt-0.5 shrink-0 rounded border border-[#064E3B]/15 bg-[#D1FAE5] px-1.5 py-0.5 text-[10px] font-bold text-[#064E3B]">
                           Baru
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs font-bold text-[#4D4D46]">
+                    <p className="mt-0.5 text-xs font-medium text-[#3F5951]">
                       {n.description}
                     </p>
-                    <p className="mt-1 text-[11px] font-bold text-[#17675F]">
+                    <p className="mt-1 text-[11px] font-bold text-[#047857]">
                       {formatDateTimeId(n.createdAt)}
                     </p>
                   </div>
@@ -350,34 +354,38 @@ export function SavedAndInquiriesView({
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8 pb-8 animate-fade-up">
       <section className="space-y-4">
-        <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDE5EE] p-5 text-[#133A35]">
+        <div className="sl-bento-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/65 p-5 text-[#172B25]">
           <div className="flex items-center gap-3">
-            <Heart className="h-7 w-7 fill-[#17675F]" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] text-[#A7F3D0]">
+              <Heart className="h-5 w-5 fill-current" />
+            </div>
             <div>
-              <h1 className="font-heading text-4xl leading-none">Favorit</h1>
-              <p className="mt-1 text-sm font-bold text-[#133A35]/85">
+              <h1 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl">
+                Favorit
+              </h1>
+              <p className="mt-0.5 text-xs font-semibold text-[#3F5951] sm:text-sm">
                 Daftar barang yang sudah kamu simpan agar mudah ditemukan lagi.
               </p>
             </div>
           </div>
-          <span className="rounded-lg border border-[#287A70]/15 bg-white px-3 py-1 text-sm font-black text-[#133A35] tabular-nums">
+          <span className="rounded-lg border border-[#064E3B]/15 bg-white px-3 py-1 text-sm font-bold text-[#064E3B] tabular-nums">
             {savedItems.length} item
           </span>
         </div>
 
         {savedItems.length === 0 ? (
-          <div className="sketch-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
+          <div className="sl-bento-card flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
             <EmptyBoxMascot className="h-20 w-20" />
-            <p className="font-heading text-3xl text-[#133A35]">
+            <p className="font-heading text-lg font-bold text-[#172B25]">
               Belum ada barang favorit.
             </p>
-            <p className="max-w-md text-sm font-semibold text-[#4D4D46]">
+            <p className="max-w-md text-sm font-medium text-[#3F5951]">
               Tekan ikon hati pada barang yang kamu suka di Beranda atau halaman kategori untuk menyimpannya di sini.
             </p>
             <button
               type="button"
               onClick={() => onOpenTab('home')}
-              className="sketch-btn rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white"
+              className="sketch-btn rounded-xl bg-[#064E3B] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#047857]"
             >
               Jelajahi Beranda
             </button>
@@ -399,43 +407,43 @@ export function SavedAndInquiriesView({
 
       <section className="space-y-4">
         <div className="flex items-center gap-2">
-          <MessageSquare className="h-6 w-6 text-[#133A35]" />
-          <h2 className="font-heading text-3xl text-[#133A35]">
+          <MessageSquare className="h-5 w-5 text-[#064E3B]" />
+          <h2 className="font-heading text-lg font-bold text-[#064E3B]">
             Riwayat Tanya Barang
           </h2>
         </div>
 
         {loading ? (
-          <SecondLifeInlineLoader variant="dashboard" compact />
+          <ContextualSkeleton variant="list" count={3} />
         ) : inquiries.length === 0 ? (
-          <div className="sketch-card rounded-2xl bg-white p-6 text-center text-sm font-bold text-[#4D4D46]">
+          <div className="sl-bento-card rounded-2xl bg-white p-6 text-center text-sm font-semibold text-[#3F5951]">
             Belum ada riwayat pertanyaan barang yang tercatat.
           </div>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {inquiries.map((inq) => (
-              <div key={inq.id} className="sketch-card rounded-xl bg-white p-4">
+              <div key={inq.id} className="sl-bento-card rounded-xl bg-white p-4">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <span
-                    className={`rounded border border-[#287A70]/15 px-2 py-0.5 text-[10px] font-extrabold ${
+                    className={`rounded border border-[#064E3B]/15 px-2 py-0.5 text-[10px] font-bold ${
                       inq.inquiryType === 'contact'
-                        ? 'bg-[#E8F6F3]'
-                        : 'bg-[#F6F3E9]'
+                        ? 'bg-[#ECFDF5] text-[#064E3B]'
+                        : 'bg-[#FAF8F2] text-[#172B25]'
                     }`}
                   >
                     {inq.inquiryType === 'contact' ? 'Pesan Tanya' : 'Permintaan'}
                   </span>
-                  <span className="text-[11px] font-bold text-[#4D4D46]">
+                  <span className="text-[11px] font-semibold text-[#3F5951]">
                     {formatDateTimeId(inq.createdAt)}
                   </span>
                 </div>
-                <p className="font-heading text-2xl leading-tight text-[#133A35]">
+                <p className="font-heading text-base font-bold leading-tight text-[#172B25]">
                   {inq.materialName}
                 </p>
-                <p className="mt-1 rounded-lg border border-[#287A70]/15 bg-[#E8F6F3]/40 p-2 text-xs font-semibold text-[#133A35]">
+                <p className="mt-1.5 rounded-lg border border-[#064E3B]/10 bg-[#ECFDF5]/50 p-2.5 text-xs font-medium text-[#172B25]">
                   {inq.message}
                 </p>
-                <p className="mt-2 text-[11px] font-bold text-[#4D4D46]">
+                <p className="mt-2 text-[11px] font-semibold text-[#3F5951]">
                   Dari: {inq.senderName} → Pemilik: {inq.ownerName}
                 </p>
               </div>

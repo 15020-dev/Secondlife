@@ -464,41 +464,41 @@ export function AuthPage({
           : 'Satu langkah lagi sebelum mengakses seluruh fitur Second Life.';
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#E8F6F3]">
-      {/* Mobile / Global Subtle Ambient Gradient */}
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#F8FAF8]">
+      {/* Mobile / Global Subtle Ambient Forest-Mint Gradient */}
       <div
         className="pointer-events-none fixed inset-0"
         style={{
           background:
-            'radial-gradient(circle at 12% 14%, rgba(165,220,208,0.42), transparent 44%), radial-gradient(circle at 88% 82%, rgba(217,174,187,0.22), transparent 42%), linear-gradient(145deg, #F6F3E9 0%, #E8F6F3 48%, #DDF1EA 100%)',
+            'radial-gradient(circle at 12% 10%, rgba(167,243,208,0.34), transparent 46%), radial-gradient(circle at 88% 85%, rgba(209,250,229,0.36), transparent 42%), linear-gradient(155deg, #F8FAF8 0%, #EEF6F2 50%, #E8F6F3 100%)',
         }}
       />
 
       <div className="relative z-10 grid min-h-screen w-full lg:grid-cols-12">
         {/* LEFT SPLIT: Cinematic Luxury Futuristic Nature Showcase (Desktop) */}
-        <aside className="relative hidden overflow-hidden lg:col-span-6 lg:flex lg:flex-col lg:justify-between xl:col-span-7">
+        <aside className="relative hidden overflow-hidden bg-[#022C22] lg:col-span-6 lg:flex lg:flex-col lg:justify-between xl:col-span-7">
           <img
             src={GENERATED_IMAGES.aboutVision}
             alt="Arsitektur paviliun ramah lingkungan Second Life berpadu alam hijau Kalimantan"
             referrerPolicy="no-referrer"
-            className="absolute inset-0 h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover opacity-88"
           />
-          {/* Deep luminous emerald-teal scrims for editorial readability */}
+          {/* Deep forest emerald scrims for editorial readability */}
           <div
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(180deg, rgba(16,58,52,0.52) 0%, rgba(23,103,95,0.34) 40%, rgba(14,48,43,0.88) 100%)',
+                'linear-gradient(180deg, rgba(2,44,34,0.68) 0%, rgba(6,78,59,0.38) 42%, rgba(2,44,34,0.94) 100%)',
             }}
           />
           <div
             className="pointer-events-none absolute -right-24 -bottom-24 h-80 w-80 rounded-full blur-3xl"
-            style={{ background: 'rgba(165,220,208,0.28)' }}
+            style={{ background: 'rgba(110,231,183,0.22)' }}
           />
 
           {/* Top Brand Lock */}
           <div className="relative z-10 flex items-center justify-between px-10 pt-9 xl:px-14">
-            <div className="inline-flex items-center rounded-2xl border border-white/25 bg-white/90 px-4 py-2.5 shadow-[0_12px_32px_rgba(12,42,38,0.22)] backdrop-blur-md">
+            <div className="inline-flex items-center rounded-2xl border border-white/25 bg-white/95 px-4 py-2.5 shadow-[0_14px_34px_rgba(2,44,34,0.28)] backdrop-blur-md">
               <BrandLogo
                 variant="horizontal"
                 sizeClass="h-8 w-8"
@@ -506,69 +506,69 @@ export function AuthPage({
                 tone="eco"
               />
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/15 px-3.5 py-1.5 text-[11px] font-semibold tracking-wider text-white/95 uppercase backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5 text-[#DDF1EA]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0]/30 bg-[#064E3B]/55 px-3.5 py-1.5 text-[11px] font-semibold tracking-wider text-[#D1FAE5] uppercase backdrop-blur-md">
+              <Sparkles className="h-3.5 w-3.5 text-[#6EE7B7]" />
               Live. Explore. Be Yourself.
             </span>
           </div>
 
           {/* Bottom Editorial Hero Copy */}
           <div className="relative z-10 max-w-2xl px-10 pb-12 xl:px-14 xl:pb-16">
-            <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.22em] text-[#DDF1EA] uppercase">
+            <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.22em] text-[#A7F3D0] uppercase">
               <Leaf className="h-3.5 w-3.5" />
-              Intelligent Sustainable Living
+              Masa Depan Hidup Digital, Terinspirasi dari Alam
             </p>
-            <h1 className="mt-4 font-display text-4xl leading-[1.08] font-semibold tracking-tight text-white xl:text-[54px] [text-wrap:balance]">
+            <h1 className="mt-4 font-display text-4xl leading-[1.08] font-bold tracking-tight text-white xl:text-[52px] [text-wrap:balance]">
               Welcome to a Better Way of Living.
             </h1>
-            <p className="mt-4 max-w-xl text-base leading-relaxed font-normal text-white/88 xl:text-[17px]">
+            <p className="mt-4 max-w-xl text-base leading-relaxed font-normal text-[#D1FAE5]/90 xl:text-[17px]">
               Temukan peluang, jelajahi inovasi, dan bangun masa depan yang lebih berkelanjutan bersama Second Life.
             </p>
 
             <div className="mt-9 grid grid-cols-3 gap-5 border-t border-white/20 pt-6">
               <div>
                 <p className="text-sm font-semibold text-white">5 Provinsi</p>
-                <p className="mt-1 text-xs text-white/75">Jaringan lintas Kalimantan</p>
+                <p className="mt-1 text-xs text-[#D1FAE5]/75">Jaringan lintas Kalimantan</p>
               </div>
               <div>
                 <p className="text-sm font-semibold text-white">AI Matching</p>
-                <p className="mt-1 text-xs text-white/75">Rekomendasi material cerdas</p>
+                <p className="mt-1 text-xs text-[#D1FAE5]/75">Rekomendasi material cerdas</p>
               </div>
               <div>
                 <p className="text-sm font-semibold text-white">Terproteksi</p>
-                <p className="mt-1 text-xs text-white/75">Autentikasi sesi terenkripsi</p>
+                <p className="mt-1 text-xs text-[#D1FAE5]/75">Autentikasi sesi terenkripsi</p>
               </div>
             </div>
           </div>
         </aside>
 
         {/* RIGHT SPLIT: Premium Glass Auth Surface */}
-        <main className="flex flex-col items-center justify-center px-4 py-8 sm:px-8 lg:col-span-6 lg:px-10 xl:col-span-5 xl:px-14">
+        <main className="flex flex-col items-center justify-center px-4 py-6 sm:px-8 sm:py-10 lg:col-span-6 lg:px-10 xl:col-span-5 xl:px-14">
           <div className="w-full max-w-[460px]">
             {/* Mobile Brand Header */}
-            <div className="mb-6 flex flex-col items-center text-center lg:hidden">
-              <div className="inline-flex items-center rounded-2xl border border-[#17675F]/12 bg-white/92 px-4 py-2.5 shadow-[0_10px_28px_rgba(23,103,95,0.12)] backdrop-blur-md">
+            <div className="mb-5 flex flex-col items-center text-center lg:hidden">
+              <div className="inline-flex items-center rounded-2xl border border-[#064E3B]/12 bg-white/95 px-4 py-2 shadow-[0_10px_28px_rgba(2,44,34,0.1)] backdrop-blur-md">
                 <BrandLogo
                   variant="horizontal"
-                  sizeClass="h-8 w-8"
-                  wordmarkHeightClass="h-[19px]"
+                  sizeClass="h-7 w-7"
+                  wordmarkHeightClass="h-[18px]"
                   tone="eco"
                 />
               </div>
-              <h1 className="mt-4 font-display text-3xl leading-tight font-semibold text-[#17675F]">
+              <h1 className="mt-3.5 font-display text-2xl leading-tight font-bold tracking-tight text-[#064E3B] sm:text-3xl">
                 Welcome to a Better Way of Living.
               </h1>
-              <p className="mt-2 max-w-sm text-xs leading-relaxed font-medium text-[#4B635E]">
+              <p className="mt-1.5 max-w-sm text-xs leading-relaxed font-medium text-[#3F5951]">
                 Temukan peluang, jelajahi inovasi, dan bangun masa depan yang lebih berkelanjutan bersama Second Life.
               </p>
             </div>
 
             {/* Glass Auth Card */}
-            <div className="overflow-hidden rounded-[28px] border border-white/80 bg-white/88 shadow-[0_28px_72px_rgba(23,103,95,0.16)] backdrop-blur-2xl">
+            <div className="overflow-hidden rounded-[28px] border border-[#064E3B]/12 bg-white/92 shadow-[0_28px_72px_rgba(2,44,34,0.14)] backdrop-blur-2xl">
               {/* Subtle top luminous accent bar */}
-              <div className="h-1 w-full bg-gradient-to-r from-[#17675F] via-[#A5DCD0] to-[#287A70]" />
+              <div className="h-1 w-full bg-gradient-to-r from-[#064E3B] via-[#047857] to-[#6EE7B7]" />
 
-              <div className="p-6 sm:p-8">
+              <div className="p-5 sm:p-8">
                 {/* Back button for Forgot mode */}
                 {mode === 'forgot' && (
                   <button

@@ -12,17 +12,31 @@ export interface NotificationPreferences {
   statusUpdates: boolean;
   reminders: boolean;
   systemInfo: boolean;
+  materialRecommendations?: boolean;
+  newSupplier?: boolean;
+  stockUpdates?: boolean;
+  aiRecommendations?: boolean;
+}
+
+export interface AccessibilityPreferences {
+  reducedMotion?: boolean;
+  highContrast?: boolean;
+  largeText?: boolean;
+  strongFocus?: boolean;
 }
 
 export interface AppPreferences {
   language: 'id' | 'en';
-  theme: 'light' | 'dark';
+  theme: 'light' | 'dark' | 'system';
+  dateFormat?: 'id_long' | 'numeric' | 'iso';
+  interfaceDensity?: 'comfortable' | 'compact';
   preferredCategories: string[];
   preferredLocation: string;
   preferredProvinceId?: string;
   preferredRegencyId?: string;
   preferredDistrictId?: string;
   profilePrivacy: 'public' | 'community' | 'private';
+  accessibility?: AccessibilityPreferences;
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
@@ -32,14 +46,26 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPreferences = {
   statusUpdates: true,
   reminders: true,
   systemInfo: true,
+  materialRecommendations: true,
+  newSupplier: true,
+  stockUpdates: true,
+  aiRecommendations: true,
 };
 
 export const DEFAULT_APP_PREFS: AppPreferences = {
   language: 'id',
   theme: 'light',
+  dateFormat: 'id_long',
+  interfaceDensity: 'comfortable',
   preferredCategories: ['ITEMS', 'FOOD', 'SERVICE'],
   preferredLocation: 'samarinda',
   profilePrivacy: 'public',
+  accessibility: {
+    reducedMotion: false,
+    highContrast: false,
+    largeText: false,
+    strongFocus: false,
+  },
 };
 
 export interface AppUser {

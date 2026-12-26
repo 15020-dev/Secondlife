@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AnimatePresence,
+  MotionConfig,
   motion,
   useInView,
   useMotionValue,
@@ -11,6 +12,16 @@ import {
 } from 'framer-motion';
 
 export const SL_EASE = [0.16, 1, 0.3, 1] as const;
+
+export function MotionRoot({
+  children,
+  forceReducedMotion = false,
+}: {
+  children: React.ReactNode;
+  forceReducedMotion?: boolean;
+}) {
+  return <MotionConfig reducedMotion={forceReducedMotion ? 'always' : 'user'}>{children}</MotionConfig>;
+}
 
 export function ScrollProgressBar() {
   const prefersReduced = useReducedMotion();
@@ -42,15 +53,15 @@ export function ScrollReveal({
   children,
   className = '',
   delay = 0,
-  yOffset = 20,
+  yOffset = 18,
 }: ScrollRevealProps) {
   const prefersReduced = useReducedMotion();
   return (
     <motion.div
       initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: yOffset }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: prefersReduced ? 0 : 0.62, delay, ease: SL_EASE }}
+      viewport={{ once: true, amount: 0.05 }}
+      transition={{ duration: prefersReduced ? 0 : 0.56, delay, ease: SL_EASE }}
       className={className}
     >
       {children}
@@ -61,7 +72,7 @@ export function ScrollReveal({
 export function StaggerGroup({
   children,
   className = '',
-  staggerDelay = 0.07,
+  staggerDelay = 0.06,
 }: {
   children: React.ReactNode;
   className?: string;
@@ -72,7 +83,7 @@ export function StaggerGroup({
     <motion.div
       initial={prefersReduced ? 'visible' : 'hidden'}
       whileInView="visible"
-      viewport={{ once: true, amount: 0.12 }}
+      viewport={{ once: true, amount: 0.05 }}
       variants={{
         hidden: {},
         visible: {
@@ -99,11 +110,11 @@ export function StaggerItem({
   return (
     <motion.div
       variants={{
-        hidden: prefersReduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 },
+        hidden: prefersReduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 },
         visible: {
           opacity: 1,
           y: 0,
-          transition: { duration: prefersReduced ? 0 : 0.52, ease: SL_EASE },
+          transition: { duration: prefersReduced ? 0 : 0.48, ease: SL_EASE },
         },
       }}
       className={className}
@@ -126,15 +137,15 @@ export function ClipReveal({ children, className = '', delay = 0 }: ClipRevealPr
       initial={
         prefersReduced
           ? { opacity: 1, clipPath: 'inset(0% 0% 0% 0% round 24px)' }
-          : { opacity: 0.35, clipPath: 'inset(8% 0% 8% 0% round 24px)', scale: 1.03 }
+          : { opacity: 0.45, clipPath: 'inset(6% 0% 6% 0% round 24px)', scale: 1.02 }
       }
       whileInView={{
         opacity: 1,
         clipPath: 'inset(0% 0% 0% 0% round 24px)',
         scale: 1,
       }}
-      viewport={{ once: true, amount: 0.18 }}
-      transition={{ duration: prefersReduced ? 0 : 0.85, delay, ease: SL_EASE }}
+      viewport={{ once: true, amount: 0.08 }}
+      transition={{ duration: prefersReduced ? 0 : 0.78, delay, ease: SL_EASE }}
       className={`overflow-hidden will-change-transform ${className}`}
     >
       {children}
@@ -353,7 +364,7 @@ export function CardStackShowcase({ items }: { items: StackCardItem[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="relative min-h-[248px] w-full sm:min-h-[236px]">
+      <div className="relative min-h-[296px] w-full sm:min-h-[248px]">
         <AnimatePresence mode="popLayout" initial={false}>
           {items.map((item, idx) => {
             const offset = (idx - activeIndex + items.length) % items.length;
@@ -381,7 +392,7 @@ export function CardStackShowcase({ items }: { items: StackCardItem[] }) {
                     : { opacity: 0, y: -24, scale: 0.96 }
                 }
                 transition={{ duration: prefersReduced ? 0 : 0.42, ease: SL_EASE }}
-                className={`absolute inset-x-0 top-0 flex min-h-[212px] w-full flex-col justify-between rounded-[26px] border p-6 text-left transition-colors sm:p-7 ${
+                className={`absolute inset-x-0 top-0 flex min-h-[244px] w-full flex-col justify-between rounded-[26px] border p-5 text-left transition-colors sm:min-h-[214px] sm:p-7 ${
                   isFront
                     ? 'border-[#6EE7B7]/35 bg-[#064E3B] text-white shadow-[0_24px_60px_rgba(2,44,34,0.34)]'
                     : 'border-[#064E3B]/18 bg-[#E8EEEA] text-[#172B25]'
@@ -396,7 +407,7 @@ export function CardStackShowcase({ items }: { items: StackCardItem[] }) {
                     >
                       {item.number} · {item.subtitle}
                     </p>
-                    <h3 className="font-heading mt-1.5 text-xl font-bold tracking-tight sm:text-2xl">
+                    <h3 className="font-heading mt-1.5 text-lg font-bold tracking-tight sm:text-2xl">
                       {item.title}
                     </h3>
                   </div>
@@ -433,7 +444,7 @@ export function CardStackShowcase({ items }: { items: StackCardItem[] }) {
         </AnimatePresence>
       </div>
 
-      <div className="flex items-center gap-2 pt-3">
+      <div className="flex items-center gap-2 pt-4">
         {items.map((item, idx) => (
           <button
             key={item.id}

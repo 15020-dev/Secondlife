@@ -37,7 +37,7 @@ import {
 } from '../shared/constants.ts';
 import { BrandLogo } from './BrandLogo.tsx';
 import { SketchItemCard } from './SketchItemCard.tsx';
-import { SecondLifeInlineLoader } from './SecondLifeLoader.tsx';
+import { ContextualSkeleton } from './SecondLifeLoader.tsx';
 import { MaterialImpactEstimator } from './MaterialImpactEstimator.tsx';
 import {
   CardStackShowcase,
@@ -550,13 +550,16 @@ export function HomeMarketplace({
       {/* 1. IMMERSIVE DARK EMERALD HERO — Biomorphic 3D Nature Visual + Floating Search */}
       <div className="relative">
         <section className="sl-dark-forest-panel relative overflow-hidden rounded-[26px] shadow-[0_28px_72px_rgba(2,44,34,0.28)] sm:rounded-[36px]">
-          {/* Sculptural 3D emerald glass leaf & living moss render with scroll parallax */}
+          {/* Sculptural 3D emerald glass leaf & living moss render with scroll parallax + first-page entrance */}
           <ParallaxLayer offset={26} className="absolute inset-0">
-            <img
+            <motion.img
+              initial={prefersReduced ? { opacity: 0.95, scale: 1 } : { opacity: 0.84, scale: 1.045 }}
+              animate={{ opacity: 0.95, scale: 1 }}
+              transition={{ duration: prefersReduced ? 0 : 0.95, ease: SL_EASE }}
               src={GENERATED_IMAGES.heroBiomorphic}
               alt="Patung 3D daun kaca zamrud transparan dan lumut hidup futuristik Second Life"
               referrerPolicy="no-referrer"
-              className="h-[116%] w-full -translate-y-[8%] object-cover object-[76%_center] opacity-95 sm:object-right"
+              className="h-[116%] w-full -translate-y-[8%] object-cover object-[76%_center] sm:object-right"
             />
           </ParallaxLayer>
 
@@ -683,87 +686,98 @@ export function HomeMarketplace({
           </div>
         </section>
 
-        {/* Overlapping Floating Glass Smart Search Bar */}
-        <form
+        {/* Overlapping Floating Glass Smart Search Bar (2-row crisp mobile -> 1-row floating pill desktop) */}
+        <motion.form
           onSubmit={handleSearchSubmit}
+          initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: prefersReduced ? 0 : 0.55, delay: 0.28, ease: SL_EASE }}
           className="relative z-20 mx-auto -mt-7 w-[94%] max-w-4xl sm:-mt-8"
         >
-          <div className="flex items-center gap-1.5 rounded-full border border-[#064E3B]/10 bg-white/95 p-1.5 pl-3 shadow-[0_20px_48px_rgba(2,44,34,0.14)] backdrop-blur-xl sm:gap-2.5 sm:p-2 sm:pl-5">
-            <label className="flex shrink-0 items-center gap-1 border-r border-[#064E3B]/12 pr-2 sm:gap-1.5 sm:pr-3.5">
-              <MapPin className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
-              <span className="sr-only">Pilih lokasi wilayah</span>
-              <select
-                value={locationSelectHasCurrent ? selectedLocationValue : 'semua'}
-                onChange={(e) =>
-                  onChangeLocation(e.target.value as SupportedLocation | 'semua')
-                }
-                aria-label="Pilih lokasi wilayah"
-                className="max-w-[78px] cursor-pointer appearance-none bg-transparent pr-0.5 text-xs font-bold text-[#064E3B] outline-none sm:max-w-[138px] sm:text-sm"
-              >
-                {LOCATION_FILTER_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.value === '64.72' ? 'Samarinda' : opt.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="hidden h-3.5 w-3.5 shrink-0 text-[#3F5951] sm:block"
-                aria-hidden="true"
-              />
-            </label>
+          <div className="flex flex-col gap-2 rounded-[24px] border border-[#064E3B]/12 bg-white/96 p-2.5 shadow-[0_20px_48px_rgba(2,44,34,0.14)] backdrop-blur-xl sm:flex-row sm:items-center sm:gap-2.5 sm:rounded-full sm:p-2 sm:pl-5">
+            {/* Row 1 on mobile (Search input + Submit); flattened via sm:contents on desktop */}
+            <div className="flex w-full items-center gap-2 border-b border-[#064E3B]/10 pb-2 sm:contents">
+              <div className="flex min-w-0 flex-1 items-center gap-2 sm:order-2">
+                <Search
+                  className="h-4 w-4 shrink-0 text-[#3F5951]"
+                  aria-hidden="true"
+                />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={searchQuery}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => window.setTimeout(() => setSearchFocused(false), 180)}
+                  onChange={(e) => onChangeSearch(e.target.value)}
+                  placeholder="Cari material, organik, atau layanan..."
+                  aria-label="Cari material, organik, atau layanan"
+                  className="w-full min-w-0 bg-transparent text-sm font-medium text-[#172B25] placeholder:text-[#526B63] outline-none"
+                />
+              </div>
 
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
-              <Search
-                className="hidden h-4 w-4 shrink-0 text-[#3F5951] sm:block"
-                aria-hidden="true"
-              />
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={searchQuery}
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() => window.setTimeout(() => setSearchFocused(false), 180)}
-                onChange={(e) => onChangeSearch(e.target.value)}
-                placeholder="Cari material, organik, atau layanan..."
-                aria-label="Cari material, organik, atau layanan"
-                className="w-full min-w-0 bg-transparent text-xs font-medium text-[#172B25] placeholder:text-[#526B63] outline-none sm:text-sm"
-              />
+              <button
+                type="submit"
+                aria-label="Cari"
+                className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#064E3B] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#047857] sm:order-4 sm:h-10 sm:px-5 sm:text-sm"
+              >
+                <Search className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" />
+                <span>Cari</span>
+              </button>
             </div>
 
-            {voiceSupported && (
-              <button
-                type="button"
-                onClick={handleToggleVoiceSearch}
-                aria-label={isListening ? 'Hentikan pencarian suara' : 'Cari dengan suara'}
-                title={isListening ? 'Mendengarkan...' : 'Pencarian suara'}
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors sm:h-10 sm:w-10 ${
-                  isListening
-                    ? 'bg-[#D12C4A] text-white'
-                    : 'bg-[#E8EEEA] text-[#064E3B] hover:bg-[#D1FAE5]'
-                }`}
-              >
-                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              </button>
-            )}
+            {/* Row 2 on mobile (Location + Voice/Camera tools); flattened via sm:contents on desktop */}
+            <div className="flex w-full items-center justify-between gap-2 sm:contents">
+              <label className="flex shrink-0 items-center gap-1.5 sm:order-1 sm:border-r sm:border-[#064E3B]/12 sm:pr-3.5">
+                <MapPin className="h-4 w-4 shrink-0 text-[#064E3B]" aria-hidden="true" />
+                <span className="sr-only">Pilih lokasi wilayah</span>
+                <select
+                  value={locationSelectHasCurrent ? selectedLocationValue : 'semua'}
+                  onChange={(e) =>
+                    onChangeLocation(e.target.value as SupportedLocation | 'semua')
+                  }
+                  aria-label="Pilih lokasi wilayah"
+                  className="max-w-[165px] cursor-pointer appearance-none bg-transparent pr-1 text-xs font-bold text-[#064E3B] outline-none sm:max-w-[145px] sm:text-sm"
+                >
+                  {LOCATION_FILTER_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.value === '64.72' ? 'Samarinda' : opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="h-3.5 w-3.5 shrink-0 text-[#3F5951]"
+                  aria-hidden="true"
+                />
+              </label>
 
-            <button
-              type="button"
-              onClick={onOpenScan}
-              aria-label="Cari dengan foto material"
-              title="Pencarian gambar & analisis material"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8EEEA] text-[#064E3B] transition-colors hover:bg-[#D1FAE5] sm:h-10 sm:w-10"
-            >
-              <Camera className="h-4 w-4" />
-            </button>
+              <div className="flex items-center gap-1.5 sm:order-3">
+                {voiceSupported && (
+                  <button
+                    type="button"
+                    onClick={handleToggleVoiceSearch}
+                    aria-label={isListening ? 'Hentikan pencarian suara' : 'Cari dengan suara'}
+                    title={isListening ? 'Mendengarkan...' : 'Pencarian suara'}
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors sm:h-10 sm:w-10 ${
+                      isListening
+                        ? 'bg-[#D12C4A] text-white'
+                        : 'bg-[#E8EEEA] text-[#064E3B] hover:bg-[#D1FAE5]'
+                    }`}
+                  >
+                    {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  </button>
+                )}
 
-            <button
-              type="submit"
-              aria-label="Cari"
-              className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#064E3B] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#047857] sm:h-10 sm:px-5 sm:text-sm"
-            >
-              <Search className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" />
-              <span className="hidden sm:inline">Cari</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={onOpenScan}
+                  aria-label="Cari dengan foto material"
+                  title="Pencarian gambar & analisis material"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8EEEA] text-[#064E3B] transition-colors hover:bg-[#D1FAE5] sm:h-10 sm:w-10"
+                >
+                  <Camera className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
           </div>
 
           {searchFocused && (
@@ -810,7 +824,7 @@ export function HomeMarketplace({
               </div>
             </div>
           )}
-        </form>
+        </motion.form>
       </div>
 
       {/* 2. LIGHT MINIMALIST — Editorial AI Agent Introduction + Line Draw Accent */}
@@ -879,12 +893,12 @@ export function HomeMarketplace({
         </section>
       </ScrollReveal>
 
-      {/* 3. DARK IMMERSIVE STICKY STORYTELLING — Teknologi Utama */}
+      {/* 3. DARK IMMERSIVE ASYMMETRIC BENTO — Teknologi Utama dengan Visualisasi Unik */}
       <section
         id="teknologi-second-life"
-        className="sl-dark-forest-panel scroll-mt-24 rounded-[28px] p-6 text-white shadow-[0_24px_64px_rgba(2,44,34,0.2)] sm:rounded-[34px] sm:p-10 lg:p-12"
+        className="sl-dark-forest-panel scroll-mt-24 rounded-[28px] p-5 text-white shadow-[0_24px_64px_rgba(2,44,34,0.2)] sm:rounded-[34px] sm:p-10 lg:p-12"
       >
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
           {/* Sticky left narrative panel */}
           <div className="space-y-5 lg:sticky lg:top-24 lg:col-span-5">
             <ScrollReveal>
@@ -895,7 +909,7 @@ export function HomeMarketplace({
                 Kecerdasan yang Dapat Diverifikasi.
               </h2>
               <p className="mt-3 max-w-md text-sm leading-relaxed text-[#D1FAE5]/85 sm:text-[15px]">
-                Setiap rekomendasi dihitung dengan rumus transparan dan data aktual di server — dirancang untuk membantu keputusan nyata pelaku UMKM.
+                Setiap rekomendasi dihitung dengan rumus transparan dan data aktual di server — dirancang untuk membantu keputusan nyata pelaku UMKM tanpa klaim buatan.
               </p>
               <svg
                 aria-hidden="true"
@@ -907,12 +921,209 @@ export function HomeMarketplace({
             </ScrollReveal>
           </div>
 
-          {/* Right staggered numbered capabilities */}
+          {/* Right asymmetric interactive bento grid */}
           <StaggerGroup className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
-            {TECH_FEATURES.map((feat) => {
+            {/* Featured Card 00: AI Agent Query-to-Match Visual */}
+            <StaggerItem className="sm:col-span-2">
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenAgent(
+                    'Carikan bahan tekstil sisa katun putih minimal 15 meter di Kalimantan Timur beserta estimasi jaraknya.',
+                  )
+                }
+                className="sl-dark-glass group flex w-full flex-col justify-between gap-5 rounded-[24px] p-5 text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#6EE7B7]/50 sm:p-6"
+              >
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                  <div className="space-y-1.5">
+                    <p className="font-mono text-xs font-semibold text-[#6EE7B7] tabular-nums">
+                      00 · Second Life AI Agent
+                    </p>
+                    <h3 className="font-heading text-lg font-bold text-white sm:text-xl">
+                      Pencocokan Cerdas Berbasis Database Aktual
+                    </h3>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-[#6EE7B7]/35 bg-[#064E3B]/70 px-3.5 py-1.5 text-xs font-semibold text-[#D1FAE5] transition-colors group-hover:bg-[#047857]">
+                    <Bot className="h-3.5 w-3.5 text-[#6EE7B7]" aria-hidden="true" />
+                    Buka AI Agent
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </span>
+                </div>
+
+                {/* Live pipeline simulation preview */}
+                <div className="grid gap-2.5 rounded-2xl border border-white/10 bg-[#022C22]/55 p-3.5 sm:grid-cols-3 sm:items-center">
+                  <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                    <p className="text-[10px] font-semibold tracking-wider text-[#A7F3D0]/80 uppercase">
+                      Permintaan Alami
+                    </p>
+                    <p className="mt-0.5 truncate text-xs font-medium text-white">
+                      &ldquo;Katun putih 15m Kaltim&rdquo;
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-xl border border-[#6EE7B7]/20 bg-[#064E3B]/45 px-3 py-2">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#6EE7B7]" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold tracking-wider text-[#6EE7B7] uppercase">
+                        Verifikasi Server
+                      </p>
+                      <p className="mt-0.5 truncate text-xs text-[#D1FAE5]/90">
+                        Filter Stok · Haversine
+                      </p>
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                    <p className="text-[10px] font-semibold tracking-wider text-[#A7F3D0]/80 uppercase">
+                      Hasil Transparan
+                    </p>
+                    <p className="mt-0.5 truncate text-xs font-medium text-white">
+                      Listing Nyata + Opsi Alternatif
+                    </p>
+                  </div>
+                </div>
+              </button>
+            </StaggerItem>
+
+            {/* Card 01: Compatibility Score with SVG Radial Gauge & 4 Weight Bars */}
+            <StaggerItem className="h-full">
+              <button
+                type="button"
+                onClick={() => onOpenTab('compatibility')}
+                className="sl-dark-glass group flex h-full w-full flex-col justify-between gap-5 rounded-[24px] p-5 text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#6EE7B7]/45 sm:p-6"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <p className="font-mono text-xs font-semibold text-[#6EE7B7] tabular-nums">
+                      01 · Compatibility Score
+                    </p>
+                    <h3 className="font-heading text-lg font-bold leading-snug text-white">
+                      Skor Kecocokan Deterministik
+                    </h3>
+                  </div>
+                  {/* Radial SVG gauge */}
+                  <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
+                    <svg viewBox="0 0 48 48" className="h-14 w-14 -rotate-90" aria-hidden="true">
+                      <circle cx="24" cy="24" r="19" fill="none" stroke="rgba(167,243,208,0.16)" strokeWidth="4" />
+                      <circle
+                        cx="24"
+                        cy="24"
+                        r="19"
+                        fill="none"
+                        stroke="#6EE7B7"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        strokeDasharray="119.38"
+                        strokeDashoffset="14"
+                      />
+                    </svg>
+                    <span className="font-mono absolute text-xs font-bold text-white tabular-nums">
+                      88%
+                    </span>
+                  </div>
+                </div>
+
+                {/* 4 transparent weight bars */}
+                <div className="space-y-2">
+                  {[
+                    { label: 'Jenis', pct: '30%', w: 'w-[85%]' },
+                    { label: 'Warna', pct: '25%', w: 'w-[72%]' },
+                    { label: 'Kondisi', pct: '20%', w: 'w-[62%]' },
+                    { label: 'Stok', pct: '25%', w: 'w-[78%]' },
+                  ].map((bar) => (
+                    <div key={bar.label} className="grid grid-cols-[54px_1fr_32px] items-center gap-2 text-[11px]">
+                      <span className="text-[#D1FAE5]/80">{bar.label}</span>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                        <div className={`h-full rounded-full bg-[#6EE7B7] ${bar.w}`} />
+                      </div>
+                      <span className="font-mono text-right text-[#A7F3D0] tabular-nums">{bar.pct}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between border-t border-white/12 pt-3.5 text-xs font-semibold">
+                  <span className="text-[#A7F3D0]/85">Skor 0–100 teraudit</span>
+                  <span className="inline-flex items-center gap-1 text-white transition-transform duration-200 group-hover:translate-x-1">
+                    Hitung Skor
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </div>
+              </button>
+            </StaggerItem>
+
+            {/* Card 02: Smart Distance with Kalimantan Haversine Connectivity Vector */}
+            <StaggerItem className="h-full">
+              <button
+                type="button"
+                onClick={() => onOpenTab('map')}
+                className="sl-dark-glass group flex h-full w-full flex-col justify-between gap-5 rounded-[24px] p-5 text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#6EE7B7]/45 sm:p-6"
+              >
+                <div className="space-y-1.5">
+                  <p className="font-mono text-xs font-semibold text-[#6EE7B7] tabular-nums">
+                    02 · Smart Distance
+                  </p>
+                  <h3 className="font-heading text-lg font-bold leading-snug text-white">
+                    Jaringan Lintas 5 Provinsi Kalimantan
+                  </h3>
+                </div>
+
+                {/* Connectivity node diagram */}
+                <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#022C22]/55 p-3.5">
+                  <svg viewBox="0 0 220 74" className="h-16 w-full" aria-hidden="true">
+                    <path
+                      d="M 28 48 Q 74 16 118 32 T 194 24"
+                      fill="none"
+                      stroke="rgba(110,231,183,0.45)"
+                      strokeWidth="1.5"
+                      strokeDasharray="4 4"
+                    />
+                    <path
+                      d="M 74 58 L 118 32 L 154 54"
+                      fill="none"
+                      stroke="rgba(167,243,208,0.28)"
+                      strokeWidth="1.2"
+                    />
+                    {[
+                      { cx: 28, cy: 48, label: 'PTK' },
+                      { cx: 74, cy: 58, label: 'BJM' },
+                      { cx: 118, cy: 32, label: 'SMD' },
+                      { cx: 154, cy: 54, label: 'BPN' },
+                      { cx: 194, cy: 24, label: 'TRK' },
+                    ].map((node) => (
+                      <g key={node.label}>
+                        <circle cx={node.cx} cy={node.cy} r="4.5" fill="#6EE7B7" />
+                        <circle cx={node.cx} cy={node.cy} r="8" fill="rgba(110,231,183,0.2)" />
+                        <text
+                          x={node.cx}
+                          y={node.cy - 9}
+                          textAnchor="middle"
+                          fill="#D1FAE5"
+                          fontSize="7.5"
+                          fontWeight="600"
+                        >
+                          {node.label}
+                        </text>
+                      </g>
+                    ))}
+                  </svg>
+                  <p className="mt-1 text-[11px] text-[#D1FAE5]/80">
+                    Hitung jarak garis lurus Haversine antar area kabupaten/kota secara jujur.
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-white/12 pt-3.5 text-xs font-semibold">
+                  <span className="text-[#A7F3D0]/85">Koordinat referensi jujur</span>
+                  <span className="inline-flex items-center gap-1 text-white transition-transform duration-200 group-hover:translate-x-1">
+                    Buka Peta
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </div>
+              </button>
+            </StaggerItem>
+
+            {/* Card 03 & 04: Smart Alternatives & Impact Estimator */}
+            {TECH_FEATURES.slice(2).map((feat) => {
               const cardInner = (
                 <>
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     <p className="font-mono text-xs font-semibold text-[#6EE7B7] tabular-nums">
                       {feat.number} · {feat.name}
                     </p>
@@ -923,7 +1134,7 @@ export function HomeMarketplace({
                       {feat.description}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between gap-2 border-t border-white/12 pt-4 text-xs font-semibold">
+                  <div className="flex items-center justify-between gap-2 border-t border-white/12 pt-3.5 text-xs font-semibold">
                     <span className="text-[#A7F3D0]/85">{feat.meta}</span>
                     <span className="inline-flex shrink-0 items-center gap-1 text-white transition-transform duration-200 group-hover:translate-x-1">
                       {feat.cta}
@@ -938,7 +1149,7 @@ export function HomeMarketplace({
                   {'href' in feat ? (
                     <a
                       href={feat.href}
-                      className="sl-dark-glass group flex h-full flex-col justify-between gap-6 rounded-[24px] p-6 text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#6EE7B7]/45"
+                      className="sl-dark-glass group flex h-full flex-col justify-between gap-5 rounded-[24px] p-5 text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#6EE7B7]/45 sm:p-6"
                     >
                       {cardInner}
                     </a>
@@ -946,7 +1157,7 @@ export function HomeMarketplace({
                     <button
                       type="button"
                       onClick={() => onOpenTab(feat.tab)}
-                      className="sl-dark-glass group flex h-full w-full flex-col justify-between gap-6 rounded-[24px] p-6 text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#6EE7B7]/45"
+                      className="sl-dark-glass group flex h-full w-full flex-col justify-between gap-5 rounded-[24px] p-5 text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#6EE7B7]/45 sm:p-6"
                     >
                       {cardInner}
                     </button>
@@ -1155,7 +1366,11 @@ export function HomeMarketplace({
         </div>
 
         {loading ? (
-          <SecondLifeInlineLoader variant="search" />
+          <ContextualSkeleton
+            variant="cards"
+            count={6}
+            label="Memuat katalog material & layanan..."
+          />
         ) : filteredRecommendations.length > 0 ? (
           <div className="space-y-5">
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -1508,10 +1723,12 @@ export function HomeMarketplace({
               { label: 'Kecocokan Berhasil', value: impact?.successfulMatches ?? 0 },
               { label: 'Serah Terima Selesai', value: impact?.completedHandover ?? 0 },
               { label: 'Pemanfaatan Terkonfirmasi', value: impact?.confirmedReuse ?? 0 },
-            ].map((stat) => (
+            ].map((stat, idx) => (
               <div
                 key={stat.label}
-                className="rounded-2xl bg-[#F2F7F4] px-4 py-4 text-center"
+                className={`rounded-2xl border border-[#064E3B]/8 bg-[#F2F7F4] px-4 py-4 text-center ${
+                  idx === 4 ? 'col-span-2 sm:col-span-1' : ''
+                }`}
               >
                 <p className="font-mono text-2xl font-bold text-[#064E3B]">
                   <CountUpNumber value={stat.value} loading={impactLoading} />

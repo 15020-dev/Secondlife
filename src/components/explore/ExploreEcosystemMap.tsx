@@ -124,20 +124,20 @@ export function ExploreEcosystemMap({
   const totalMarkers = visibleClusters.length + visibleServices.length;
 
   return (
-    <section className="sketch-card overflow-hidden rounded-3xl bg-white">
+    <section className="sl-bento-card overflow-hidden rounded-3xl bg-white">
       {/* Header Peta */}
-      <div className="flex flex-col gap-3 border-b border-[#287A70]/12 bg-[#F6F3E9]/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div className="flex flex-col gap-3 border-b border-[#064E3B]/10 bg-[#F8FAF8] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <MapPin className="h-5 w-5 text-[#F20B63]" strokeWidth={2.4} />
-            <h2 className="text-xl font-extrabold tracking-tight text-[#133A35] sm:text-2xl">
+            <MapPin className="h-5 w-5 text-[#047857]" strokeWidth={2.2} />
+            <h2 className="text-xl font-bold tracking-tight text-[#064E3B] sm:text-2xl">
               Peta Sebaran Ekosistem
             </h2>
-            <span className="rounded-lg border border-[#287A70]/15 bg-[#DDF1EA] px-2.5 py-0.5 text-[11px] font-extrabold text-[#133A35]">
-              {scope === 'samarinda' ? 'Fokus MVP: Samarinda' : 'Ekspansi: Kalimantan'}
+            <span className="text-xs font-semibold text-[#047857]">
+              · {scope === 'samarinda' ? 'Fokus MVP: Samarinda' : 'Ekspansi: Kalimantan'}
             </span>
           </div>
-          <p className="text-xs font-medium text-[#4D4D46] sm:text-sm">
+          <p className="text-xs font-medium text-[#3F5951] sm:text-sm">
             {scope === 'samarinda'
               ? 'Sebaran umum stok sisa kain, kebutuhan UMKM, dan mitra jasa terverifikasi di Samarinda & sekitarnya.'
               : 'Pratinjau jaringan 5 provinsi Pulau Kalimantan yang siap dikembangkan tanpa membangun ulang sistem.'}
@@ -146,7 +146,7 @@ export function ExploreEcosystemMap({
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Scope toggle */}
-          <div className="inline-flex overflow-hidden rounded-xl border border-[#287A70]/15 bg-white">
+          <div className="inline-flex overflow-hidden rounded-xl border border-[#064E3B]/15 bg-white">
             <button
               type="button"
               onClick={() => {
@@ -154,10 +154,10 @@ export function ExploreEcosystemMap({
                 setSelectedService(null);
                 onChangeScope('samarinda');
               }}
-              className={`min-h-[38px] px-3 text-xs font-extrabold transition-colors ${
+              className={`min-h-[38px] px-3 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
                 scope === 'samarinda'
-                  ? 'bg-[#17675F] text-white'
-                  : 'bg-white text-[#133A35] hover:bg-[#F5F5F2]'
+                  ? 'bg-[#064E3B] text-white'
+                  : 'bg-white text-[#172B25] hover:bg-[#F2F7F4]'
               }`}
             >
               Samarinda
@@ -169,10 +169,10 @@ export function ExploreEcosystemMap({
                 setSelectedService(null);
                 onChangeScope('kalimantan');
               }}
-              className={`min-h-[38px] border-l border-[#287A70]/12 px-3 text-xs font-extrabold transition-colors ${
+              className={`min-h-[38px] border-l border-[#064E3B]/12 px-3 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
                 scope === 'kalimantan'
-                  ? 'bg-[#17675F] text-white'
-                  : 'bg-white text-[#133A35] hover:bg-[#F5F5F2]'
+                  ? 'bg-[#064E3B] text-white'
+                  : 'bg-white text-[#172B25] hover:bg-[#F2F7F4]'
               }`}
             >
               Kalimantan
@@ -183,16 +183,16 @@ export function ExploreEcosystemMap({
           <button
             type="button"
             onClick={() => setMapType((prev) => (prev === 'roadmap' ? 'hybrid' : 'roadmap'))}
-            className="sketch-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3 text-xs font-extrabold text-[#133A35]"
+            className="sketch-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3 text-xs font-bold text-[#172B25] whitespace-nowrap shrink-0"
           >
-            <Layers className="h-3.5 w-3.5" />
+            <Layers className="h-3.5 w-3.5 text-[#047857]" />
             {mapType === 'roadmap' ? 'Satelit' : 'Peta'}
           </button>
 
           <button
             type="button"
             onClick={onOpenFullMap}
-            className="sketch-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#A5DCD0] px-3 text-xs font-extrabold text-[#133A35]"
+            className="sketch-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#D1FAE5] px-3 text-xs font-bold text-[#064E3B] whitespace-nowrap shrink-0"
           >
             <Compass className="h-3.5 w-3.5" />
             Peta Lengkap
@@ -201,21 +201,21 @@ export function ExploreEcosystemMap({
       </div>
 
       {/* Legenda Jenis Titik */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#287A70]/12/15 bg-white px-4 py-2.5 text-xs font-bold text-[#133A35] sm:px-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#064E3B]/10 bg-white px-4 py-2.5 text-xs font-semibold text-[#172B25] sm:px-5">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full border border-[#287A70]/15 bg-[#DDF1EA]" />
+          <span className="h-3 w-3 rounded-full border border-[#064E3B]/20 bg-[#6EE7B7]" />
           Material / Pemilik
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full border border-[#287A70]/15 bg-[#F20B63]" />
+          <span className="h-3 w-3 rounded-full border border-[#B45309]/30 bg-[#D97706]" />
           Kebutuhan UMKM
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full border border-[#287A70]/15 bg-[#17675F]" />
+          <span className="h-3 w-3 rounded-full border border-[#022C22]/25 bg-[#064E3B]" />
           Mitra Jasa Terverifikasi
         </span>
-        <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-[#4D4D46]">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#17675F]" />
+        <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-[#3F5951]">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#047857]" />
           Area umum saja (privasi terjaga)
         </span>
       </div>
@@ -242,8 +242,8 @@ export function ExploreEcosystemMap({
 
               {visibleClusters.map((c) => {
                 const hasNeedsOnly = c.materialCount === 0 && c.needCount > 0;
-                const bgColor = hasNeedsOnly ? '#F20B63' : '#287A70';
-                const glyphColor = hasNeedsOnly ? '#FFFFFF' : '#17675F';
+                const bgColor = hasNeedsOnly ? '#D97706' : '#047857';
+                const glyphColor = hasNeedsOnly ? '#FFFFFF' : '#D1FAE5';
                 return (
                   <AdvancedMarker
                     key={c.id}
@@ -256,7 +256,7 @@ export function ExploreEcosystemMap({
                   >
                     <Pin
                       background={bgColor}
-                      borderColor="#17675F"
+                      borderColor="#022C22"
                       glyphColor={glyphColor}
                       scale={1.15}
                     />
@@ -275,9 +275,9 @@ export function ExploreEcosystemMap({
                   }}
                 >
                   <Pin
-                    background="#17675F"
-                    borderColor="#287A70"
-                    glyphColor="#287A70"
+                    background="#064E3B"
+                    borderColor="#A7F3D0"
+                    glyphColor="#6EE7B7"
                     scale={1.08}
                   />
                 </AdvancedMarker>
@@ -302,19 +302,19 @@ export function ExploreEcosystemMap({
                     </div>
 
                     <div className="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
-                      <div className="rounded-lg border border-[#287A70]/16 bg-[#A5DCD0]/35 px-2 py-1">
+                      <div className="rounded-lg border border-[#064E3B]/14 bg-[#D1FAE5]/60 px-2 py-1 text-[#064E3B]">
                         {selectedCluster.materialCount} Material
                       </div>
-                      <div className="rounded-lg border border-[#287A70]/16 bg-[#F20B63]/15 px-2 py-1">
+                      <div className="rounded-lg border border-[#D97706]/25 bg-[#FEF3C7]/70 px-2 py-1 text-[#92400E]">
                         {selectedCluster.needCount} Kebutuhan
                       </div>
                     </div>
 
                     {selectedCluster.sampleMaterials.length > 0 && (
                       <div className="space-y-0.5 text-[11px]">
-                        <p className="font-extrabold text-[#133A35]">Material tersedia:</p>
+                        <p className="font-bold text-[#064E3B]">Material tersedia:</p>
                         {selectedCluster.sampleMaterials.slice(0, 3).map((m) => (
-                          <p key={m.id} className="truncate font-medium text-[#3D4A47]">
+                          <p key={m.id} className="truncate font-medium text-[#3F5951]">
                             • {m.name} ({m.quantity} {m.unit})
                           </p>
                         ))}
@@ -323,16 +323,16 @@ export function ExploreEcosystemMap({
 
                     {selectedCluster.sampleNeeds.length > 0 && (
                       <div className="space-y-0.5 text-[11px]">
-                        <p className="font-extrabold text-[#133A35]">Kebutuhan UMKM:</p>
+                        <p className="font-bold text-[#064E3B]">Kebutuhan UMKM:</p>
                         {selectedCluster.sampleNeeds.slice(0, 2).map((n) => (
-                          <p key={n.id} className="truncate font-medium text-[#3D4D47]">
+                          <p key={n.id} className="truncate font-medium text-[#3F5951]">
                             • {n.requiredMaterial} ({n.requiredQuantity} {n.unit})
                           </p>
                         ))}
                       </div>
                     )}
 
-                    <p className="text-[10px] font-medium text-[#4D4D46]">
+                    <p className="text-[10px] font-medium text-[#3F5951]">
                       {selectedCluster.privacyNote}
                     </p>
 
@@ -343,7 +343,7 @@ export function ExploreEcosystemMap({
                           setSelectedCluster(null);
                           onSelectTab?.('materials');
                         }}
-                        className="flex-1 rounded-lg border border-[#287A70]/18 bg-[#DDF1EA] px-2 py-1 text-[11px] font-extrabold text-[#133A35]"
+                        className="flex-1 rounded-lg border border-[#064E3B]/16 bg-[#D1FAE5] px-2 py-1 text-[11px] font-bold text-[#064E3B]"
                       >
                         Material
                       </button>
@@ -353,7 +353,7 @@ export function ExploreEcosystemMap({
                           setSelectedCluster(null);
                           onSelectTab?.('needs');
                         }}
-                        className="flex-1 rounded-lg border border-[#287A70]/18 bg-[#F20B63] px-2 py-1 text-[11px] font-extrabold text-white"
+                        className="flex-1 rounded-lg bg-[#064E3B] px-2 py-1 text-[11px] font-bold text-white"
                       >
                         Kebutuhan
                       </button>
@@ -416,16 +416,16 @@ export function ExploreEcosystemMap({
         {/* Overlay Status Kosong yang Jujur (ZERO marker palsu!) */}
         {!loading && totalMarkers === 0 && (
           <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex justify-center sm:inset-x-auto sm:bottom-4 sm:left-4 sm:max-w-sm">
-            <div className="pointer-events-auto sketch-card-sm space-y-2 rounded-2xl bg-white/95 p-3.5 backdrop-blur-sm">
+            <div className="pointer-events-auto sl-glass-card space-y-2 rounded-2xl p-3.5">
               <div className="flex items-start gap-2.5">
-                <Target className="mt-0.5 h-5 w-5 shrink-0 text-[#F20B63]" />
+                <Target className="mt-0.5 h-5 w-5 shrink-0 text-[#047857]" />
                 <div className="space-y-0.5">
-                  <p className="text-xs font-extrabold text-[#133A35]">
+                  <p className="text-xs font-bold text-[#172B25]">
                     {scope === 'samarinda'
                       ? 'Belum ada titik aktivitas nyata di Samarinda.'
                       : 'Belum ada titik aktivitas nyata di Pulau Kalimantan.'}
                   </p>
-                  <p className="text-[11px] font-medium leading-relaxed text-[#4D4D46]">
+                  <p className="text-[11px] font-medium leading-relaxed text-[#3F5951]">
                     Peta tidak menampilkan titik simulasi. Titik akan muncul otomatis setelah pemilik kain, UMKM penerima, atau mitra jasa terverifikasi terdaftar.
                   </p>
                 </div>
@@ -433,7 +433,7 @@ export function ExploreEcosystemMap({
               <button
                 type="button"
                 onClick={onAddMaterial}
-                className="sketch-btn inline-flex min-h-[34px] items-center justify-center rounded-xl bg-[#DDF1EA] px-3 text-[11px] font-extrabold text-[#133A35]"
+                className="sketch-btn inline-flex min-h-[36px] items-center justify-center rounded-xl bg-[#064E3B] px-3.5 text-[11px] font-bold text-white hover:bg-[#047857]"
               >
                 Tambahkan Material Pertama
               </button>
@@ -443,10 +443,10 @@ export function ExploreEcosystemMap({
       </div>
 
       {/* Ringkasan Privasi Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#287A70]/12 bg-[#F5F5F2] px-4 py-2.5 text-[11px] font-semibold text-[#4D4D46] sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#064E3B]/10 bg-[#F8FAF8] px-4 py-2.5 text-[11px] font-medium text-[#3F5951] sm:px-5">
         <span>
-          Menampilkan <strong className="text-[#133A35]">{visibleClusters.length}</strong> area sebaran &{' '}
-          <strong className="text-[#133A35]">{visibleServices.length}</strong> mitra jasa terverifikasi.
+          Menampilkan <strong className="font-mono text-[#064E3B] tabular-nums">{visibleClusters.length}</strong> area sebaran &amp;{' '}
+          <strong className="font-mono text-[#064E3B] tabular-nums">{visibleServices.length}</strong> mitra jasa terverifikasi.
         </span>
         <span>Alamat pribadi pengguna tidak pernah dibuka ke publik.</span>
       </div>

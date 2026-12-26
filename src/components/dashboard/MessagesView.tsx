@@ -16,7 +16,7 @@ import {
 } from '../../lib/api.ts';
 import { formatDateTimeId, formatLocationLabel } from '../../shared/constants.ts';
 import { EmptyBoxMascot } from '../SketchDoodles.tsx';
-import { SecondLifeInlineLoader } from '../SecondLifeLoader.tsx';
+import { ContextualSkeleton, SecondLifeInlineLoader } from '../SecondLifeLoader.tsx';
 
 export interface ActiveChatTarget {
   otherUserId: number;
@@ -166,43 +166,47 @@ export function MessagesView({
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 pb-12 animate-fade-up">
-      <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDE5EE] p-5 text-[#133A35]">
+      <div className="sl-bento-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-br from-[#ECFDF5] via-white to-[#D1FAE5]/65 p-5 text-[#172B25]">
         <div className="flex items-center gap-3">
-          <MessageSquare className="h-7 w-7" />
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] text-[#A7F3D0]">
+            <MessageSquare className="h-5 w-5" />
+          </div>
           <div>
-            <h1 className="font-heading text-4xl leading-none">Pesan</h1>
-            <p className="mt-1 text-xs font-bold text-[#133A35]/85 sm:text-sm">
+            <h1 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl">
+              Pesan
+            </h1>
+            <p className="mt-0.5 text-xs font-semibold text-[#3F5951] sm:text-sm">
               Ngobrol langsung dengan pemilik atau pencari barang untuk atur kondisi dan jadwal ambil.
             </p>
           </div>
         </div>
       </div>
 
-      <div className="sketch-card grid min-h-[480px] overflow-hidden rounded-2xl bg-white md:grid-cols-12">
+      <div className="sl-bento-card grid min-h-[480px] overflow-hidden rounded-2xl bg-white md:grid-cols-12">
         {/* Daftar Percakapan */}
         <aside
-          className={`flex flex-col border-b-[2.5px] border-[#287A70]/18 bg-[#E8F6F3]/35 md:col-span-4 md:border-r-[2.5px] md:border-b-0 ${
+          className={`flex flex-col border-b border-[#064E3B]/10 bg-[#F8FAF8] md:col-span-4 md:border-r md:border-b-0 ${
             selected ? 'hidden md:flex' : 'flex'
           }`}
         >
-          <div className="border-b border-[#287A70]/12/15 bg-[#E8F6F3] px-4 py-3 text-xs font-extrabold">
+          <div className="border-b border-[#064E3B]/10 bg-[#ECFDF5] px-4 py-3 text-xs font-bold text-[#064E3B]">
             Daftar Percakapan ({conversations.length})
           </div>
 
           {loadingList ? (
-            <div className="p-5">
-              <SecondLifeInlineLoader variant="dashboard" compact />
+            <div className="p-4">
+              <ContextualSkeleton variant="list" count={4} />
             </div>
           ) : conversations.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
               <EmptyBoxMascot className="h-16 w-16" />
-              <p className="font-heading text-2xl text-[#133A35]">Belum ada obrolan.</p>
-              <p className="text-xs font-semibold text-[#4D4D46]">
+              <p className="font-heading text-lg font-bold text-[#172B25]">Belum ada obrolan.</p>
+              <p className="text-xs font-medium text-[#3F5951]">
                 Buka salah satu barang lalu tekan Hubungi Pemilik untuk mulai mengobrol.
               </p>
             </div>
           ) : (
-            <div className="flex-1 divide-y-2 divide-[#287A70]/12/10 overflow-y-auto">
+            <div className="flex-1 divide-y divide-[#064E3B]/10 overflow-y-auto">
               {conversations.map((c) => {
                 const isActive =
                   selected?.otherUserId === c.otherUserId &&
@@ -213,31 +217,31 @@ export function MessagesView({
                     type="button"
                     onClick={() => handleSelectConversation(c)}
                     className={`flex w-full items-start justify-between gap-2 p-3.5 text-left transition-colors ${
-                      isActive ? 'bg-[#F6F3E9]' : 'hover:bg-white'
+                      isActive ? 'bg-[#ECFDF5]' : 'hover:bg-white'
                     }`}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <p className="truncate text-sm font-extrabold text-[#133A35]">
+                        <p className="truncate text-sm font-bold text-[#172B25]">
                           {c.otherUserName}
                         </p>
                       </div>
                       {c.materialName && (
-                        <p className="truncate text-[11px] font-bold text-[#007365]">
+                        <p className="truncate text-[11px] font-bold text-[#047857]">
                           {c.materialName}
                         </p>
                       )}
-                      <p className="mt-0.5 truncate text-xs font-semibold text-[#4D4D46]">
+                      <p className="mt-0.5 truncate text-xs font-medium text-[#3F5951]">
                         {c.lastSenderId === user.id ? 'Kamu: ' : ''}
                         {c.lastMessage}
                       </p>
-                      <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-[#4D4D46]">
+                      <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#3F5951]">
                         <MapPin className="h-3 w-3" />
                         {formatLocationLabel(c.otherUserLocation)} · {formatDateTimeId(c.lastMessageAt)}
                       </p>
                     </div>
                     {c.unreadCount > 0 && (
-                      <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-[#287A70]/15 bg-[#17675F] px-1 text-[10px] font-black text-white">
+                      <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-[#064E3B]/15 bg-[#064E3B] px-1 text-[10px] font-bold text-white">
                         {c.unreadCount}
                       </span>
                     )}
@@ -255,39 +259,39 @@ export function MessagesView({
           {!selected ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
               <EmptyBoxMascot className="h-20 w-20" />
-              <p className="font-heading text-3xl text-[#133A35]">Pilih percakapan</p>
-              <p className="max-w-sm text-xs font-semibold text-[#4D4D46]">
+              <p className="font-heading text-lg font-bold text-[#172B25]">Pilih percakapan</p>
+              <p className="max-w-sm text-xs font-medium text-[#3F5951]">
                 Semua pesan tersimpan aman di database sehingga bisa kamu buka lagi dari perangkat mana pun.
               </p>
             </div>
           ) : (
             <>
-              <div className="flex items-center gap-2.5 border-b-[2.5px] border-[#287A70]/18 bg-[#A5DCD0]/60 px-4 py-3">
+              <div className="flex items-center gap-2.5 border-b border-[#064E3B]/10 bg-[#ECFDF5] px-4 py-3">
                 <button
                   type="button"
                   onClick={() => setSelected(null)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#287A70]/15 bg-white md:hidden"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#064E3B]/15 bg-white text-[#064E3B] md:hidden"
                   aria-label="Kembali ke daftar pesan"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
                 <div className="min-w-0">
-                  <p className="truncate font-heading text-2xl leading-none text-[#133A35]">
+                  <p className="truncate font-heading text-base font-bold leading-snug text-[#064E3B] sm:text-lg">
                     {selected.otherUserName}
                   </p>
                   {selected.materialName && (
-                    <p className="truncate text-xs font-bold text-[#007365]">
+                    <p className="truncate text-xs font-bold text-[#047857]">
                       Membahas: {selected.materialName}
                     </p>
                   )}
                 </div>
               </div>
 
-              <div className="max-h-[420px] min-h-[280px] flex-1 space-y-2.5 overflow-y-auto bg-[#F6FAF9] p-4">
+              <div className="max-h-[420px] min-h-[280px] flex-1 space-y-2.5 overflow-y-auto bg-[#F8FAF8] p-4">
                 {loadingThread ? (
                   <SecondLifeInlineLoader variant="request" compact />
                 ) : messages.length === 0 ? (
-                  <p className="py-10 text-center text-xs font-bold text-[#4D4D46]">
+                  <p className="py-10 text-center text-xs font-bold text-[#3F5951]">
                     Belum ada pesan di obrolan ini. Yuk sapa duluan!
                   </p>
                 ) : (
@@ -299,16 +303,16 @@ export function MessagesView({
                         className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
                       >
                         <div
-                          className={`max-w-[82%] rounded-2xl border border-[#287A70]/15 px-3.5 py-2 text-sm font-bold shadow-[0_6px_18px_rgba(23,103,95,0.08)] ${
+                          className={`max-w-[82%] rounded-2xl border border-[#064E3B]/12 px-3.5 py-2 text-sm font-semibold shadow-[0_6px_18px_rgba(6,78,59,0.08)] ${
                             isMine
-                              ? 'rounded-br-sm bg-[#17675F] text-white'
-                              : 'rounded-bl-sm bg-white text-[#133A35]'
+                              ? 'rounded-br-sm bg-[#064E3B] text-white'
+                              : 'rounded-bl-sm bg-white text-[#172B25]'
                           }`}
                         >
                           <p className="whitespace-pre-wrap break-words">{m.body}</p>
                           <p
                             className={`mt-1 flex items-center justify-end gap-1 text-[10px] font-semibold tabular-nums ${
-                              isMine ? 'text-white/85' : 'text-[#4D4D46]'
+                              isMine ? 'text-white/85' : 'text-[#3F5951]'
                             }`}
                           >
                             <span>{formatDateTimeId(m.createdAt)}</span>
@@ -329,7 +333,7 @@ export function MessagesView({
 
               <form
                 onSubmit={handleSend}
-                className="flex items-end gap-2 border-t-[2.5px] border-[#287A70]/18 bg-white p-3"
+                className="flex items-end gap-2 border-t border-[#064E3B]/10 bg-white p-3"
               >
                 <input
                   type="text"
@@ -337,12 +341,12 @@ export function MessagesView({
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder="Tulis pesan..."
                   disabled={sending}
-                  className="sketch-input flex-1 rounded-xl bg-[#E8F6F3]/30 px-3.5 py-2.5 text-sm font-bold outline-none"
+                  className="sketch-input flex-1 rounded-xl bg-[#F8FAF8] px-3.5 py-2.5 text-sm font-semibold text-[#172B25] outline-none"
                 />
                 <button
                   type="submit"
                   disabled={sending || !draft.trim()}
-                  className="sketch-btn inline-flex h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[#17675F] px-4 text-sm font-extrabold text-white disabled:opacity-60"
+                  className="sketch-btn inline-flex h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-sm font-bold text-white hover:bg-[#047857] disabled:opacity-60"
                 >
                   <Send className="h-4 w-4" />
                   <span className="hidden sm:inline">Kirim</span>

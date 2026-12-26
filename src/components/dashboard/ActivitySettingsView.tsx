@@ -1,27 +1,7 @@
 import { useEffect, useState } from 'react';
-import {
-  AlertTriangle,
-  Bell,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Eye,
-  EyeOff,
-  HelpCircle,
-  KeyRound,
-  LogOut,
-  Mail,
-  MapPin,
-  Moon,
-  Save,
-  ShieldCheck,
-  Sliders,
-  Sun,
-  Trash2,
-  Upload,
-  User,
-} from 'lucide-react';
-import { SecondLifeInlineLoader } from '../SecondLifeLoader.tsx';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ContextualSkeleton } from '../SecondLifeLoader.tsx';
+import { SL_EASE } from '../MotionPrimitives.tsx';
 import {
   apiRequest,
   cancelDeletionRequest,
@@ -45,16 +25,31 @@ import {
   formatDateTimeId,
   formatLocationLabel,
   getFriendlyAgentStepLabel,
-  LOCATION_FILTER_OPTIONS,
-  LOCATION_OPTIONS,
   normalizeLocation,
+  type DateFormatPreference,
   type SupportedLocation,
   type UserRole,
 } from '../../shared/constants.ts';
-import { cleanRegionName, type LocationHierarchyValue } from '../../shared/locationUtils.ts';
-import { LocationPicker } from '../LocationPicker.tsx';
-
-type SettingsSection = 'profile' | 'security' | 'notifications' | 'preferences' | 'help' | 'account';
+import {
+  ChapterPager,
+  SETTINGS_CHAPTERS,
+  type SettingsChapterId,
+} from './settings/SettingsShared.tsx';
+import {
+  IdentitySection,
+  PersonalizationSection,
+  type ProfileFormState,
+} from './settings/IdentityAndPersonalization.tsx';
+import { AppearanceStudioSection } from './settings/AppearanceStudioSection.tsx';
+import {
+  NotificationsSection,
+  SecurityPrivacySection,
+} from './settings/NotificationsAndSecuritySections.tsx';
+import {
+  AccessibilityHelpSection,
+  AccountManagementSection,
+  LocationChapterSection,
+} from './settings/LocationAccessAccountSections.tsx';
 
 interface ActivitySettingsViewProps {
   mode: 'activity' | 'settings';
@@ -63,6 +58,7 @@ interface ActivitySettingsViewProps {
   refreshTick: number;
   onUserUpdated: (user: ApiUser) => void;
   onLogout?: () => Promise<void>;
+  onReplayIntro?: () => void;
   onNotify: (msg: string, tone?: 'success' | 'error') => void;
 }
 
@@ -73,48 +69,27 @@ const DEFAULT_NOTIF: NotificationPreferences = {
   statusUpdates: true,
   reminders: true,
   systemInfo: true,
+  materialRecommendations: true,
+  newSupplier: true,
+  stockUpdates: true,
+  aiRecommendations: true,
 };
 
 const DEFAULT_APP: AppPreferences = {
   language: 'id',
   theme: 'light',
+  dateFormat: 'id_long',
+  interfaceDensity: 'comfortable',
   preferredCategories: ['ITEMS', 'FOOD', 'SERVICE'],
   preferredLocation: 'samarinda',
   profilePrivacy: 'public',
+  accessibility: {
+    reducedMotion: false,
+    highContrast: false,
+    largeText: false,
+    strongFocus: false,
+  },
 };
-
-const FAQ_ITEMS = [
-  {
-    q: 'Wilayah mana saja yang dilayani SECOND LIFE?',
-    a: 'SECOND LIFE mencakup seluruh 5 provinsi di Pulau Kalimantan (Kalimantan Barat, Kalimantan Tengah, Kalimantan Selatan, Kalimantan Timur, dan Kalimantan Utara) dengan data resmi 56 kabupaten/kota.',
-  },
-  {
-    q: 'Apakah semua barang harus gratis?',
-    a: 'Tidak harus. Kamu bisa membagikan barang secara gratis atau menetapkan harga terjangkau. Semua informasi harga ditampilkan jelas di kartu barang.',
-  },
-  {
-    q: 'Bagaimana cara kerja AI Rescue Agent?',
-    a: 'Agen mencari barang, menghitung kecocokan, dan menyusun ide pemanfaatan dari database nyata. Jika server belum memiliki API key LLM, agen berjalan jujur dalam mode aturan lokal dan tetap meminta persetujuanmu sebelum menyimpan perubahan apa pun.',
-  },
-  {
-    q: 'Apa bedanya konfirmasi diterima dan konfirmasi pemanfaatan?',
-    a: 'Konfirmasi diterima mencatat bahwa serah-terima barang telah selesai. Konfirmasi pemanfaatan adalah langkah terpisah agar pemilik barang mengetahui barangnya benar-benar digunakan kembali, diperbaiki, atau diolah.',
-  },
-];
-
-function evaluatePasswordStrength(pw: string): { score: number; label: string; color: string } {
-  if (!pw) return { score: 0, label: '', color: '#E5E7EB' };
-  let score = 0;
-  if (pw.length >= 6) score += 1;
-  if (pw.length >= 10) score += 1;
-  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
-  if (/\d/.test(pw)) score += 1;
-  if (/[^A-Za-z0-9]/.test(pw)) score += 1;
-  if (score <= 1) return { score: 1, label: 'Lemah', color: '#D12C4A' };
-  if (score <= 2) return { score: 2, label: 'Cukup', color: '#FDE5EE' };
-  if (score <= 3) return { score: 3, label: 'Sedang', color: '#F6F3E9' };
-  return { score: Math.min(4, score), label: 'Kuat', color: '#17675F' };
-}
 
 export function ActivitySettingsView({
   mode,
@@ -123,17 +98,19 @@ export function ActivitySettingsView({
   refreshTick,
   onUserUpdated,
   onLogout,
+  onReplayIntro,
   onNotify,
 }: ActivitySettingsViewProps) {
+  const prefersReduced = useReducedMotion();
   const [logs, setLogs] = useState<ActivityLogRecord[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // Settings tab navigation
-  const [section, setSection] = useState<SettingsSection>('profile');
+  // Editorial chapter navigation (01-08)
+  const [activeChapter, setActiveChapter] = useState<SettingsChapterId>('identity');
 
-  // A. Profil Saya
+  // 01 & 06. Profile & Location state
   const [editingProfile, setEditingProfile] = useState(true);
-  const [profileForm, setProfileForm] = useState({
+  const [profileForm, setProfileForm] = useState<ProfileFormState>({
     name: user.name,
     username: user.username || '',
     organization: user.organization,
@@ -149,17 +126,15 @@ export function ActivitySettingsView({
   });
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // B. Keamanan Akun
+  // 05. Security state
   const [resendingVerif, setResendingVerif] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [showCurrentPw, setShowCurrentPw] = useState(false);
-  const [showNewPw, setShowNewPw] = useState(false);
   const [changingPass, setChangingPass] = useState(false);
   const [revokingSessions, setRevokingSessions] = useState(false);
 
-  // C & D. Notifikasi & Preferensi
+  // 02, 03, 04, 07. App & Notification preferences
   const [notifPrefs, setNotifPrefs] = useState<NotificationPreferences>({
     ...DEFAULT_NOTIF,
     ...(user.notificationPrefs ?? {}),
@@ -167,11 +142,14 @@ export function ActivitySettingsView({
   const [appPrefs, setAppPrefs] = useState<AppPreferences>({
     ...DEFAULT_APP,
     ...(user.appPrefs ?? {}),
+    accessibility: {
+      ...DEFAULT_APP.accessibility,
+      ...(user.appPrefs?.accessibility ?? {}),
+    },
   });
   const [savingPrefs, setSavingPrefs] = useState(false);
 
-  // E. Bantuan & Kontak
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  // 07 & 08. Contact, Legal & Account Lifecycle
   const [contactForm, setContactForm] = useState({
     name: user.name,
     email: user.email,
@@ -181,7 +159,6 @@ export function ActivitySettingsView({
   const [sendingContact, setSendingContact] = useState(false);
   const [infoModal, setInfoModal] = useState<'privacy' | 'terms' | 'about' | null>(null);
 
-  // F. Pengelolaan Akun
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [deletionRequest, setDeletionRequest] = useState<AccountDeletionRequestRecord | null>(null);
   const [deletionReason, setDeletionReason] = useState('');
@@ -192,7 +169,7 @@ export function ActivitySettingsView({
     auth.currentUser?.providerData.some((p) => p.providerId === 'password'),
   );
   const isVerified = Boolean(user.emailVerified || auth.currentUser?.emailVerified);
-  const pwStrength = evaluatePasswordStrength(newPassword);
+  const dateFormat: DateFormatPreference = appPrefs.dateFormat ?? 'id_long';
 
   useEffect(() => {
     setProfileForm({
@@ -210,7 +187,14 @@ export function ActivitySettingsView({
       avatarUrl: user.avatarUrl || '',
     });
     setNotifPrefs({ ...DEFAULT_NOTIF, ...(user.notificationPrefs ?? {}) });
-    setAppPrefs({ ...DEFAULT_APP, ...(user.appPrefs ?? {}) });
+    setAppPrefs({
+      ...DEFAULT_APP,
+      ...(user.appPrefs ?? {}),
+      accessibility: {
+        ...DEFAULT_APP.accessibility,
+        ...(user.appPrefs?.accessibility ?? {}),
+      },
+    });
   }, [user]);
 
   useEffect(() => {
@@ -274,7 +258,7 @@ export function ActivitySettingsView({
       });
       onUserUpdated(res.user);
       setEditingProfile(false);
-      onNotify('Profil kamu berhasil diperbarui.', 'success');
+      onNotify('Identitas dan wilayah kamu berhasil diperbarui.', 'success');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal menyimpan profil.', 'error');
     } finally {
@@ -285,6 +269,7 @@ export function ActivitySettingsView({
   const handleSavePreferences = async (
     nextNotif: NotificationPreferences = notifPrefs,
     nextApp: AppPreferences = appPrefs,
+    customMessage?: string,
   ) => {
     setSavingPrefs(true);
     try {
@@ -292,14 +277,21 @@ export function ActivitySettingsView({
         notificationPrefs: nextNotif,
         appPrefs: nextApp,
       });
-      setNotifPrefs(res.notificationPrefs);
-      setAppPrefs(res.appPrefs);
+      setNotifPrefs({ ...DEFAULT_NOTIF, ...res.notificationPrefs });
+      setAppPrefs({
+        ...DEFAULT_APP,
+        ...res.appPrefs,
+        accessibility: {
+          ...DEFAULT_APP.accessibility,
+          ...(res.appPrefs?.accessibility ?? {}),
+        },
+      });
       onUserUpdated({
         ...user,
         notificationPrefs: res.notificationPrefs,
         appPrefs: res.appPrefs,
       });
-      onNotify(res.message || 'Preferensi disimpan.', 'success');
+      onNotify(customMessage || res.message || 'Pengaturan disimpan.', 'success');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal menyimpan preferensi.', 'error');
     } finally {
@@ -418,55 +410,57 @@ export function ActivitySettingsView({
   if (mode === 'activity') {
     return (
       <div className="mx-auto max-w-6xl space-y-6 pb-12 sl-page-enter">
-        <div className="sketch-card rounded-2xl bg-[#F6F3E9] p-5">
-          <h1 className="font-heading text-4xl leading-none text-[#133A35]">Aktivitas</h1>
-          <p className="mt-1 text-sm font-bold text-[#133A35]/80">
+        <div className="sl-bento-card rounded-2xl bg-[#FAF8F2] p-5 dark:bg-[#0E2720]">
+          <h1 className="font-heading text-xl font-bold leading-tight text-[#064E3B] sm:text-2xl dark:text-[#ECFDF5]">
+            Aktivitas
+          </h1>
+          <p className="mt-0.5 text-xs font-semibold text-[#3F5951] sm:text-sm dark:text-[#B4CDC6]">
             Catatan langkah dan pembaruan terbaru dari akunmu di SECOND LIFE.
           </p>
         </div>
 
-        <div className="sketch-card overflow-hidden rounded-2xl bg-white">
+        <div className="sl-bento-card overflow-hidden rounded-2xl bg-white dark:bg-[#0E2720]">
           {loading ? (
             <div className="p-6">
-              <SecondLifeInlineLoader variant="dashboard" />
+              <ContextualSkeleton variant="list" count={5} />
             </div>
           ) : logs.length === 0 ? (
-            <div className="p-10 text-center text-sm font-bold text-[#4D4D46]">
+            <div className="p-10 text-center text-sm font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
               Belum ada aktivitas yang tercatat.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b-[2.5px] border-[#287A70]/18 bg-[#E8F6F3] text-[#133A35]">
+                <thead className="border-b border-[#064E3B]/10 bg-[#ECFDF5] text-[#064E3B] dark:border-[#A7F3D0]/12 dark:bg-[#123128] dark:text-[#A7F3D0]">
                   <tr>
-                    <th className="px-4 py-3 font-extrabold">Waktu</th>
-                    <th className="px-4 py-3 font-extrabold">Langkah</th>
-                    <th className="px-4 py-3 font-extrabold">Keterangan</th>
-                    <th className="px-4 py-3 font-extrabold">Oleh</th>
-                    <th className="px-4 py-3 font-extrabold">Status</th>
+                    <th className="px-4 py-3 font-bold">Waktu</th>
+                    <th className="px-4 py-3 font-bold">Langkah</th>
+                    <th className="px-4 py-3 font-bold">Keterangan</th>
+                    <th className="px-4 py-3 font-bold">Oleh</th>
+                    <th className="px-4 py-3 font-bold">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y-2 divide-[#287A70]/12/10">
+                <tbody className="divide-y divide-[#064E3B]/10 dark:divide-[#A7F3D0]/10">
                   {logs.map((log) => (
-                    <tr key={log.id} className="hover:bg-[#E8F6F3]/30">
-                      <td className="px-4 py-3 font-bold whitespace-nowrap text-[#4D4D46] tabular-nums">
+                    <tr key={log.id} className="hover:bg-[#ECFDF5]/40 dark:hover:bg-[#123128]/50">
+                      <td className="px-4 py-3 font-semibold whitespace-nowrap text-[#3F5951] tabular-nums dark:text-[#B4CDC6]">
                         {formatDateTimeId(log.createdAt)}
                       </td>
-                      <td className="px-4 py-3 font-extrabold whitespace-nowrap text-[#133A35]">
+                      <td className="px-4 py-3 font-bold whitespace-nowrap text-[#172B25] dark:text-[#EAF4F1]">
                         {getFriendlyAgentStepLabel(log.toolName)}
                       </td>
-                      <td className="px-4 py-3 font-semibold text-[#133A35]">{log.action}</td>
-                      <td className="px-4 py-3 font-bold whitespace-nowrap text-[#4D4D46]">
+                      <td className="px-4 py-3 font-medium text-[#172B25] dark:text-[#EAF4F1]">{log.action}</td>
+                      <td className="px-4 py-3 font-semibold whitespace-nowrap text-[#3F5951] dark:text-[#B4CDC6]">
                         {log.actorName || '—'}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <span
-                          className={`rounded-md border border-[#287A70]/18 px-2 py-0.5 text-[10px] font-extrabold ${
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
                             log.status === 'blocked'
-                              ? 'bg-[#F6F3E9]'
+                              ? 'border-[#92400E]/20 bg-[#FEF3C7] text-[#92400E]'
                               : log.status === 'error'
-                                ? 'bg-[#FDE8EC] text-[#B81D3B]'
-                                : 'bg-[#E8F6F3]'
+                                ? 'border-[#D12C4A]/20 bg-[#FDE8EC] text-[#A11D38]'
+                                : 'border-[#064E3B]/15 bg-[#ECFDF5] text-[#064E3B]'
                           }`}
                         >
                           {log.status === 'blocked'
@@ -489,809 +483,259 @@ export function ActivitySettingsView({
     );
   }
 
-  const SECTIONS: Array<{ id: SettingsSection; label: string; icon: React.FC<{ className?: string }> }> = [
-    { id: 'profile', label: 'A. Profil Saya', icon: User },
-    { id: 'security', label: 'B. Keamanan Akun', icon: ShieldCheck },
-    { id: 'notifications', label: 'C. Notifikasi', icon: Bell },
-    { id: 'preferences', label: 'D. Preferensi', icon: Sliders },
-    { id: 'help', label: 'E. Bantuan & Info', icon: HelpCircle },
-    { id: 'account', label: 'F. Kelola Akun', icon: AlertTriangle },
-  ];
+  const activeMeta =
+    SETTINGS_CHAPTERS.find((c) => c.id === activeChapter) ?? SETTINGS_CHAPTERS[0];
 
-  const previewInitials = (profileForm.name || 'SL')
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => s[0]?.toUpperCase() || '')
-    .join('');
+  const handleSelectChapter = (id: SettingsChapterId) => {
+    setActiveChapter(id);
+    window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
+  };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-12 sl-page-enter">
-      <div className="sketch-card rounded-2xl bg-[#FDE5EE] p-5">
-        <h1 className="font-heading text-4xl leading-none text-[#133A35]">Pengaturan Akun</h1>
-        <p className="mt-1 text-sm font-bold text-[#133A35]/85">
-          Kelola profil, keamanan, notifikasi, preferensi tampilan, bantuan, dan status akunmu secara aman.
-        </p>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-8 pb-16 sl-page-enter">
+      {/* Editorial Monograph Masthead (Zero Sidebar Clutter) */}
+      <header className="space-y-6 border-b border-[#064E3B]/14 pt-2 pb-6 dark:border-[#A7F3D0]/14">
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div className="space-y-2">
+            <p className="font-mono text-xs font-semibold tracking-wider text-[#047857] uppercase dark:text-[#6EE7B7]">
+              SECOND LIFE · Pusat Pengaturan &amp; Preferensi
+            </p>
+            <h1 className="font-serif-editorial text-4xl leading-none font-semibold tracking-tight text-[#064E3B] sm:text-5xl dark:text-white">
+              Pengaturan Ekosistem
+            </h1>
+          </div>
 
-      <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
-        {/* Navigasi Bagian Pengaturan */}
-        <aside className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
-          {SECTIONS.map((sec) => {
-            const Icon = sec.icon;
-            const active = section === sec.id;
+          <div className="flex items-end gap-5 text-right">
+            <div>
+              <p className="text-xs font-semibold text-[#172B25] dark:text-[#EAF4F1]">
+                {user.name}
+              </p>
+              <p className="text-xs text-[#4B635E] dark:text-[#9BBDB3]">
+                {formatLocationLabel(profileForm.location)} · {isVerified ? 'Terverifikasi' : 'Belum Verifikasi'}
+              </p>
+            </div>
+            <span
+              aria-hidden="true"
+              className="font-serif-editorial text-5xl leading-none font-semibold text-[#064E3B]/20 tabular-nums select-none dark:text-[#6EE7B7]/25"
+            >
+              {activeMeta.num}
+            </span>
+          </div>
+        </div>
+
+        {/* Horizontal Editorial Chapter Index (01-08) */}
+        <nav
+          aria-label="Bab Pengaturan SECOND LIFE"
+          className="sl-hide-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1 pt-1"
+        >
+          {SETTINGS_CHAPTERS.map((chap) => {
+            const isActive = activeChapter === chap.id;
             return (
               <button
-                key={sec.id}
+                key={chap.id}
                 type="button"
-                onClick={() => setSection(sec.id)}
-                className={`sketch-btn flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-extrabold lg:w-full ${
-                  active ? 'bg-[#17675F] text-white' : 'bg-white text-[#133A35]'
+                onClick={() => handleSelectChapter(chap.id)}
+                className={`relative shrink-0 px-3.5 py-2.5 text-left transition-colors whitespace-nowrap ${
+                  isActive
+                    ? 'text-[#064E3B] dark:text-[#ECFDF5]'
+                    : 'text-[#4B635E] hover:text-[#064E3B] dark:text-[#9BBDB3] dark:hover:text-white'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                {sec.label}
+                <span className="flex items-baseline gap-2">
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      isActive ? 'font-bold text-[#047857] dark:text-[#6EE7B7]' : 'opacity-65'
+                    }`}
+                  >
+                    {chap.num}
+                  </span>
+                  <span className={`text-xs ${isActive ? 'font-bold' : 'font-medium'}`}>
+                    {chap.label}
+                  </span>
+                </span>
+                {isActive && (
+                  <motion.span
+                    layoutId={prefersReduced ? undefined : 'sl-settings-chapter-bar'}
+                    transition={{ duration: 0.24, ease: SL_EASE }}
+                    className="absolute right-3 bottom-0 left-3 h-[2px] rounded-full bg-[#064E3B] dark:bg-[#6EE7B7]"
+                  />
+                )}
               </button>
             );
           })}
-        </aside>
+        </nav>
+      </header>
 
-        {/* Isi Bagian Pengaturan */}
-        <div className="space-y-5">
-          {/* A. PROFIL SAYA */}
-          {section === 'profile' && (
-            <div className="grid gap-5 xl:grid-cols-[1fr_280px]">
-              <form onSubmit={handleSaveProfile} className="sketch-card space-y-4 rounded-2xl bg-white p-6">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-heading text-3xl leading-none text-[#133A35]">Profil Saya</h2>
-                  {!editingProfile && (
-                    <button
-                      type="button"
-                      onClick={() => setEditingProfile(true)}
-                      className="sketch-btn rounded-xl bg-[#F6F3E9] px-3.5 py-1.5 text-xs font-extrabold"
-                    >
-                      Edit Profil
-                    </button>
-                  )}
-                </div>
-
-                {/* Foto Profil */}
-                <div className="flex flex-wrap items-center gap-4">
-                  <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#287A70]/15 bg-[#E8F6F3]">
-                    {profileForm.avatarUrl ? (
-                      <img
-                        src={profileForm.avatarUrl}
-                        alt="Preview avatar"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <span className="font-heading text-3xl text-[#007365]">{previewInitials}</span>
-                    )}
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap gap-2">
-                      <label className="sketch-btn inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#F6F3E9] px-3 py-1.5 text-xs font-extrabold">
-                        <Upload className="h-3.5 w-3.5" /> Unggah Foto
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          onChange={handleAvatarUpload}
-                          disabled={!editingProfile}
-                          className="hidden"
-                        />
-                      </label>
-                      {profileForm.avatarUrl && editingProfile && (
-                        <button
-                          type="button"
-                          onClick={() => setProfileForm((p) => ({ ...p, avatarUrl: '' }))}
-                          className="sketch-btn rounded-xl bg-[#FDE8EC] px-3 py-1.5 text-xs font-extrabold text-[#B81D3B]"
-                        >
-                          Hapus Foto
-                        </button>
-                      )}
-                    </div>
-                    <p className="text-[11px] font-semibold text-[#4D4D46]">
-                      JPG, PNG, atau WebP (maks. 2 MB).
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-extrabold">Nama Lengkap *</label>
-                    <input
-                      required
-                      disabled={!editingProfile}
-                      value={profileForm.name}
-                      onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                      className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-bold outline-none disabled:opacity-70"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-extrabold">Username (opsional)</label>
-                    <input
-                      disabled={!editingProfile}
-                      placeholder="contoh: sari.kreatif"
-                      value={profileForm.username}
-                      onChange={(e) => setProfileForm({ ...profileForm, username: e.target.value })}
-                      className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-bold outline-none disabled:opacity-70"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-extrabold">Email Akun</label>
-                    <input
-                      readOnly
-                      value={user.email}
-                      className="sketch-input w-full rounded-xl bg-[#E8F6F3]/40 px-3 py-2 text-sm font-bold text-[#4D4D46] outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-extrabold">
-                      Nomor Telepon (opsional &amp; privat)
-                    </label>
-                    <input
-                      disabled={!editingProfile}
-                      placeholder="+62 812-xxxx-xxxx"
-                      value={profileForm.contactPhone}
-                      onChange={(e) => setProfileForm({ ...profileForm, contactPhone: e.target.value })}
-                      className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-bold outline-none disabled:opacity-70"
-                    />
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-[#287A70]/15 bg-[#F5F5F2] p-3.5">
-                  <LocationPicker
-                    label="Lokasi Utama (Pulau Kalimantan)"
-                    value={{
-                      provinceId: profileForm.provinceId,
-                      regencyId: profileForm.regencyId,
-                      districtId: profileForm.districtId,
-                      villageId: profileForm.villageId,
-                    }}
-                    onChange={(next: LocationHierarchyValue) => {
-                      const slug = cleanRegionName(next.regencyName || '')
-                        .replace(/^kota\s+/i, '')
-                        .replace(/^kabupaten\s+/i, '')
-                        .trim()
-                        .toLowerCase();
-                      setProfileForm((prev) => ({
-                        ...prev,
-                        provinceId: next.provinceId || '',
-                        regencyId: next.regencyId || '',
-                        districtId: next.districtId || '',
-                        villageId: next.villageId || '',
-                        location: slug || next.provinceName || prev.location,
-                      }));
-                    }}
-                    showDistrict
-                    showVillage
-                    allowAutocomplete
-                    disabled={!editingProfile}
-                    helperText="Kamu dapat mengubah lokasi utama kapan saja. Area umum saja yang ditampilkan di publik."
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-extrabold">Jenis Peran</label>
-                  <select
-                    disabled={!editingProfile}
-                    value={profileForm.role}
-                    onChange={(e) => setProfileForm({ ...profileForm, role: e.target.value as UserRole })}
-                    className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-bold outline-none disabled:opacity-70"
-                  >
-                    <option value="owner">Pemilik barang</option>
-                    <option value="seeker">Pencari barang</option>
-                    <option value="both">Keduanya</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-extrabold">Komunitas / Usaha (opsional)</label>
-                  <input
-                    disabled={!editingProfile}
-                    value={profileForm.organization}
-                    onChange={(e) => setProfileForm({ ...profileForm, organization: e.target.value })}
-                    className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-bold outline-none disabled:opacity-70"
-                  />
-                </div>
-
-                <div>
-                  <div className="mb-1 flex items-center justify-between">
-                    <label className="text-xs font-extrabold">Bio Singkat</label>
-                    <span className="text-[11px] font-bold text-[#4D4D46]">
-                      {profileForm.bio.length}/300
-                    </span>
-                  </div>
-                  <textarea
-                    rows={3}
-                    maxLength={300}
-                    disabled={!editingProfile}
-                    placeholder="Ceritakan minat daur ulang, komunitas, atau kebutuhanmu..."
-                    value={profileForm.bio}
-                    onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
-                    className="sketch-input w-full rounded-xl bg-white p-3 text-sm font-semibold outline-none disabled:opacity-70"
-                  />
-                </div>
-
-                {savingProfile && <SecondLifeInlineLoader variant="save" compact messageOverride="Menyimpan profilmu..." />}
-
-                {editingProfile && (
-                  <button
-                    type="submit"
-                    disabled={savingProfile}
-                    className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-60"
-                  >
-                    <Save className="h-4 w-4" />
-                    {savingProfile ? 'Menyimpan...' : 'Simpan Perubahan'}
-                  </button>
-                )}
-              </form>
-
-              {/* Preview Profil Langsung */}
-              <div className="sketch-card h-fit space-y-3 rounded-2xl bg-[#F6F3E9] p-5">
-                <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#133A35]/70">
-                  Preview Profil
-                </p>
-                <div className="flex flex-col items-center rounded-2xl border border-[#287A70]/15 bg-white p-4 text-center">
-                  <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-[#287A70]/15 bg-[#E8F6F3]">
-                    {profileForm.avatarUrl ? (
-                      <img
-                        src={profileForm.avatarUrl}
-                        alt="Preview"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <span className="font-heading text-3xl text-[#007365]">{previewInitials}</span>
-                    )}
-                  </div>
-                  <p className="font-heading mt-2 text-2xl leading-tight text-[#133A35]">
-                    {profileForm.name || 'Nama Kamu'}
-                  </p>
-                  {profileForm.username && (
-                    <p className="font-mono text-[11px] font-bold text-[#4D4D46]">
-                      @{profileForm.username.toLowerCase()}
-                    </p>
-                  )}
-                  <p className="mt-1 inline-flex items-center gap-1 rounded border border-[#287A70]/18 bg-[#E8F6F3] px-2 py-0.5 text-[11px] font-extrabold">
-                    <MapPin className="h-3 w-3 text-[#17675F]" />
-                    {formatLocationLabel(profileForm.location)}
-                  </p>
-                  <p className="mt-2 text-xs font-semibold text-[#4D4D46]">
-                    {profileForm.bio || 'Bio singkatmu akan tampil di sini.'}
-                  </p>
-                </div>
-                <p className="text-[11px] font-bold text-[#133A35]/80">
-                  Nomor telepon dan email tidak pernah ditampilkan ke publik.
-                </p>
-              </div>
-            </div>
+      {/* Active Editorial Chapter Canvas */}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={activeChapter}
+          initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReduced ? { opacity: 1 } : { opacity: 0, y: -6 }}
+          transition={{ duration: prefersReduced ? 0 : 0.22, ease: SL_EASE }}
+        >
+          {activeChapter === 'identity' && (
+            <IdentitySection
+              user={user}
+              profileForm={profileForm}
+              setProfileForm={setProfileForm}
+              editingProfile={editingProfile}
+              setEditingProfile={setEditingProfile}
+              savingProfile={savingProfile}
+              isVerified={isVerified}
+              dateFormat={dateFormat}
+              language={appPrefs.language}
+              onAvatarUpload={handleAvatarUpload}
+              onSubmitProfile={handleSaveProfile}
+              onJumpToLocation={() => handleSelectChapter('location')}
+            />
           )}
 
-          {/* B. KEAMANAN AKUN */}
-          {section === 'security' && (
-            <div className="space-y-5">
-              <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-5">
-                <div className="flex items-start gap-3">
-                  {isVerified ? (
-                    <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#17675F]" />
-                  ) : (
-                    <Mail className="mt-0.5 h-6 w-6 shrink-0 text-[#133A35]" />
-                  )}
-                  <div>
-                    <p className="font-heading text-2xl leading-none text-[#133A35]">
-                      {isVerified ? 'Email Terverifikasi' : 'Email Belum Diverifikasi'}
-                    </p>
-                    <p className="mt-1 text-xs font-bold text-[#4D4D46]">{user.email}</p>
-                  </div>
-                </div>
-                {!isVerified && (
-                  <button
-                    type="button"
-                    disabled={resendingVerif}
-                    onClick={handleResendVerification}
-                    className="sketch-btn rounded-xl bg-[#F6F3E9] px-4 py-2 text-xs font-extrabold disabled:opacity-60"
-                  >
-                    {resendingVerif ? 'Mengirim...' : 'Kirim Ulang Verifikasi'}
-                  </button>
-                )}
-              </div>
-
-              <div className="sketch-card space-y-3 rounded-2xl bg-white p-6">
-                <div className="flex items-center gap-2">
-                  <KeyRound className="h-5 w-5 text-[#17675F]" />
-                  <h2 className="font-heading text-3xl leading-none text-[#133A35]">Ubah Kata Sandi</h2>
-                </div>
-                {hasPasswordProvider ? (
-                  <form onSubmit={handleChangePassword} className="space-y-3">
-                    <div>
-                      <label className="mb-1 block text-xs font-extrabold">Kata Sandi Saat Ini</label>
-                      <div className="relative">
-                        <input
-                          type={showCurrentPw ? 'text' : 'password'}
-                          required
-                          value={currentPassword}
-                          onChange={(e) => setCurrentPassword(e.target.value)}
-                          autoComplete="current-password"
-                          className="sketch-input w-full rounded-xl px-3.5 py-2 pr-10 text-sm font-bold outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowCurrentPw((v) => !v)}
-                          aria-label="Tampilkan sandi saat ini"
-                          className="absolute top-2.5 right-3 text-[#4D4D46]"
-                        >
-                          {showCurrentPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="mb-1 block text-xs font-extrabold">Kata Sandi Baru</label>
-                        <div className="relative">
-                          <input
-                            type={showNewPw ? 'text' : 'password'}
-                            required
-                            minLength={6}
-                            value={newPassword}
-                            onChange={(e) => setNewPassword(e.target.value)}
-                            autoComplete="new-password"
-                            className="sketch-input w-full rounded-xl px-3.5 py-2 pr-10 text-sm font-bold outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowNewPw((v) => !v)}
-                            aria-label="Tampilkan sandi baru"
-                            className="absolute top-2.5 right-3 text-[#4D4D46]"
-                          >
-                            {showNewPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                          </button>
-                        </div>
-                        {newPassword && (
-                          <div className="mt-2 space-y-1">
-                            <div className="h-2 w-full overflow-hidden rounded-full border border-[#287A70]/18 bg-white">
-                              <div
-                                className="h-full transition-all"
-                                style={{
-                                  width: `${(pwStrength.score / 4) * 100}%`,
-                                  backgroundColor: pwStrength.color,
-                                }}
-                              />
-                            </div>
-                            <p className="text-[11px] font-bold text-[#4D4D46]">
-                              Kekuatan sandi: <span className="text-[#133A35]">{pwStrength.label}</span>
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-extrabold">Konfirmasi Sandi Baru</label>
-                        <input
-                          type={showNewPw ? 'text' : 'password'}
-                          required
-                          minLength={6}
-                          value={confirmNewPassword}
-                          onChange={(e) => setConfirmNewPassword(e.target.value)}
-                          autoComplete="new-password"
-                          className="sketch-input w-full rounded-xl px-3.5 py-2 text-sm font-bold outline-none"
-                        />
-                        {confirmNewPassword && confirmNewPassword !== newPassword && (
-                          <p className="mt-1 text-[11px] font-bold text-[#B81D3B]">
-                            Konfirmasi kata sandi belum cocok.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={changingPass}
-                      className="sketch-btn rounded-xl bg-[#F6F3E9] px-5 py-2 text-xs font-extrabold disabled:opacity-60"
-                    >
-                      {changingPass ? 'Memperbarui...' : 'Perbarui Kata Sandi'}
-                    </button>
-                  </form>
-                ) : (
-                  <p className="text-xs font-bold leading-relaxed text-[#4D4D46]">
-                    Akun ini masuk menggunakan Google Sign-In, jadi pengelolaan kata sandi dilakukan langsung melalui keamanan akun Google milikmu.
-                  </p>
-                )}
-              </div>
-
-              <div className="sketch-card space-y-3 rounded-2xl bg-[#E8F6F3] p-5">
-                <div className="flex items-start gap-2.5">
-                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#007365]" />
-                  <div>
-                    <h2 className="font-heading text-2xl leading-none text-[#133A35]">Informasi Sesi Login</h2>
-                    <p className="mt-1 text-xs font-bold text-[#4D4D46]">
-                      Terakhir aktif: {user.lastLoginAt ? formatDateTimeId(user.lastLoginAt) : 'Sesi aktif saat ini'}. Token login diverifikasi aman oleh server pada setiap permintaan.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={revokingSessions}
-                    onClick={handleRevokeSessions}
-                    className="sketch-btn rounded-xl bg-white px-4 py-2 text-xs font-extrabold disabled:opacity-60"
-                  >
-                    {revokingSessions ? 'Memproses...' : 'Akhiri Sesi Perangkat Lain'}
-                  </button>
-                  {onLogout && (
-                    <button
-                      type="button"
-                      onClick={() => setLogoutConfirmOpen(true)}
-                      className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#FDE8EC] px-4 py-2 text-xs font-extrabold text-[#B81D3B]"
-                    >
-                      <LogOut className="h-4 w-4" /> Keluar
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
+          {activeChapter === 'personalization' && (
+            <PersonalizationSection
+              appPrefs={appPrefs}
+              setAppPrefs={setAppPrefs}
+              savingPrefs={savingPrefs}
+              onSavePreferences={(nextApp) =>
+                void handleSavePreferences(notifPrefs, nextApp ?? appPrefs, 'Preferensi personalisasi disimpan.')
+              }
+            />
           )}
 
-          {/* C. NOTIFIKASI */}
-          {section === 'notifications' && (
-            <div className="sketch-card space-y-4 rounded-2xl bg-white p-6">
-              <div>
-                <h2 className="font-heading text-3xl leading-none text-[#133A35]">Preferensi Notifikasi</h2>
-                <p className="mt-1 text-xs font-bold text-[#4D4D46]">
-                  Pengaturan ini tersimpan di database dan menentukan notifikasi baru yang dikirim ke akunmu.
-                </p>
-              </div>
-              <div className="divide-y-2 divide-[#287A70]/12/10">
-                {[
-                  { key: 'requests' as const, label: 'Permintaan Masuk', desc: 'Saat seseorang meminta barang yang kamu tawarkan.' },
-                  { key: 'approvals' as const, label: 'Persetujuan & Konfirmasi', desc: 'Saat permintaan disetujui atau butuh konfirmasi ulang.' },
-                  { key: 'messages' as const, label: 'Pesan Baru', desc: 'Saat ada balasan obrolan dari pemilik atau pemohon.' },
-                  { key: 'statusUpdates' as const, label: 'Pembaruan Status', desc: 'Saat status barang, serah-terima, atau pemanfaatan berubah.' },
-                  { key: 'reminders' as const, label: 'Pengingat', desc: 'Pengingat lembut untuk konfirmasi penerimaan & pemanfaatan.' },
-                  { key: 'systemInfo' as const, label: 'Info Sistem & Keamanan', desc: 'Pemberitahuan penting terkait akun dan kebijakan layanan.' },
-                ].map((item) => (
-                  <label key={item.key} className="flex cursor-pointer items-center justify-between gap-4 py-3">
-                    <div>
-                      <p className="text-sm font-extrabold text-[#133A35]">{item.label}</p>
-                      <p className="text-xs font-semibold text-[#4D4D46]">{item.desc}</p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={notifPrefs[item.key]}
-                      onChange={(e) => setNotifPrefs((p) => ({ ...p, [item.key]: e.target.checked }))}
-                      className="h-5 w-5 accent-[#17675F]"
-                    />
-                  </label>
-                ))}
-              </div>
-              <button
-                type="button"
-                disabled={savingPrefs}
-                onClick={() => handleSavePreferences(notifPrefs, appPrefs)}
-                className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-60"
-              >
-                <Save className="h-4 w-4" />
-                {savingPrefs ? 'Menyimpan...' : 'Simpan Pengaturan Notifikasi'}
-              </button>
-            </div>
+          {activeChapter === 'appearance' && (
+            <AppearanceStudioSection
+              appPrefs={appPrefs}
+              setAppPrefs={setAppPrefs}
+              savingPrefs={savingPrefs}
+              onReplayIntro={onReplayIntro}
+              onSaveThemeImmediately={(nextTheme) =>
+                void handleSavePreferences(
+                  notifPrefs,
+                  { ...appPrefs, theme: nextTheme },
+                  nextTheme === 'dark'
+                    ? 'Mode Gelap Deep Forest diterapkan.'
+                    : nextTheme === 'system'
+                      ? 'Tema mengikuti pengaturan sistem perangkatmu.'
+                      : 'Mode Terang Eco-Luminous diterapkan.',
+                )
+              }
+            />
           )}
 
-          {/* D. PREFERENSI APLIKASI */}
-          {section === 'preferences' && (
-            <div className="sketch-card space-y-5 rounded-2xl bg-white p-6">
-              <h2 className="font-heading text-3xl leading-none text-[#133A35]">Preferensi Aplikasi</h2>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-extrabold">Bahasa Utama</label>
-                  <select
-                    value={appPrefs.language}
-                    onChange={(e) =>
-                      setAppPrefs((p) => ({ ...p, language: e.target.value as 'id' | 'en' }))
-                    }
-                    className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-bold outline-none"
-                  >
-                    <option value="id">Bahasa Indonesia (Bawaan)</option>
-                    <option value="en">English (Label dasar)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-extrabold">Wilayah Favorit Pencarian</label>
-                  <select
-                    value={appPrefs.preferredLocation}
-                    onChange={(e) =>
-                      setAppPrefs((p) => ({
-                        ...p,
-                        preferredLocation: e.target.value,
-                      }))
-                    }
-                    className="sketch-input w-full rounded-xl bg-white px-3 py-2 text-sm font-bold outline-none"
-                  >
-                    <optgroup label="Cakupan Pulau & Provinsi">
-                      {LOCATION_FILTER_OPTIONS.map((loc) => (
-                        <option key={loc.value} value={loc.value}>
-                          {loc.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="Kota Utama Kalimantan">
-                      {LOCATION_OPTIONS.map((loc) => (
-                        <option key={loc.value} value={loc.value}>
-                          {loc.fullLabel}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-2 text-xs font-extrabold">Tema Tampilan</p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {[
-                    { value: 'light' as const, label: 'Mode Terang (Scrapbook)', icon: Sun },
-                    { value: 'dark' as const, label: 'Mode Gelap Nyaman', icon: Moon },
-                  ].map((opt) => {
-                    const Icon = opt.icon;
-                    const active = appPrefs.theme === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setAppPrefs((p) => ({ ...p, theme: opt.value }))}
-                        className={`sketch-btn flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold ${
-                          active ? 'bg-[#F6F3E9] text-[#133A35]' : 'bg-white text-[#133A35]'
-                        }`}
-                      >
-                        <Icon className="h-4 w-4" />
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-2 text-xs font-extrabold">Kategori Favorit</p>
-                <div className="flex flex-wrap gap-2">
-                  {(['ITEMS', 'FOOD', 'SERVICE'] as const).map((cat) => {
-                    const checked = appPrefs.preferredCategories.includes(cat);
-                    return (
-                      <label
-                        key={cat}
-                        className={`sketch-btn inline-flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-extrabold ${
-                          checked ? 'bg-[#E8F6F3]' : 'bg-white'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) => {
-                            const next = e.target.checked
-                              ? Array.from(new Set([...appPrefs.preferredCategories, cat]))
-                              : appPrefs.preferredCategories.filter((x) => x !== cat);
-                            if (next.length === 0) return;
-                            setAppPrefs((p) => ({ ...p, preferredCategories: next }));
-                          }}
-                          className="accent-[#17675F]"
-                        />
-                        {cat}
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <p className="mb-2 text-xs font-extrabold">Privasi Profil Publik</p>
-                <div className="space-y-2">
-                  {[
-                    { value: 'public' as const, label: 'Publik', desc: 'Nama, username, bio, dan kota dapat dilihat komunitas.' },
-                    { value: 'community' as const, label: 'Terbatas Komunitas', desc: 'Nama dan kota terlihat, username & bio disembunyikan.' },
-                    { value: 'private' as const, label: 'Privat', desc: 'Identitas ditampilkan ringkas sebagai Pengguna SECOND LIFE.' },
-                  ].map((opt) => (
-                    <label
-                      key={opt.value}
-                      className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#287A70]/15/20 bg-[#E8F6F3]/25 p-3"
-                    >
-                      <input
-                        type="radio"
-                        name="privacy"
-                        checked={appPrefs.profilePrivacy === opt.value}
-                        onChange={() => setAppPrefs((p) => ({ ...p, profilePrivacy: opt.value }))}
-                        className="mt-0.5 accent-[#17675F]"
-                      />
-                      <div>
-                        <p className="text-xs font-extrabold text-[#133A35]">{opt.label}</p>
-                        <p className="text-[11px] font-semibold text-[#4D4D46]">{opt.desc}</p>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={savingPrefs}
-                onClick={() => handleSavePreferences(notifPrefs, appPrefs)}
-                className="sketch-btn inline-flex items-center gap-2 rounded-xl bg-[#17675F] px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-60"
-              >
-                <Save className="h-4 w-4" />
-                {savingPrefs ? 'Menyimpan...' : 'Simpan Preferensi'}
-              </button>
-            </div>
+          {activeChapter === 'notifications' && (
+            <NotificationsSection
+              notifPrefs={notifPrefs}
+              setNotifPrefs={setNotifPrefs}
+              savingPrefs={savingPrefs}
+              onSavePreferences={(nextNotif) =>
+                void handleSavePreferences(
+                  nextNotif ?? notifPrefs,
+                  appPrefs,
+                  'Preferensi sinyal notifikasi disimpan.',
+                )
+              }
+            />
           )}
 
-          {/* E. BANTUAN & INFORMASI */}
-          {section === 'help' && (
-            <div className="space-y-5">
-              <div className="sketch-card space-y-3 rounded-2xl bg-white p-6">
-                <h2 className="font-heading text-3xl leading-none text-[#133A35]">Pusat Bantuan &amp; FAQ</h2>
-                <div className="space-y-2">
-                  {FAQ_ITEMS.map((item, idx) => (
-                    <div key={item.q} className="overflow-hidden rounded-xl border border-[#287A70]/15">
-                      <button
-                        type="button"
-                        onClick={() => setOpenFaq((prev) => (prev === idx ? null : idx))}
-                        className="flex w-full items-center justify-between gap-2 bg-[#E8F6F3]/55 px-4 py-3 text-left text-xs font-extrabold text-[#133A35]"
-                      >
-                        <span>{item.q}</span>
-                        {openFaq === idx ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
-                      </button>
-                      {openFaq === idx && (
-                        <div className="bg-white px-4 py-3 text-xs font-semibold leading-relaxed text-[#4D4D46]">
-                          {item.a}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setInfoModal('privacy')}
-                    className="sketch-btn rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold"
-                  >
-                    Kebijakan Privasi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setInfoModal('terms')}
-                    className="sketch-btn rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold"
-                  >
-                    Syarat &amp; Ketentuan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setInfoModal('about')}
-                    className="sketch-btn rounded-xl bg-[#F6F3E9] px-3.5 py-2 text-xs font-extrabold"
-                  >
-                    Tentang SECOND LIFE (v1.0.0)
-                  </button>
-                </div>
-              </div>
-
-              <form onSubmit={handleSendContact} className="sketch-card space-y-3 rounded-2xl bg-white p-6">
-                <h2 className="font-heading text-3xl leading-none text-[#133A35]">Hubungi Tim SECOND LIFE</h2>
-                <p className="text-xs font-semibold text-[#4D4D46]">
-                  Pesanmu tersimpan langsung di database untuk ditinjau tim pengelola.
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <input
-                    required
-                    placeholder="Nama"
-                    value={contactForm.name}
-                    onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
-                    className="sketch-input rounded-xl px-3 py-2 text-sm font-bold outline-none"
-                  />
-                  <input
-                    required
-                    type="email"
-                    placeholder="Email"
-                    value={contactForm.email}
-                    onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
-                    className="sketch-input rounded-xl px-3 py-2 text-sm font-bold outline-none"
-                  />
-                </div>
-                <textarea
-                  required
-                  minLength={10}
-                  rows={3}
-                  placeholder="Tulis pertanyaan, masukan, atau kendala yang kamu alami..."
-                  value={contactForm.message}
-                  onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
-                  className="sketch-input w-full rounded-xl p-3 text-sm font-semibold outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={sendingContact}
-                  className="sketch-btn rounded-xl bg-[#17675F] px-5 py-2 text-xs font-extrabold text-white disabled:opacity-60"
-                >
-                  {sendingContact ? 'Mengirim...' : 'Kirim Pesan'}
-                </button>
-              </form>
-            </div>
+          {activeChapter === 'security' && (
+            <SecurityPrivacySection
+              user={user}
+              appPrefs={appPrefs}
+              setAppPrefs={setAppPrefs}
+              savingPrefs={savingPrefs}
+              onSavePrivacy={(nextPrivacy) =>
+                void handleSavePreferences(
+                  notifPrefs,
+                  { ...appPrefs, profilePrivacy: nextPrivacy },
+                  'Privasi profil publik diperbarui.',
+                )
+              }
+              isVerified={isVerified}
+              hasPasswordProvider={hasPasswordProvider}
+              resendingVerif={resendingVerif}
+              onResendVerification={() => void handleResendVerification()}
+              currentPassword={currentPassword}
+              setCurrentPassword={setCurrentPassword}
+              newPassword={newPassword}
+              setNewPassword={setNewPassword}
+              confirmNewPassword={confirmNewPassword}
+              setConfirmNewPassword={setConfirmNewPassword}
+              changingPass={changingPass}
+              onChangePassword={handleChangePassword}
+              revokingSessions={revokingSessions}
+              onRevokeSessions={handleRevokeSessions}
+              dateFormat={dateFormat}
+              language={appPrefs.language}
+            />
           )}
 
-          {/* F. PENGELOLAAN AKUN */}
-          {section === 'account' && (
-            <div className="space-y-5">
-              <div className="sketch-card flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-6">
-                <div>
-                  <h2 className="font-heading text-3xl leading-none text-[#133A35]">Keluar dari Akun</h2>
-                  <p className="mt-1 text-xs font-bold text-[#4D4D46]">
-                    Akhiri sesi login di perangkat ini. Data barang dan riwayatmu tetap tersimpan aman.
-                  </p>
-                </div>
-                {onLogout && (
-                  <button
-                    type="button"
-                    onClick={() => setLogoutConfirmOpen(true)}
-                    className="sketch-btn inline-flex items-center gap-1.5 rounded-xl bg-[#F6F3E9] px-4 py-2 text-xs font-extrabold"
-                  >
-                    <LogOut className="h-4 w-4" /> Keluar
-                  </button>
-                )}
-              </div>
-
-              <div className="sketch-card space-y-4 rounded-2xl bg-[#FDE8EC] p-6">
-                <div className="flex items-start gap-2.5">
-                  <Trash2 className="mt-0.5 h-5 w-5 shrink-0 text-[#B81D3B]" />
-                  <div>
-                    <h2 className="font-heading text-3xl leading-none text-[#B81D3B]">
-                      Pengajuan Penghapusan Akun
-                    </h2>
-                    <p className="mt-1 text-xs font-bold text-[#B81D3B]/90">
-                      Jika disetujui admin, akun akan dinonaktifkan dan listing aktifmu tidak lagi ditampilkan. Pengajuan masih bisa dibatalkan selama berstatus Menunggu.
-                    </p>
-                  </div>
-                </div>
-
-                {deletionRequest && deletionRequest.status === 'pending' ? (
-                  <div className="space-y-3 rounded-xl border border-[#287A70]/15 bg-white p-4">
-                    <p className="text-xs font-extrabold text-[#133A35]">
-                      Status: Menunggu Peninjauan Admin
-                    </p>
-                    <p className="text-xs font-semibold text-[#4D4D46]">
-                      Alasan: {deletionRequest.reason}
-                    </p>
-                    <button
-                      type="button"
-                      disabled={deletionBusy}
-                      onClick={handleCancelDeletion}
-                      className="sketch-btn rounded-xl bg-[#E8F6F3] px-4 py-2 text-xs font-extrabold disabled:opacity-60"
-                    >
-                      {deletionBusy ? 'Membatalkan...' : 'Batalkan Pengajuan'}
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setDeletionModalOpen(true)}
-                    className="sketch-btn rounded-xl bg-[#D12C4A] px-4 py-2 text-xs font-extrabold text-white"
-                  >
-                    Ajukan Penghapusan Akun
-                  </button>
-                )}
-              </div>
-            </div>
+          {activeChapter === 'location' && (
+            <LocationChapterSection
+              session={session}
+              profileForm={profileForm}
+              setProfileForm={setProfileForm}
+              savingProfile={savingProfile}
+              onSaveLocationProfile={handleSaveProfile}
+              onNotify={onNotify}
+              dateFormat={dateFormat}
+              language={appPrefs.language}
+            />
           )}
-        </div>
-      </div>
+
+          {activeChapter === 'accessibility' && (
+            <AccessibilityHelpSection
+              appPrefs={appPrefs}
+              setAppPrefs={setAppPrefs}
+              savingPrefs={savingPrefs}
+              onSaveAccessibility={(nextApp) =>
+                void handleSavePreferences(notifPrefs, nextApp, 'Pengaturan aksesibilitas diterapkan.')
+              }
+              contactForm={contactForm}
+              setContactForm={setContactForm}
+              sendingContact={sendingContact}
+              onSendContact={handleSendContact}
+              onOpenInfoModal={(kind) => setInfoModal(kind)}
+            />
+          )}
+
+          {activeChapter === 'account' && (
+            <AccountManagementSection
+              onLogout={onLogout}
+              onOpenLogoutModal={() => setLogoutConfirmOpen(true)}
+              deletionRequest={deletionRequest}
+              deletionBusy={deletionBusy}
+              onOpenDeletionModal={() => setDeletionModalOpen(true)}
+              onCancelDeletion={() => void handleCancelDeletion()}
+              onOpenInfoModal={(kind) => setInfoModal(kind)}
+              dateFormat={dateFormat}
+              language={appPrefs.language}
+            />
+          )}
+
+          <ChapterPager currentId={activeChapter} onSelect={handleSelectChapter} />
+        </motion.div>
+      </AnimatePresence>
 
       {/* Modal Konfirmasi Logout */}
       {logoutConfirmOpen && onLogout && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#133A35]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
-          <div className="sketch-card w-full max-w-sm space-y-4 rounded-2xl bg-white p-5">
-            <h3 className="font-heading text-3xl text-[#133A35]">Yakin ingin keluar?</h3>
-            <p className="text-xs font-semibold text-[#4D4D46]">
-              Kamu perlu masuk kembali nanti untuk mengelola barang, pesan, dan permintaanmu.
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm space-y-4 rounded-[24px] border border-[#064E3B]/15 bg-white p-6 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]">
+            <h3 className="font-serif-editorial text-2xl font-semibold text-[#064E3B] dark:text-[#ECFDF5]">
+              Yakin ingin keluar?
+            </h3>
+            <p className="text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
+              Kamu perlu masuk kembali nanti untuk mengelola material, pesan komunitas, dan permintaanmu.
             </p>
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setLogoutConfirmOpen(false)}
-                className="sketch-btn rounded-xl bg-white px-4 py-2 text-xs font-extrabold"
+                className="rounded-full border border-[#064E3B]/20 px-4 py-2 text-xs font-semibold text-[#172B25] dark:border-[#A7F3D0]/20 dark:text-[#EAF4F1]"
               >
                 Batal
               </button>
@@ -1301,7 +745,7 @@ export function ActivitySettingsView({
                   setLogoutConfirmOpen(false);
                   await onLogout();
                 }}
-                className="sketch-btn rounded-xl bg-[#D12C4A] px-4 py-2 text-xs font-extrabold text-white"
+                className="rounded-full bg-[#D12C4A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#A11D38]"
               >
                 Ya, Keluar
               </button>
@@ -1312,10 +756,16 @@ export function ActivitySettingsView({
 
       {/* Modal Konfirmasi Hapus Akun */}
       {deletionModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#133A35]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
-          <div className="sketch-card w-full max-w-md space-y-4 rounded-2xl bg-white p-5">
-            <h3 className="font-heading text-3xl text-[#B81D3B]">Konfirmasi Pengajuan Hapus Akun</h3>
-            <p className="text-xs font-bold text-[#4D4D46]">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-[24px] border border-[#D12C4A]/25 bg-white p-6 dark:border-[#D12C4A]/35 dark:bg-[#0E2720]">
+            <h3 className="font-serif-editorial text-2xl font-semibold text-[#A11D38] dark:text-[#FECDD3]">
+              Konfirmasi Pengajuan Hapus Akun
+            </h3>
+            <p className="text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
               Tindakan ini akan mengirim permintaan penonaktifan akun ke admin SECOND LIFE. Kamu masih dapat membatalkannya selama belum diproses.
             </p>
             <textarea
@@ -1324,13 +774,13 @@ export function ActivitySettingsView({
               value={deletionReason}
               onChange={(e) => setDeletionReason(e.target.value)}
               placeholder="Tulis alasan singkat (minimal 5 karakter)..."
-              className="sketch-input w-full rounded-xl p-3 text-sm font-semibold outline-none"
+              className="w-full rounded-xl border border-[#064E3B]/18 bg-[#F8FAF8] p-3 text-sm font-medium outline-none focus:border-[#047857] dark:border-[#A7F3D0]/20 dark:bg-[#112C24]"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeletionModalOpen(false)}
-                className="sketch-btn rounded-xl bg-white px-4 py-2 text-xs font-extrabold"
+                className="rounded-full border border-[#064E3B]/20 px-4 py-2 text-xs font-semibold text-[#172B25] dark:border-[#A7F3D0]/20 dark:text-[#EAF4F1]"
               >
                 Batal
               </button>
@@ -1338,7 +788,7 @@ export function ActivitySettingsView({
                 type="button"
                 disabled={deletionBusy || deletionReason.trim().length < 5}
                 onClick={handleSubmitDeletion}
-                className="sketch-btn rounded-xl bg-[#D12C4A] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-50"
+                className="rounded-full bg-[#D12C4A] px-5 py-2 text-xs font-semibold text-white hover:bg-[#A11D38] disabled:opacity-50"
               >
                 {deletionBusy ? 'Mengirim...' : 'Kirim Pengajuan'}
               </button>
@@ -1349,27 +799,31 @@ export function ActivitySettingsView({
 
       {/* Modal Informasi Kebijakan / Syarat / Tentang */}
       {infoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#133A35]/45 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true">
-          <div className="sketch-card w-full max-w-lg space-y-3 rounded-2xl bg-white p-6">
-            <h3 className="font-heading text-3xl text-[#133A35]">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#022C22]/55 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-lg space-y-4 rounded-[24px] border border-[#064E3B]/15 bg-white p-6 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]">
+            <h3 className="font-serif-editorial text-2xl font-semibold text-[#064E3B] dark:text-[#ECFDF5]">
               {infoModal === 'privacy'
                 ? 'Kebijakan Privasi'
                 : infoModal === 'terms'
                   ? 'Syarat & Ketentuan'
                   : 'Tentang SECOND LIFE'}
             </h3>
-            <p className="text-xs font-semibold leading-relaxed text-[#4D4D46]">
+            <p className="text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
               {infoModal === 'privacy'
-                ? 'SECOND LIFE menjaga kerahasiaan email dan nomor teleponmu. Kontak pribadi hanya dibuka setelah kedua pihak menyetujui permintaan. Kamu dapat mengatur visibilitas profil publik pada tab Preferensi.'
+                ? 'SECOND LIFE menjaga kerahasiaan email, nomor telepon, dan koordinat perangkatmu. Kontak pribadi hanya dibuka setelah kedua pihak menyetujui permintaan. Kamu dapat mengatur visibilitas profil publik pada Bab 05 — Privacy & Security.'
                 : infoModal === 'terms'
-                  ? 'Pengguna wajib membagikan informasi barang, makanan, atau jasa secara jujur, aman, dan berlokasi di Samarinda atau Balikpapan. Makanan layak konsumsi harus dipisahkan jelas dari bahan kompos/organik.'
-                  : 'SECOND LIFE v1.0.0 adalah platform komunitas penyelamatan barang, bahan, makanan berlebih, dan jasa perbaikan untuk wilayah Samarinda & Balikpapan, dikembangkan untuk Tech League 2026.'}
+                  ? 'Pengguna wajib membagikan informasi barang, bahan pangan, atau jasa secara jujur, aman, dan berlokasi di Kalimantan (5 provinsi, 56 kabupaten/kota). Makanan layak konsumsi harus dipisahkan jelas dari bahan kompos/organik.'
+                  : 'SECOND LIFE v1.0.0 adalah platform komunitas penyelamatan material tekstil, bahan organik, pangan berlebih, dan jasa perbaikan untuk ekosistem Kalimantan.'}
             </p>
             <div className="flex justify-end pt-2">
               <button
                 type="button"
                 onClick={() => setInfoModal(null)}
-                className="sketch-btn rounded-xl bg-[#F6F3E9] px-4 py-2 text-xs font-extrabold"
+                className="rounded-full bg-[#F6F3E9] px-5 py-2 text-xs font-semibold text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]"
               >
                 Tutup
               </button>

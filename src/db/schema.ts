@@ -39,6 +39,10 @@ export const users = pgTable('users', {
       statusUpdates: boolean;
       reminders: boolean;
       systemInfo: boolean;
+      materialRecommendations?: boolean;
+      newSupplier?: boolean;
+      stockUpdates?: boolean;
+      aiRecommendations?: boolean;
     }>()
     .notNull()
     .default({
@@ -48,25 +52,45 @@ export const users = pgTable('users', {
       statusUpdates: true,
       reminders: true,
       systemInfo: true,
+      materialRecommendations: true,
+      newSupplier: true,
+      stockUpdates: true,
+      aiRecommendations: true,
     }),
   appPrefs: jsonb('app_prefs')
     .$type<{
       language: 'id' | 'en';
-      theme: 'light' | 'dark';
+      theme: 'light' | 'dark' | 'system';
+      dateFormat?: 'id_long' | 'numeric' | 'iso';
+      interfaceDensity?: 'comfortable' | 'compact';
       preferredCategories: string[];
       preferredLocation: string;
       preferredProvinceId?: string;
       preferredRegencyId?: string;
       preferredDistrictId?: string;
       profilePrivacy: 'public' | 'community' | 'private';
+      accessibility?: {
+        reducedMotion?: boolean;
+        highContrast?: boolean;
+        largeText?: boolean;
+        strongFocus?: boolean;
+      };
     }>()
     .notNull()
     .default({
       language: 'id',
       theme: 'light',
+      dateFormat: 'id_long',
+      interfaceDensity: 'comfortable',
       preferredCategories: ['ITEMS', 'FOOD', 'SERVICE'],
       preferredLocation: 'samarinda',
       profilePrivacy: 'public',
+      accessibility: {
+        reducedMotion: false,
+        highContrast: false,
+        largeText: false,
+        strongFocus: false,
+      },
     }),
   lastLoginAt: timestamp('last_login_at'),
   isDemo: boolean('is_demo').notNull().default(false),

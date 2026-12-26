@@ -35,6 +35,7 @@ import {
   type ParameterScoreDetail,
 } from '../shared/compatibilityEngine.ts';
 import { ImageWithFallback } from './ImageWithFallback.tsx';
+import { SecondLifeInlineLoader } from './SecondLifeLoader.tsx';
 
 interface CompatibilityScoreViewProps {
   session: SessionConfig | null;
@@ -86,7 +87,7 @@ function ScoreRing({
             cy="32"
             r={norm}
             fill="none"
-            stroke="#DDF1EA"
+            stroke="#D1FAE5"
             strokeWidth={stroke}
           />
           <circle
@@ -103,7 +104,7 @@ function ScoreRing({
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-mono text-lg font-bold leading-none text-[#17675F] tabular-nums">
+          <span className="font-mono text-lg font-bold leading-none text-[#064E3B] tabular-nums">
             {clamped}%
           </span>
         </div>
@@ -131,31 +132,31 @@ function BreakdownRow({
   const barColor = isMissing
     ? '#B9C8C4'
     : detail.score! >= 85
-      ? '#17675F'
+      ? '#064E3B'
       : detail.score! >= 65
-        ? '#287A70'
+        ? '#047857'
         : detail.score! >= 45
-          ? '#9E8135'
-          : '#A45A6E';
+          ? '#D97706'
+          : '#D12C4A';
 
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="font-semibold text-[#133A35]">
+        <span className="font-semibold text-[#172B25]">
           {label}{' '}
-          <span className="font-normal text-[#5B726D]">({weightPct}%)</span>
+          <span className="font-normal text-[#3F5951]">({weightPct}%)</span>
         </span>
         {isMissing ? (
           <span className="text-[11px] font-semibold text-[#7A6329]">
             Data belum tersedia
           </span>
         ) : (
-          <span className="font-mono text-[11px] font-bold text-[#17675F] tabular-nums">
+          <span className="font-mono text-[11px] font-bold text-[#064E3B] tabular-nums">
             {detail.score}%
           </span>
         )}
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-[#E8F6F3]">
+      <div className="h-2 w-full overflow-hidden rounded-full bg-[#ECFDF5]">
         <div
           className="h-full rounded-full transition-all duration-500 ease-out"
           style={{
@@ -164,7 +165,7 @@ function BreakdownRow({
           }}
         />
       </div>
-      <p className="text-[11px] leading-snug text-[#4B635E]">
+      <p className="text-[11px] leading-snug text-[#3F5951]">
         {detail.explanation}
       </p>
     </div>
@@ -350,26 +351,26 @@ export function CompatibilityScoreView({
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8 pb-10 sl-page-enter sm:space-y-10">
       {/* Luxury Eco-Tech Hero Banner */}
-      <section className="relative overflow-hidden rounded-[28px] border border-[#287A70]/15 bg-gradient-to-br from-[#E8F6F3] via-white to-[#F6F3E9] p-6 shadow-[0_18px_48px_rgba(23,103,95,0.08)] sm:rounded-[32px] sm:p-9">
+      <section className="sl-bento-card relative overflow-hidden rounded-[28px] border border-[#064E3B]/12 bg-gradient-to-br from-[#ECFDF5] via-[#F8FAF8] to-[#D1FAE5]/40 p-6 shadow-[0_18px_48px_rgba(6,78,59,0.08)] sm:rounded-[32px] sm:p-9">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -right-16 h-64 w-64 rounded-full bg-[#A5DCD0]/30 blur-3xl"
+          className="pointer-events-none absolute -top-20 -right-16 h-64 w-64 rounded-full bg-[#6EE7B7]/30 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-[#D9AEBB]/20 blur-3xl"
+          className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-[#A7F3D0]/25 blur-3xl"
         />
 
         <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl space-y-3">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#287A70] uppercase">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.14em] text-[#047857] uppercase">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               AI Compatibility Score
             </p>
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-[#17675F] sm:text-4xl [text-wrap:balance]">
+            <h1 className="font-heading text-2xl font-bold tracking-tight text-[#064E3B] sm:text-4xl [text-wrap:balance]">
               Find Your Material Match
             </h1>
-            <p className="text-sm font-medium leading-relaxed text-[#4B635E] sm:text-[15px]">
+            <p className="text-sm font-medium leading-relaxed text-[#3F5951] sm:text-[15px]">
               Temukan material yang sesuai dengan kebutuhan produksi bisnis kamu melalui pencocokan cerdas Second Life AI.
             </p>
           </div>
@@ -383,12 +384,12 @@ export function CompatibilityScoreView({
             ].map((w) => (
               <div
                 key={w.label}
-                className="rounded-2xl border border-[#287A70]/12 bg-white/85 px-3.5 py-2.5 text-center backdrop-blur-sm"
+                className="rounded-2xl border border-[#064E3B]/12 bg-white/90 px-3.5 py-2.5 text-center backdrop-blur-sm"
               >
-                <p className="font-mono text-base font-bold text-[#17675F] tabular-nums">
+                <p className="font-mono text-base font-bold text-[#064E3B] tabular-nums">
                   {w.weight}%
                 </p>
-                <p className="text-[10px] font-semibold text-[#4B635E] whitespace-nowrap">
+                <p className="text-[10px] font-semibold text-[#3F5951] whitespace-nowrap">
                   {w.label}
                 </p>
               </div>
@@ -401,21 +402,21 @@ export function CompatibilityScoreView({
       <div className="grid gap-6 lg:grid-cols-12">
         <form
           onSubmit={handleSubmit}
-          className="space-y-5 rounded-[26px] border border-[#287A70]/14 bg-white/94 p-5 shadow-[0_14px_38px_rgba(23,103,95,0.06)] backdrop-blur-md sm:p-7 lg:col-span-8"
+          className="sl-bento-card space-y-5 rounded-[26px] border border-[#064E3B]/12 bg-white/95 p-5 shadow-[0_14px_38px_rgba(6,78,59,0.06)] backdrop-blur-md sm:p-7 lg:col-span-8"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#287A70]/10 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#064E3B]/10 pb-4">
             <div>
-              <h2 className="font-heading text-lg font-bold text-[#17675F]">
+              <h2 className="font-heading text-lg font-bold text-[#064E3B]">
                 Spesifikasi Kebutuhan UMKM
               </h2>
-              <p className="text-xs text-[#4B635E]">
+              <p className="text-xs text-[#3F5951]">
                 Skor 0–100% dihitung secara objektif langsung dari data PostgreSQL Second Life.
               </p>
             </div>
             <button
               type="button"
               onClick={() => onOpenAgent(buildAgentPrompt())}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#E8F6F3] px-3.5 py-1.5 text-xs font-semibold text-[#17675F] transition-colors hover:bg-[#17675F] hover:text-white"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#ECFDF5] px-3.5 py-1.5 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#064E3B] hover:text-white"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               Tanya AI Agent
@@ -621,20 +622,20 @@ export function CompatibilityScoreView({
               type="button"
               onClick={handleSaveAsNeed}
               disabled={savingNeed}
-              className="inline-flex min-h-[46px] items-center gap-1.5 rounded-full border border-[#287A70]/22 bg-white px-5 py-2.5 text-xs font-semibold text-[#17675F] transition-colors hover:bg-[#E8F6F3] disabled:opacity-60"
+              className="inline-flex min-h-[46px] items-center gap-1.5 rounded-full border border-[#064E3B]/20 bg-white px-5 py-2.5 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#ECFDF5] disabled:opacity-60"
             >
-              <BookmarkPlus className="h-4 w-4 text-[#287A70]" aria-hidden="true" />
+              <BookmarkPlus className="h-4 w-4 text-[#047857]" aria-hidden="true" />
               {savingNeed ? 'Menyimpan...' : 'Simpan sebagai Kebutuhan'}
             </button>
           </div>
         </form>
 
         {/* Score Tiers & Methodology Panel */}
-        <aside className="flex flex-col justify-between gap-5 rounded-[26px] border border-[#287A70]/14 bg-gradient-to-b from-[#F4FAF8] to-[#F6F3E9] p-6 shadow-[0_12px_32px_rgba(23,103,95,0.05)] lg:col-span-4">
+        <aside className="sl-bento-card flex flex-col justify-between gap-5 rounded-[26px] border border-[#064E3B]/12 bg-gradient-to-b from-[#F8FAF8] to-[#ECFDF5]/60 p-6 shadow-[0_12px_32px_rgba(6,78,59,0.05)] lg:col-span-4">
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <Info className="h-4 w-4 text-[#287A70]" aria-hidden="true" />
-              <h3 className="font-heading text-sm font-bold text-[#17675F]">
+              <Info className="h-4 w-4 text-[#047857]" aria-hidden="true" />
+              <h3 className="font-heading text-sm font-bold text-[#064E3B]">
                 Kategori Compatibility Score
               </h3>
             </div>
@@ -645,13 +646,13 @@ export function CompatibilityScoreView({
                 return (
                   <div
                     key={tier.key}
-                    className="flex items-center justify-between gap-2 rounded-2xl border bg-white/85 px-3.5 py-2.5"
+                    className="flex items-center justify-between gap-2 rounded-2xl border bg-white/90 px-3.5 py-2.5"
                     style={{ borderColor: `${tier.borderColor}66` }}
                   >
                     <span className="text-xs font-bold" style={{ color: tier.color }}>
                       {tier.label}
                     </span>
-                    <span className="font-mono text-xs font-semibold text-[#133A35] tabular-nums">
+                    <span className="font-mono text-xs font-semibold text-[#172B25] tabular-nums">
                       {tier.min}–{max}%
                     </span>
                   </div>
@@ -660,11 +661,11 @@ export function CompatibilityScoreView({
             </div>
           </div>
 
-          <div className="space-y-2 rounded-2xl border border-[#287A70]/12 bg-white/80 p-4 text-xs leading-relaxed text-[#4B635E]">
-            <p className="font-semibold text-[#17675F]">Prinsip Transparansi</p>
+          <div className="space-y-2 rounded-2xl border border-[#064E3B]/10 bg-white/85 p-4 text-xs leading-relaxed text-[#3F5951]">
+            <p className="font-semibold text-[#064E3B]">Prinsip Transparansi</p>
             <p>
               Kuantitas dihitung dengan rumus{' '}
-              <span className="font-mono font-semibold text-[#17675F]">
+              <span className="font-mono font-semibold text-[#064E3B]">
                 MIN(Stok / Kebutuhan, 1) × 100
               </span>
               . Atribut yang kosong ditandai{' '}
@@ -679,16 +680,41 @@ export function CompatibilityScoreView({
 
       {/* Results Section */}
       {loading && (
-        <section className="flex flex-col items-center justify-center gap-3 rounded-[26px] border border-[#287A70]/14 bg-white/90 px-6 py-14 text-center shadow-sm">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#DDF1EA] text-[#17675F]">
-            <Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" />
+        <section className="space-y-4">
+          <div className="sl-bento-card rounded-[26px] border border-[#064E3B]/12 bg-white/95 p-6 shadow-sm">
+            <SecondLifeInlineLoader
+              variant="search"
+              messageOverride="Membandingkan jenis material, warna, kondisi fisik, dan stok nyata di database Second Life..."
+            />
           </div>
-          <h3 className="font-heading text-lg font-bold text-[#17675F]">
-            Menganalisis Ketersediaan Material...
-          </h3>
-          <p className="max-w-md text-xs text-[#4B635E]">
-            Membandingkan jenis material, kedekatan warna, kondisi fisik, dan ketersediaan stok nyata di database Second Life.
-          </p>
+          <div className="grid gap-4">
+            {[0, 1].map((idx) => (
+              <div
+                key={idx}
+                className="sl-bento-card grid gap-5 rounded-[26px] border border-[#064E3B]/10 bg-white p-5 sm:p-6 lg:grid-cols-12"
+              >
+                <div className="flex flex-col gap-4 sm:flex-row lg:col-span-5">
+                  <div className="sl-shimmer h-36 w-full shrink-0 rounded-2xl sm:w-36" />
+                  <div className="flex-1 space-y-2.5">
+                    <div className="sl-shimmer h-5 w-3/4 rounded-lg" />
+                    <div className="sl-shimmer h-3.5 w-1/2 rounded-lg" />
+                    <div className="grid grid-cols-2 gap-2 pt-2">
+                      <div className="sl-shimmer h-8 rounded-lg" />
+                      <div className="sl-shimmer h-8 rounded-lg" />
+                    </div>
+                  </div>
+                </div>
+                <div className="space-y-3 lg:col-span-5">
+                  <div className="sl-shimmer h-8 rounded-lg" />
+                  <div className="sl-shimmer h-8 rounded-lg" />
+                  <div className="sl-shimmer h-8 rounded-lg" />
+                </div>
+                <div className="flex items-center justify-center lg:col-span-2">
+                  <div className="sl-shimmer h-20 w-20 rounded-full" />
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 
@@ -696,21 +722,21 @@ export function CompatibilityScoreView({
         <section className="space-y-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <h2 className="font-heading text-xl font-bold tracking-tight text-[#17675F] sm:text-2xl">
+              <h2 className="font-heading text-xl font-bold tracking-tight text-[#064E3B] sm:text-2xl">
                 Your Best Material Matches
               </h2>
-              <p className="mt-0.5 text-xs font-medium text-[#4B635E] sm:text-sm">
+              <p className="mt-0.5 text-xs font-medium text-[#3F5951] sm:text-sm">
                 Berikut material yang paling sesuai dengan kebutuhan produksi kamu.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-2 text-xs font-semibold text-[#4B635E]">
+              <label className="flex items-center gap-2 text-xs font-semibold text-[#3F5951]">
                 <span>Urutkan:</span>
                 <select
                   value={sortBy}
                   onChange={(e) => handleSortChange(e.target.value as CompatibilitySortMode)}
-                  className="sketch-input min-h-[38px] rounded-xl bg-white px-3 text-xs font-semibold text-[#17675F] outline-none"
+                  className="sketch-input min-h-[38px] rounded-xl bg-white px-3 text-xs font-semibold text-[#064E3B] outline-none"
                 >
                   {SORT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -723,20 +749,20 @@ export function CompatibilityScoreView({
           </div>
 
           {/* Grounded AI Overview Banner */}
-          <div className="flex flex-col gap-3 rounded-[24px] border border-[#287A70]/16 bg-gradient-to-r from-[#E8F6F3] via-white to-[#F6F3E9] p-5 shadow-sm sm:flex-row sm:items-start">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#17675F] to-[#287A70] text-white">
+          <div className="flex flex-col gap-3 rounded-[24px] border border-[#064E3B]/14 bg-gradient-to-r from-[#ECFDF5] via-white to-[#F8FAF8] p-5 shadow-sm sm:flex-row sm:items-start">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#064E3B] to-[#047857] text-white">
               <Sparkles className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="font-heading text-xs font-bold tracking-wide text-[#17675F] uppercase">
+                <p className="font-heading text-xs font-bold tracking-wide text-[#064E3B] uppercase">
                   Ringkasan Second Life AI
                 </p>
-                <span className="text-[11px] font-medium text-[#287A70]">
+                <span className="text-[11px] font-medium text-[#047857]">
                   · {result.providerLabel} · {result.totalEvaluated} listing dievaluasi
                 </span>
               </div>
-              <p className="text-sm leading-relaxed text-[#133A35]">
+              <p className="text-sm leading-relaxed text-[#172B25]">
                 {result.aiOverview}
               </p>
             </div>
@@ -779,15 +805,15 @@ export function CompatibilityScoreView({
 
           {/* Match Cards OR Honest Empty Database State */}
           {result.matches.length === 0 ? (
-            <div className="flex flex-col items-center gap-4 rounded-[28px] border border-[#287A70]/14 bg-white/94 px-6 py-12 text-center shadow-sm">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E8F6F3] text-[#17675F]">
+            <div className="sl-bento-card flex flex-col items-center gap-4 rounded-[28px] border border-[#064E3B]/12 bg-white/95 px-6 py-12 text-center shadow-sm">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#064E3B]">
                 <Search className="h-7 w-7" aria-hidden="true" />
               </div>
               <div className="max-w-lg space-y-1.5">
-                <h3 className="font-heading text-lg font-bold text-[#17675F]">
+                <h3 className="font-heading text-lg font-bold text-[#064E3B]">
                   Belum ada material aktif di database untuk dicocokkan
                 </h3>
-                <p className="text-sm leading-relaxed text-[#4B635E]">
+                <p className="text-sm leading-relaxed text-[#3F5951]">
                   Sistem tidak menampilkan produk atau skor fiktif. Tambahkan listing material pertamamu, simpan kebutuhan ini agar langsung dicocokkan saat stok masuk, atau diskusikan alternatif bersama Second Life AI Agent.
                 </p>
               </div>
@@ -795,7 +821,7 @@ export function CompatibilityScoreView({
                 <button
                   type="button"
                   onClick={onOpenMaterials}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:brightness-105"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:brightness-105"
                 >
                   <PlusCircle className="h-4 w-4" aria-hidden="true" />
                   Tambah Material
@@ -804,7 +830,7 @@ export function CompatibilityScoreView({
                   type="button"
                   onClick={handleSaveAsNeed}
                   disabled={savingNeed}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#287A70]/22 bg-[#E8F6F3] px-5 py-2.5 text-xs font-semibold text-[#17675F] hover:bg-[#DDF1EA]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#064E3B]/20 bg-[#ECFDF5] px-5 py-2.5 text-xs font-semibold text-[#064E3B] hover:bg-[#D1FAE5]"
                 >
                   <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
                   Simpan sebagai Kebutuhan
@@ -812,9 +838,9 @@ export function CompatibilityScoreView({
                 <button
                   type="button"
                   onClick={() => onOpenAgent(buildAgentPrompt())}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#287A70]/20 bg-white px-5 py-2.5 text-xs font-semibold text-[#17675F] hover:bg-[#F6F3E9]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#064E3B]/18 bg-white px-5 py-2.5 text-xs font-semibold text-[#064E3B] hover:bg-[#F8FAF8]"
                 >
-                  <Sparkles className="h-4 w-4 text-[#287A70]" aria-hidden="true" />
+                  <Sparkles className="h-4 w-4 text-[#047857]" aria-hidden="true" />
                   Tanya AI Agent
                 </button>
               </div>
@@ -824,12 +850,12 @@ export function CompatibilityScoreView({
               {result.matches.map((match) => (
                 <article
                   key={match.materialId}
-                  className="overflow-hidden rounded-[26px] border border-[#287A70]/14 bg-white/95 shadow-[0_12px_34px_rgba(23,103,95,0.06)] transition-all duration-200 hover:border-[#287A70]/35 hover:shadow-[0_18px_44px_rgba(23,103,95,0.1)]"
+                  className="sl-eco-card overflow-hidden rounded-[26px] border border-[#064E3B]/12 bg-white shadow-[0_12px_34px_rgba(6,78,59,0.06)] transition-all duration-200 hover:border-[#047857]/35 hover:shadow-[0_18px_44px_rgba(6,78,59,0.1)]"
                 >
                   <div className="grid gap-5 p-5 sm:p-6 lg:grid-cols-12">
                     {/* Image & Identity */}
                     <div className="flex flex-col gap-4 sm:flex-row lg:col-span-5">
-                      <div className="h-36 w-full shrink-0 overflow-hidden rounded-2xl bg-[#DDF1EA] sm:h-36 sm:w-36">
+                      <div className="h-36 w-full shrink-0 overflow-hidden rounded-2xl bg-[#D1FAE5] sm:h-36 sm:w-36">
                         <ImageWithFallback
                           src={match.imageUrl || undefined}
                           alt={match.materialName}
@@ -838,10 +864,10 @@ export function CompatibilityScoreView({
                       </div>
                       <div className="min-w-0 flex-1 space-y-2">
                         <div>
-                          <h3 className="font-heading text-lg font-bold leading-snug text-[#17675F]">
+                          <h3 className="font-heading text-lg font-bold leading-snug text-[#064E3B]">
                             {match.materialName}
                           </h3>
-                          <p className="text-xs font-semibold text-[#287A70]">
+                          <p className="text-xs font-semibold text-[#047857]">
                             Supplier: {match.supplierName}
                             {match.supplierOrg ? ` · ${match.supplierOrg}` : ''}
                           </p>
@@ -849,26 +875,26 @@ export function CompatibilityScoreView({
 
                         <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
                           <div>
-                            <dt className="text-[#5B726D]">Jenis</dt>
-                            <dd className="font-semibold text-[#133A35]">
+                            <dt className="text-[#3F5951]">Jenis</dt>
+                            <dd className="font-semibold text-[#172B25]">
                               {match.materialType || 'Data belum tersedia'}
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-[#5B726D]">Warna</dt>
-                            <dd className="font-semibold text-[#133A35]">
+                            <dt className="text-[#3F5951]">Warna</dt>
+                            <dd className="font-semibold text-[#172B25]">
                               {match.color || 'Data belum tersedia'}
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-[#5B726D]">Kondisi</dt>
-                            <dd className="font-semibold text-[#133A35]">
+                            <dt className="text-[#3F5951]">Kondisi</dt>
+                            <dd className="font-semibold text-[#172B25]">
                               {match.condition || 'Data belum tersedia'}
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-[#5B726D]">Tersedia</dt>
-                            <dd className="font-mono font-bold text-[#17675F] tabular-nums">
+                            <dt className="text-[#3F5951]">Tersedia</dt>
+                            <dd className="font-mono font-bold text-[#064E3B] tabular-nums">
                               {match.availableQuantity} {match.unit}
                             </dd>
                           </div>
@@ -881,7 +907,7 @@ export function CompatibilityScoreView({
                           </div>
                         )}
                         {match.shortfallMeters === 0 && (
-                          <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#DDF1EA] px-2.5 py-1 text-[11px] font-semibold text-[#17675F]">
+                          <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-semibold text-[#064E3B]">
                             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             Stok mencukupi kebutuhan
                           </div>
@@ -890,7 +916,7 @@ export function CompatibilityScoreView({
                     </div>
 
                     {/* Score Breakdown */}
-                    <div className="space-y-3 border-t border-[#287A70]/10 pt-4 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
+                    <div className="space-y-3 border-t border-[#064E3B]/10 pt-4 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
                       <BreakdownRow
                         label="Material Type"
                         weightPct={Math.round(activeWeights.materialType * 100)}
@@ -914,7 +940,7 @@ export function CompatibilityScoreView({
                     </div>
 
                     {/* Circular Score & Action */}
-                    <div className="flex flex-row items-center justify-between gap-4 border-t border-[#287A70]/10 pt-4 lg:col-span-2 lg:flex-col lg:justify-center lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
+                    <div className="flex flex-row items-center justify-between gap-4 border-t border-[#064E3B]/10 pt-4 lg:col-span-2 lg:flex-col lg:justify-center lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
                       <ScoreRing
                         score={match.compatibilityScore}
                         tierColor={match.tier.color}
@@ -923,7 +949,7 @@ export function CompatibilityScoreView({
                       <button
                         type="button"
                         onClick={() => handleViewMaterial(match)}
-                        className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-[#17675F] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#287A70]"
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#047857]"
                       >
                         <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                         View Material
@@ -932,8 +958,8 @@ export function CompatibilityScoreView({
                   </div>
 
                   {/* Explanation Footer */}
-                  <div className="border-t border-[#287A70]/10 bg-[#F8FCFA] px-5 py-3 text-xs leading-relaxed text-[#3B524E] sm:px-6">
-                    <span className="font-semibold text-[#17675F]">Penjelasan AI: </span>
+                  <div className="border-t border-[#064E3B]/10 bg-[#F8FAF8] px-5 py-3 text-xs leading-relaxed text-[#3F5951] sm:px-6">
+                    <span className="font-semibold text-[#064E3B]">Penjelasan AI: </span>
                     {match.summaryExplanation}
                   </div>
                 </article>

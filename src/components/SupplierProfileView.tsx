@@ -18,7 +18,7 @@ import {
 } from '../shared/constants.ts';
 import { getServiceTypeLabel } from '../shared/locationUtils.ts';
 import { SketchItemCard } from './SketchItemCard.tsx';
-import { SecondLifeInlineLoader } from './SecondLifeLoader.tsx';
+import { ContextualSkeleton } from './SecondLifeLoader.tsx';
 
 interface SupplierProfileData {
   id: number;
@@ -118,8 +118,8 @@ export function SupplierProfileView({
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl py-16">
-        <SecondLifeInlineLoader variant="dashboard" messageOverride="Memuat profil supplier..." />
+      <div className="py-4">
+        <ContextualSkeleton variant="supplier" label="Memuat profil supplier..." />
       </div>
     );
   }
@@ -157,11 +157,11 @@ export function SupplierProfileView({
       </button>
 
       {/* Editorial Supplier Header */}
-      <section className="overflow-hidden rounded-[26px] border border-[#17675F]/12 bg-white shadow-[0_14px_40px_rgba(23,103,95,0.06)]">
-        <div className="h-2 w-full bg-gradient-to-r from-[#17675F] via-[#A5DCD0] to-[#315D4D]" />
+      <section className="sl-bento-card overflow-hidden rounded-[26px] bg-white">
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#022C22] via-[#047857] to-[#6EE7B7]" />
         <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start lg:col-span-8">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#E8F6F3] to-[#DDF1EA] ring-1 ring-[#17675F]/12">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#ECFDF5] to-[#D1FAE5] ring-1 ring-[#064E3B]/12">
               {supplier.avatarUrl ? (
                 <img
                   src={sanitizeImageSrc(supplier.avatarUrl)}
@@ -170,19 +170,19 @@ export function SupplierProfileView({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <Store className="h-9 w-9 text-[#17675F]" strokeWidth={1.6} />
+                <Store className="h-9 w-9 text-[#064E3B]" strokeWidth={1.6} />
               )}
             </div>
 
             <div className="min-w-0 space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#4B635E]">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#3F5951]">
                 <span>Profil Penyedia Sumber Daya</span>
                 <span aria-hidden="true">·</span>
                 <span>Bergabung {formatDateId(supplier.joinedAt)}</span>
                 {supplier.isPartnerVerified && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-[#17675F]">
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#047857]">
                       <ShieldCheck className="h-3.5 w-3.5" />
                       Mitra Terverifikasi
                     </span>
@@ -190,30 +190,30 @@ export function SupplierProfileView({
                 )}
               </div>
 
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-[#133A35] sm:text-3xl">
+              <h1 className="font-heading text-2xl font-bold tracking-tight text-[#172B25] sm:text-3xl">
                 {supplier.organization || supplier.name}
               </h1>
 
               {supplier.organization && (
-                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#3B524E]">
-                  <User className="h-3.5 w-3.5 text-[#287A70]" />
+                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-[#3F5951]">
+                  <User className="h-3.5 w-3.5 text-[#047857]" />
                   {supplier.name}
                 </p>
               )}
 
-              <p className="max-w-2xl text-sm leading-relaxed text-[#4B635E]">
+              <p className="max-w-2xl text-sm leading-relaxed text-[#3F5951]">
                 {supplier.bio ||
                   'Penyedia material dan layanan aktif di ekosistem berkelanjutan Second Life.'}
               </p>
 
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-[#3B524E]">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs font-medium text-[#3F5951]">
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-[#17675F]" />
+                  <MapPin className="h-3.5 w-3.5 text-[#047857]" />
                   {formatLocationLabel(supplier.regencyId || supplier.location, true)}
                 </span>
                 {supplier.lastStockUpdate && (
                   <span className="inline-flex items-center gap-1.5">
-                    <CalendarClock className="h-3.5 w-3.5 text-[#287A70]" />
+                    <CalendarClock className="h-3.5 w-3.5 text-[#047857]" />
                     Pembaruan terakhir {formatDateId(supplier.lastStockUpdate)}
                   </span>
                 )}
@@ -226,26 +226,26 @@ export function SupplierProfileView({
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-[#17675F]/10 pt-5 lg:col-span-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-7">
+          <div className="flex flex-col gap-3 border-t border-[#064E3B]/10 pt-5 lg:col-span-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-7">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <p className="font-mono text-2xl font-bold text-[#17675F] tabular-nums">
+                <p className="font-mono text-2xl font-bold text-[#064E3B] tabular-nums">
                   {supplier.availableListingsCount}
                 </p>
-                <p className="text-xs font-medium text-[#4B635E]">Stok Tersedia</p>
+                <p className="text-xs font-medium text-[#3F5951]">Stok Tersedia</p>
               </div>
               <div>
-                <p className="font-mono text-2xl font-bold text-[#133A35] tabular-nums">
+                <p className="font-mono text-2xl font-bold text-[#172B25] tabular-nums">
                   {supplier.totalPublishedListings}
                 </p>
-                <p className="text-xs font-medium text-[#4B635E]">Total Listing</p>
+                <p className="text-xs font-medium text-[#3F5951]">Total Listing</p>
               </div>
             </div>
 
             {supplier.categories.length > 0 && (
-              <p className="text-xs font-medium text-[#4B635E]">
+              <p className="text-xs font-medium text-[#3F5951]">
                 Kategori:{' '}
-                <span className="font-semibold text-[#17675F]">
+                <span className="font-semibold text-[#064E3B]">
                   {supplier.categories.map((c) => GROUP_DISPLAY[c] || c).join(' · ')}
                 </span>
               </p>
@@ -262,7 +262,7 @@ export function SupplierProfileView({
                     materialName: firstListing.name,
                   })
                 }
-                className="mt-1 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#17675F] to-[#287A70] px-5 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-105"
+                className="mt-1 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105"
               >
                 <MessageCircle className="h-4 w-4" />
                 Hubungi Supplier
@@ -272,15 +272,15 @@ export function SupplierProfileView({
         </div>
 
         {supplier.verifiedServices.length > 0 && (
-          <div className="border-t border-[#17675F]/10 bg-[#F4FAF8] px-6 py-4 sm:px-8">
-            <p className="mb-2 text-xs font-semibold text-[#17675F]">
+          <div className="border-t border-[#064E3B]/10 bg-[#F8FAF8] px-6 py-4 sm:px-8">
+            <p className="mb-2 text-xs font-semibold text-[#064E3B]">
               Layanan &amp; Fasilitas Terverifikasi
             </p>
-            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[#3B524E]">
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[#3F5951]">
               {supplier.verifiedServices.map((svc) => (
                 <span key={svc.id} className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#17675F]" />
-                  <strong className="font-semibold text-[#133A35]">{svc.name}</strong>
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#047857]" />
+                  <strong className="font-semibold text-[#172B25]">{svc.name}</strong>
                   <span aria-hidden="true">·</span>
                   <span>{getServiceTypeLabel(svc.serviceType)}</span>
                 </span>

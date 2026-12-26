@@ -101,10 +101,13 @@ describe('Domain Engines: Compatibility, Intelligence & Location', () => {
     assert.equal(serviceImpact.estimatedWeightKg, null);
   });
 
-  it('normalizes Kalimantan regions and computes accurate haversine distance', () => {
+  it('normalizes Kalimantan regions and computes accurate haversine distance', async () => {
+    const { formatDateByPreference } = await import('../src/shared/constants.ts');
     assert.equal(normalizeLocation('Kota Samarinda'), 'samarinda');
     assert.equal(normalizeRegionSearchTerm('Palangka Raya Kalteng'), 'palangkaraya kalimantan tengah');
     const dist = haversineDistanceKm(-0.4914, 117.146, -1.2379, 116.8529);
     assert.ok(dist > 80 && dist < 110);
+    assert.equal(formatDateByPreference('2026-12-24T10:30:00Z', 'iso'), '2026-12-24');
+    assert.ok(formatDateByPreference('2026-12-24T10:30:00Z', 'numeric').includes('2026'));
   });
 });

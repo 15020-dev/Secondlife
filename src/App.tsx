@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from 'firebase/auth';
 import { AlertCircle, CheckCircle2, Heart, X } from 'lucide-react';
 import {
@@ -29,29 +29,103 @@ import {
   type UserRole,
 } from './shared/constants.ts';
 import { AuthPage, type EmailAuthProfilePayload } from './components/AuthPage.tsx';
-import { ExploreEcosystemView } from './components/ExploreEcosystemView.tsx';
 import { DashboardShell, type NavTab } from './components/DashboardShell.tsx';
 import { HomeMarketplace } from './components/HomeMarketplace.tsx';
-import { ItemDetailModal } from './components/ItemDetailModal.tsx';
-import { SavedAndInquiriesView } from './components/SavedAndInquiriesView.tsx';
-import { ActivitySettingsView } from './components/dashboard/ActivitySettingsView.tsx';
-import { AdminDashboardView } from './components/dashboard/AdminDashboardView.tsx';
-import { ApprovalsTrackingView } from './components/dashboard/ApprovalsTrackingView.tsx';
-import { KalimantanMapDirectoryView } from './components/dashboard/KalimantanMapDirectoryView.tsx';
-import { MaterialIntelligenceView } from './components/dashboard/MaterialIntelligenceView.tsx';
-import { MaterialsView } from './components/dashboard/MaterialsView.tsx';
+import type { ActiveChatTarget } from './components/dashboard/MessagesView.tsx';
 import {
-  MessagesView,
-  type ActiveChatTarget,
-} from './components/dashboard/MessagesView.tsx';
-import { OverviewView } from './components/dashboard/OverviewView.tsx';
-import { ProfileView } from './components/dashboard/ProfileView.tsx';
-import { RequestsMatchingView } from './components/dashboard/RequestsMatchingView.tsx';
-import { RescueAgentView } from './components/dashboard/RescueAgentView.tsx';
-import { SecondLifeAiDrawer } from './components/SecondLifeAiDrawer.tsx';
-import { CompatibilityScoreView } from './components/CompatibilityScoreView.tsx';
-import { SecondLifeLoadingScreen } from './components/SecondLifeLoader.tsx';
-import { SupplierProfileView } from './components/SupplierProfileView.tsx';
+  ContextualSkeleton,
+  SecondLifeLoadingScreen,
+} from './components/SecondLifeLoader.tsx';
+import { FirstEntryIntro, hasSeenFirstIntro } from './components/FirstEntryIntro.tsx';
+import { MotionRoot } from './components/MotionPrimitives.tsx';
+import { PageTransition } from './components/PageTransition.tsx';
+
+// Lazy-load secondary routes & heavy modals to keep initial critical rendering path lean
+const ExploreEcosystemView = lazy(() =>
+  import('./components/ExploreEcosystemView.tsx').then((m) => ({
+    default: m.ExploreEcosystemView,
+  })),
+);
+const ItemDetailModal = lazy(() =>
+  import('./components/ItemDetailModal.tsx').then((m) => ({
+    default: m.ItemDetailModal,
+  })),
+);
+const SavedAndInquiriesView = lazy(() =>
+  import('./components/SavedAndInquiriesView.tsx').then((m) => ({
+    default: m.SavedAndInquiriesView,
+  })),
+);
+const ActivitySettingsView = lazy(() =>
+  import('./components/dashboard/ActivitySettingsView.tsx').then((m) => ({
+    default: m.ActivitySettingsView,
+  })),
+);
+const AdminDashboardView = lazy(() =>
+  import('./components/dashboard/AdminDashboardView.tsx').then((m) => ({
+    default: m.AdminDashboardView,
+  })),
+);
+const ApprovalsTrackingView = lazy(() =>
+  import('./components/dashboard/ApprovalsTrackingView.tsx').then((m) => ({
+    default: m.ApprovalsTrackingView,
+  })),
+);
+const KalimantanMapDirectoryView = lazy(() =>
+  import('./components/dashboard/KalimantanMapDirectoryView.tsx').then((m) => ({
+    default: m.KalimantanMapDirectoryView,
+  })),
+);
+const MaterialIntelligenceView = lazy(() =>
+  import('./components/dashboard/MaterialIntelligenceView.tsx').then((m) => ({
+    default: m.MaterialIntelligenceView,
+  })),
+);
+const MaterialsView = lazy(() =>
+  import('./components/dashboard/MaterialsView.tsx').then((m) => ({
+    default: m.MaterialsView,
+  })),
+);
+const MessagesView = lazy(() =>
+  import('./components/dashboard/MessagesView.tsx').then((m) => ({
+    default: m.MessagesView,
+  })),
+);
+const OverviewView = lazy(() =>
+  import('./components/dashboard/OverviewView.tsx').then((m) => ({
+    default: m.OverviewView,
+  })),
+);
+const ProfileView = lazy(() =>
+  import('./components/dashboard/ProfileView.tsx').then((m) => ({
+    default: m.ProfileView,
+  })),
+);
+const RequestsMatchingView = lazy(() =>
+  import('./components/dashboard/RequestsMatchingView.tsx').then((m) => ({
+    default: m.RequestsMatchingView,
+  })),
+);
+const RescueAgentView = lazy(() =>
+  import('./components/dashboard/RescueAgentView.tsx').then((m) => ({
+    default: m.RescueAgentView,
+  })),
+);
+const SecondLifeAiDrawer = lazy(() =>
+  import('./components/SecondLifeAiDrawer.tsx').then((m) => ({
+    default: m.SecondLifeAiDrawer,
+  })),
+);
+const CompatibilityScoreView = lazy(() =>
+  import('./components/CompatibilityScoreView.tsx').then((m) => ({
+    default: m.CompatibilityScoreView,
+  })),
+);
+const SupplierProfileView = lazy(() =>
+  import('./components/SupplierProfileView.tsx').then((m) => ({
+    default: m.SupplierProfileView,
+  })),
+);
 
 function parseSupplierIdFromPath(path: string): number | null {
   const m = /^\/suppliers\/(\d+)\/?$/.exec((path || '').split('?')[0]);
@@ -95,6 +169,7 @@ export default function App() {
   } = useAuth();
 
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [introActive, setIntroActive] = useState<boolean>(() => !hasSeenFirstIntro());
 
   // Sinkronisasi URL browser nyata untuk route guards & back-navigation
   const [pathname, setPathname] = useState<string>(() => window.location.pathname || '/');
@@ -278,15 +353,74 @@ export default function App() {
     navigateUrl,
   ]);
 
-  // Sinkronisasi mode gelap saat terautentikasi
+  // Sinkronisasi mode tema (light / dark / system) & preferensi aksesibilitas secara global
   useEffect(() => {
+    const root = document.documentElement;
+    const clearFlags = () => {
+      root.classList.remove(
+        'sl-dark',
+        'sl-reduced-motion',
+        'sl-high-contrast',
+        'sl-large-text',
+        'sl-strong-focus',
+        'sl-compact',
+      );
+    };
     if (!isFullyAuthenticated) {
-      document.documentElement.classList.remove('sl-dark');
+      clearFlags();
+      root.style.backgroundColor = '';
+      try {
+        window.localStorage.removeItem('sl_theme_hint');
+      } catch {
+        // Abaikan
+      }
       return;
     }
-    const isDark = user?.appPrefs?.theme === 'dark';
-    document.documentElement.classList.toggle('sl-dark', isDark);
-  }, [isFullyAuthenticated, user?.appPrefs?.theme]);
+
+    const themeMode = user?.appPrefs?.theme ?? 'light';
+    const mediaQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
+
+    const applyTheme = () => {
+      const isDark =
+        themeMode === 'dark' || (themeMode === 'system' && Boolean(mediaQuery?.matches));
+      root.classList.toggle('sl-dark', isDark);
+      root.style.backgroundColor = isDark ? '#071914' : '#F8FAF8';
+      try {
+        window.localStorage.setItem('sl_theme_hint', isDark ? 'dark' : 'light');
+      } catch {
+        // Abaikan
+      }
+    };
+
+    applyTheme();
+    if (themeMode === 'system' && mediaQuery) {
+      mediaQuery.addEventListener('change', applyTheme);
+    }
+
+    const a11y = user?.appPrefs?.accessibility;
+    root.classList.toggle('sl-reduced-motion', Boolean(a11y?.reducedMotion));
+    root.classList.toggle('sl-high-contrast', Boolean(a11y?.highContrast));
+    root.classList.toggle('sl-large-text', Boolean(a11y?.largeText));
+    root.classList.toggle('sl-strong-focus', Boolean(a11y?.strongFocus));
+    root.classList.toggle('sl-compact', user?.appPrefs?.interfaceDensity === 'compact');
+
+    return () => {
+      if (themeMode === 'system' && mediaQuery) {
+        mediaQuery.removeEventListener('change', applyTheme);
+      }
+    };
+  }, [
+    isFullyAuthenticated,
+    user?.appPrefs?.theme,
+    user?.appPrefs?.interfaceDensity,
+    user?.appPrefs?.accessibility?.reducedMotion,
+    user?.appPrefs?.accessibility?.highContrast,
+    user?.appPrefs?.accessibility?.largeText,
+    user?.appPrefs?.accessibility?.strongFocus,
+  ]);
 
   // Muat katalog hanya ketika sesi benar-benar terverifikasi
   const loadCatalog = useCallback(
@@ -671,22 +805,50 @@ export default function App() {
       </div>
     ) : null;
 
-  // 1. Layar loading singkat selama pemeriksaan sesi awal (dengan pemulihan otomatis jika lambat)
+  const entryStatusLabel = !authReady
+    ? 'Menghubungkan ekosistem...'
+    : firebaseUser && authVerifying
+      ? 'Menyinkronkan profil akun...'
+      : firebaseUser && !user
+        ? 'Menyiapkan pengalaman Anda...'
+        : 'Menyiapkan SECOND LIFE...';
+
+  const isAuthBootSettled =
+    authReady &&
+    (!firebaseUser || Boolean(user) || needsEmailVerification || isAuthPath(pathname) || Boolean(authError));
+
+  // 0. First Entry Experience (hanya pada kunjungan pertama kali atau saat diputar ulang dari Pengaturan)
+  if (introActive) {
+    return (
+      <MotionRoot forceReducedMotion={Boolean(user?.appPrefs?.accessibility?.reducedMotion)}>
+        <FirstEntryIntro
+          appReady={isAuthBootSettled}
+          statusLabel={entryStatusLabel}
+          onComplete={() => setIntroActive(false)}
+        />
+      </MotionRoot>
+    );
+  }
+
+  // 1. Layar loading singkat selama pemeriksaan sesi awal untuk pengunjung yang kembali
   if (!authReady || (firebaseUser && !user && authVerifying && !isAuthPath(pathname))) {
     return (
-      <SecondLifeLoadingScreen
-        visible
-        variant="app"
-        error={null}
-        onRetry={() => {
-          if (firebaseUser) {
-            void syncBackendUser({ mode: 'live' });
-          } else {
-            window.location.reload();
-          }
-        }}
-        onBackToLogin={() => void handleLogout()}
-      />
+      <MotionRoot forceReducedMotion={Boolean(user?.appPrefs?.accessibility?.reducedMotion)}>
+        <SecondLifeLoadingScreen
+          visible
+          variant="app"
+          statusOverride={entryStatusLabel}
+          error={null}
+          onRetry={() => {
+            if (firebaseUser) {
+              void syncBackendUser({ mode: 'live' });
+            } else {
+              window.location.reload();
+            }
+          }}
+          onBackToLogin={() => void handleLogout()}
+        />
+      </MotionRoot>
     );
   }
 
@@ -697,42 +859,46 @@ export default function App() {
     const activeAuthMode: AuthRouteMode =
       modeFromUrl && modeFromUrl !== 'verify' ? modeFromUrl : 'login';
     return (
-      <>
-        <AuthPage
-          mode={activeAuthMode}
-          onModeChange={handleAuthModeChange}
-          onGoogleLogin={handleGoogleLogin}
-          onEmailAuthSuccess={handleEmailAuthSuccess}
-          googleBusy={googleBusy || Boolean(firebaseUser && !user)}
-          externalError={authError}
-          onClearExternalError={() => setAuthError(null)}
-          onNotify={notify}
-        />
+      <MotionRoot>
+        <PageTransition pageKey={`auth-${activeAuthMode}`}>
+          <AuthPage
+            mode={activeAuthMode}
+            onModeChange={handleAuthModeChange}
+            onGoogleLogin={handleGoogleLogin}
+            onEmailAuthSuccess={handleEmailAuthSuccess}
+            googleBusy={googleBusy || Boolean(firebaseUser && !user)}
+            externalError={authError}
+            onClearExternalError={() => setAuthError(null)}
+            onNotify={notify}
+          />
+        </PageTransition>
         {renderToast()}
-      </>
+      </MotionRoot>
     );
   }
 
   // 3. Gerbang verifikasi email wajib untuk akun email/password yang belum terverifikasi
   if (needsEmailVerification) {
     return (
-      <>
-        <AuthPage
-          mode="verify"
-          onModeChange={handleAuthModeChange}
-          onGoogleLogin={handleGoogleLogin}
-          onEmailAuthSuccess={handleEmailAuthSuccess}
-          onVerifyCheck={refreshEmailVerification}
-          onResendVerification={resendVerification}
-          onLogoutFromVerify={handleLogout}
-          verifyEmailAddress={firebaseUser.email}
-          googleBusy={googleBusy}
-          externalError={authError}
-          onClearExternalError={() => setAuthError(null)}
-          onNotify={notify}
-        />
+      <MotionRoot>
+        <PageTransition pageKey="auth-verify">
+          <AuthPage
+            mode="verify"
+            onModeChange={handleAuthModeChange}
+            onGoogleLogin={handleGoogleLogin}
+            onEmailAuthSuccess={handleEmailAuthSuccess}
+            onVerifyCheck={refreshEmailVerification}
+            onResendVerification={resendVerification}
+            onLogoutFromVerify={handleLogout}
+            verifyEmailAddress={firebaseUser.email}
+            googleBusy={googleBusy}
+            externalError={authError}
+            onClearExternalError={() => setAuthError(null)}
+            onNotify={notify}
+          />
+        </PageTransition>
         {renderToast()}
-      </>
+      </MotionRoot>
     );
   }
 
@@ -742,6 +908,7 @@ export default function App() {
       <SecondLifeLoadingScreen
         visible={!authError}
         variant="app"
+        statusOverride="Menyinkronkan data pengguna & preferensi..."
         error={authError}
         onRetry={() => void syncBackendUser({ mode: 'live' })}
         onBackToLogin={() => void handleLogout()}
@@ -752,7 +919,7 @@ export default function App() {
   // 5. Aplikasi terlindungi (hanya dapat diakses oleh pengguna terautentikasi & terverifikasi)
   //    Katalog menggunakan skeleton inline di beranda sehingga tidak memblokir seluruh layar dengan overlay penuh.
   return (
-    <>
+    <MotionRoot forceReducedMotion={Boolean(user.appPrefs?.accessibility?.reducedMotion)}>
       {mapsQuotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
@@ -796,8 +963,11 @@ export default function App() {
         unreadMessagesCount={unreadMessagesCount}
         pendingCount={pendingCount}
       >
+        <PageTransition
+          pageKey={activeTab === 'category' ? `category-${selectedGroup}` : activeTab}
+        >
         {activeTab === 'home' && (
-          <div className="animate-fade-up">
+          <div>
             <HomeMarketplace
               session={session}
               items={catalogItems}
@@ -834,7 +1004,7 @@ export default function App() {
         )}
 
         {activeTab === 'category' && (
-          <div className="animate-fade-up">
+          <Suspense fallback={<ContextualSkeleton variant="cards" count={6} label="Menyiapkan kategori ekosistem..." />}>
             <ExploreEcosystemView
               session={session}
               user={user}
@@ -854,11 +1024,11 @@ export default function App() {
               onRequireAuth={() => navigateUrl('/login', true)}
               onNotify={(m, t) => notify(m, t)}
             />
-          </div>
+          </Suspense>
         )}
 
         {activeTab === 'compatibility' && (
-          <div className="animate-fade-up">
+          <Suspense fallback={<ContextualSkeleton variant="agent" label="Menyiapkan kalkulator kecocokan AI..." />}>
             <CompatibilityScoreView
               session={session}
               user={user}
@@ -869,195 +1039,225 @@ export default function App() {
               onRequireAuth={() => navigateUrl('/login', true)}
               onNotify={(m, t) => notify(m, t)}
             />
-          </div>
+          </Suspense>
         )}
 
         {activeTab === 'saved' && (
-          <SavedAndInquiriesView
-            mode="saved"
-            session={session}
-            savedItems={savedItems}
-            savedIds={savedIds}
-            onOpenDetail={handleOpenDetail}
-            onToggleSave={handleToggleSave}
-            onOpenTab={(t) => handleChangeTab(t as NavTab)}
-            onRequireAuth={() => navigateUrl('/login', true)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="cards" count={3} label="Memuat daftar tersimpan..." />}>
+            <SavedAndInquiriesView
+              mode="saved"
+              session={session}
+              savedItems={savedItems}
+              savedIds={savedIds}
+              onOpenDetail={handleOpenDetail}
+              onToggleSave={handleToggleSave}
+              onOpenTab={(t) => handleChangeTab(t as NavTab)}
+              onRequireAuth={() => navigateUrl('/login', true)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'notifications' && (
-          <SavedAndInquiriesView
-            mode="notifications"
-            session={session}
-            savedItems={savedItems}
-            savedIds={savedIds}
-            onNotificationsChanged={bumpRefresh}
-            onOpenDetail={handleOpenDetail}
-            onToggleSave={handleToggleSave}
-            onOpenTab={(t) => handleChangeTab(t as NavTab)}
-            onRequireAuth={() => navigateUrl('/login', true)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="list" count={5} label="Memuat notifikasi..." />}>
+            <SavedAndInquiriesView
+              mode="notifications"
+              session={session}
+              savedItems={savedItems}
+              savedIds={savedIds}
+              onNotificationsChanged={bumpRefresh}
+              onOpenDetail={handleOpenDetail}
+              onToggleSave={handleToggleSave}
+              onOpenTab={(t) => handleChangeTab(t as NavTab)}
+              onRequireAuth={() => navigateUrl('/login', true)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'faq' && (
-          <SavedAndInquiriesView
-            mode="faq"
-            session={session}
-            savedItems={savedItems}
-            savedIds={savedIds}
-            onOpenDetail={handleOpenDetail}
-            onToggleSave={handleToggleSave}
-            onOpenTab={(t) => handleChangeTab(t as NavTab)}
-            onRequireAuth={() => navigateUrl('/login', true)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="list" count={4} />}>
+            <SavedAndInquiriesView
+              mode="faq"
+              session={session}
+              savedItems={savedItems}
+              savedIds={savedIds}
+              onOpenDetail={handleOpenDetail}
+              onToggleSave={handleToggleSave}
+              onOpenTab={(t) => handleChangeTab(t as NavTab)}
+              onRequireAuth={() => navigateUrl('/login', true)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'messages' && (
-          <MessagesView
-            session={session}
-            user={user}
-            initialTarget={chatTarget}
-            onClearedInitialTarget={() => setChatTarget(null)}
-            onMessagesRead={bumpRefresh}
-            onNotify={(m, t) => notify(m, t)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="list" count={5} label="Memuat percakapan..." />}>
+            <MessagesView
+              session={session}
+              user={user}
+              initialTarget={chatTarget}
+              onClearedInitialTarget={() => setChatTarget(null)}
+              onMessagesRead={bumpRefresh}
+              onNotify={(m, t) => notify(m, t)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'overview' && (
-          <OverviewView
-            session={session}
-            user={user}
-            refreshTick={refreshTick}
-            onNavigate={(t) => handleChangeTab(t as NavTab)}
-            onNotify={(m, t) => notify(m, t)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="dashboard" label="Menyiapkan ringkasan ruang kerja..." />}>
+            <OverviewView
+              session={session}
+              user={user}
+              refreshTick={refreshTick}
+              onNavigate={(t) => handleChangeTab(t as NavTab)}
+              onNotify={(m, t) => notify(m, t)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'intelligence' && (
-          <MaterialIntelligenceView
-            session={session}
-            user={user}
-            onDataChanged={bumpRefresh}
-            onOpenMaterials={() => handleChangeTab('materials')}
-            onOpenAgent={(prompt) => handleOpenAgent(prompt)}
-            onNotify={(m, t) => notify(m, t)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="agent" label="Menyiapkan analisis material AI..." />}>
+            <MaterialIntelligenceView
+              session={session}
+              user={user}
+              onDataChanged={bumpRefresh}
+              onOpenMaterials={() => handleChangeTab('materials')}
+              onOpenAgent={(prompt) => handleOpenAgent(prompt)}
+              onNotify={(m, t) => notify(m, t)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'materials' && (
-          <MaterialsView
-            session={session}
-            user={user}
-            refreshTick={refreshTick}
-            initialGroup={scanGroup}
-            autoOpenForm={autoOpenScanForm}
-            onConsumedAutoOpen={() => setAutoOpenScanForm(false)}
-            onDataChanged={bumpRefresh}
-            onNotify={(m, t) => notify(m, t)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="cards" count={6} label="Memuat daftar material..." />}>
+            <MaterialsView
+              session={session}
+              user={user}
+              refreshTick={refreshTick}
+              initialGroup={scanGroup}
+              autoOpenForm={autoOpenScanForm}
+              onConsumedAutoOpen={() => setAutoOpenScanForm(false)}
+              onDataChanged={bumpRefresh}
+              onNotify={(m, t) => notify(m, t)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'requests' && (
-          <RequestsMatchingView
-            session={session}
-            user={user}
-            refreshTick={refreshTick}
-            onDataChanged={bumpRefresh}
-            onSendToAgent={(reqId, g) => handleOpenAgent(g, reqId)}
-            onGoToTracking={() => handleChangeTab('approvals')}
-            onNotify={(m, t) => notify(m, t)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="list" count={4} label="Memuat permintaan material..." />}>
+            <RequestsMatchingView
+              session={session}
+              user={user}
+              refreshTick={refreshTick}
+              onDataChanged={bumpRefresh}
+              onSendToAgent={(reqId, g) => handleOpenAgent(g, reqId)}
+              onGoToTracking={() => handleChangeTab('approvals')}
+              onNotify={(m, t) => notify(m, t)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'agent' && (
-          <RescueAgentView
-            session={session}
-            user={user}
-            initialGoal={agentGoal}
-            initialRequestId={agentRequestId}
-            onProposalCreated={() => bumpRefresh()}
-            onGoToApprovals={() => handleChangeTab('approvals')}
-            onGoToManualMatching={() => handleChangeTab('requests')}
-            onOpenItemById={(itemId) => {
-              const found = catalogItems.find((item) => item.id === itemId);
-              if (found) {
-                handleOpenDetail(found);
-              } else {
-                notify(
-                  'Detail barang sedang diperbarui. Coba muat ulang daftar barang ya.',
-                  'error',
-                );
-              }
-            }}
-            onNavigateTab={(tab) => handleChangeTab(tab as NavTab)}
-            onNotify={(m, t) => notify(m, t)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="agent" label="Menyiapkan Second Life AI Agent..." />}>
+            <RescueAgentView
+              session={session}
+              user={user}
+              initialGoal={agentGoal}
+              initialRequestId={agentRequestId}
+              onProposalCreated={() => bumpRefresh()}
+              onGoToApprovals={() => handleChangeTab('approvals')}
+              onGoToManualMatching={() => handleChangeTab('requests')}
+              onOpenItemById={(itemId) => {
+                const found = catalogItems.find((item) => item.id === itemId);
+                if (found) {
+                  handleOpenDetail(found);
+                } else {
+                  notify(
+                    'Detail barang sedang diperbarui. Coba muat ulang daftar barang ya.',
+                    'error',
+                  );
+                }
+              }}
+              onNavigateTab={(tab) => handleChangeTab(tab as NavTab)}
+              onNotify={(m, t) => notify(m, t)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'approvals' && (
-          <ApprovalsTrackingView
-            session={session}
-            user={user}
-            refreshTick={refreshTick}
-            onDataChanged={bumpRefresh}
-            onNotify={(m, t) => notify(m, t)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="list" count={4} label="Memuat pelacakan persetujuan..." />}>
+            <ApprovalsTrackingView
+              session={session}
+              user={user}
+              refreshTick={refreshTick}
+              onDataChanged={bumpRefresh}
+              onNotify={(m, t) => notify(m, t)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'activity' && (
-          <ActivitySettingsView
-            mode="activity"
-            session={session}
-            user={user}
-            refreshTick={refreshTick}
-            onUserUpdated={setUser}
-            onLogout={handleLogout}
-            onNotify={(m, t) => notify(m, t)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="list" count={5} label="Memuat riwayat aktivitas..." />}>
+            <ActivitySettingsView
+              mode="activity"
+              session={session}
+              user={user}
+              refreshTick={refreshTick}
+              onUserUpdated={setUser}
+              onLogout={handleLogout}
+              onReplayIntro={() => setIntroActive(true)}
+              onNotify={(m, t) => notify(m, t)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'profile' && (
-          <ProfileView
-            session={session}
-            user={user}
-            savedItems={savedItems}
-            refreshTick={refreshTick}
-            onOpenSettings={() => handleChangeTab('settings')}
-            onOpenAddListing={() => handleOpenScan('ITEMS')}
-            onOpenDetail={handleOpenDetail}
-            onOpenApprovals={() => handleChangeTab('approvals')}
-            onNotify={(m, t) => notify(m, t)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="profile" label="Memuat profil akun..." />}>
+            <ProfileView
+              session={session}
+              user={user}
+              savedItems={savedItems}
+              refreshTick={refreshTick}
+              onOpenSettings={() => handleChangeTab('settings')}
+              onOpenAddListing={() => handleOpenScan('ITEMS')}
+              onOpenDetail={handleOpenDetail}
+              onOpenApprovals={() => handleChangeTab('approvals')}
+              onNotify={(m, t) => notify(m, t)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'settings' && (
-          <ActivitySettingsView
-            mode="settings"
-            session={session}
-            user={user}
-            refreshTick={refreshTick}
-            onUserUpdated={setUser}
-            onLogout={handleLogout}
-            onNotify={(m, t) => notify(m, t)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="settings" label="Menyiapkan ruang pengaturan..." />}>
+            <ActivitySettingsView
+              mode="settings"
+              session={session}
+              user={user}
+              refreshTick={refreshTick}
+              onUserUpdated={setUser}
+              onLogout={handleLogout}
+              onReplayIntro={() => setIntroActive(true)}
+              onNotify={(m, t) => notify(m, t)}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'map' && (
-          <KalimantanMapDirectoryView
-            session={session}
-            user={user}
-            onNotify={(m, t) => notify(m, t)}
-            onFilterCatalogByRegion={({ provinceId, regencyId }) => {
-              setLocation(regencyId || provinceId || 'semua');
-              setActiveTab('home');
-              navigateUrl('/');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="map" label="Memuat peta wilayah Kalimantan..." />}>
+            <KalimantanMapDirectoryView
+              session={session}
+              user={user}
+              onNotify={(m, t) => notify(m, t)}
+              onFilterCatalogByRegion={({ provinceId, regencyId }) => {
+                setLocation(regencyId || provinceId || 'semua');
+                setActiveTab('home');
+                navigateUrl('/');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          </Suspense>
         )}
 
         {activeTab === 'supplier' && (
-          <div className="animate-fade-up">
+          <Suspense fallback={<ContextualSkeleton variant="supplier" label="Memuat profil supplier..." />}>
             <SupplierProfileView
               supplierId={activeSupplierId}
               currentUserId={user.id}
@@ -1067,65 +1267,76 @@ export default function App() {
               onToggleSave={handleToggleSave}
               onStartChat={handleStartChat}
             />
-          </div>
+          </Suspense>
         )}
 
         {activeTab === 'admin' && user.isAdmin && (
-          <AdminDashboardView
-            session={session}
-            onNotify={(m, t) => notify(m, t)}
-          />
+          <Suspense fallback={<ContextualSkeleton variant="dashboard" label="Memuat konsol admin..." />}>
+            <AdminDashboardView
+              session={session}
+              onNotify={(m, t) => notify(m, t)}
+            />
+          </Suspense>
+        )}
+        </PageTransition>
+
+        {/* Modal Detail Barang (Lazy) */}
+        {detailItem && (
+          <Suspense fallback={null}>
+            <ItemDetailModal
+              item={detailItem}
+              session={session}
+              currentUserId={user.id}
+              isSaved={savedIds.has(detailItem.id)}
+              onClose={() => setDetailItem(null)}
+              onToggleSave={handleToggleSave}
+              onRequireAuth={() => {
+                setDetailItem(null);
+                navigateUrl('/login', true);
+              }}
+              onStartChat={handleStartChat}
+              onOpenSupplier={handleOpenSupplier}
+              onRequestCreated={bumpRefresh}
+            />
+          </Suspense>
         )}
 
-        {/* Modal Detail Barang */}
-        <ItemDetailModal
-          item={detailItem}
-          session={session}
-          currentUserId={user.id}
-          isSaved={detailItem ? savedIds.has(detailItem.id) : false}
-          onClose={() => setDetailItem(null)}
-          onToggleSave={handleToggleSave}
-          onRequireAuth={() => {
-            setDetailItem(null);
-            navigateUrl('/login', true);
-          }}
-          onStartChat={handleStartChat}
-          onOpenSupplier={handleOpenSupplier}
-          onRequestCreated={bumpRefresh}
-        />
-
-        {/* Second Life AI Agent Interactive Chat Drawer */}
-        <SecondLifeAiDrawer
-          open={aiDrawerOpen}
-          onClose={() => setAiDrawerOpen(false)}
-          session={session}
-          user={user}
-          activeLocation={location}
-          presetPrompt={aiPresetPrompt}
-          onConsumePreset={() => setAiPresetPrompt(null)}
-          onOpenDetailById={(itemId) => {
-            const match = catalogItems.find((item) => item.id === itemId);
-            if (match) {
-              handleOpenDetail(match);
-            } else {
-              notify('Membuka halaman Jelajahi untuk menampilkan detail listing.', 'success');
-              handleChangeTab('category');
-            }
-          }}
-          onNavigateGroup={(group) => handleOpenGroup(group)}
-          onNavigateTab={(tab) => handleChangeTab(tab as NavTab)}
-          onOpenScan={() => handleOpenScan('ITEMS')}
-          onOpenFullWorkspace={() => {
-            setActiveTab('agent');
-            navigateUrl(getPathForTab('agent'));
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          catalogItems={catalogItems}
-        />
+        {/* Second Life AI Agent Interactive Chat Drawer (Lazy) */}
+        {aiDrawerOpen && (
+          <Suspense fallback={null}>
+            <SecondLifeAiDrawer
+              open={aiDrawerOpen}
+              onClose={() => setAiDrawerOpen(false)}
+              session={session}
+              user={user}
+              activeLocation={location}
+              presetPrompt={aiPresetPrompt}
+              onConsumePreset={() => setAiPresetPrompt(null)}
+              onOpenDetailById={(itemId) => {
+                const match = catalogItems.find((item) => item.id === itemId);
+                if (match) {
+                  handleOpenDetail(match);
+                } else {
+                  notify('Membuka halaman Jelajahi untuk menampilkan detail listing.', 'success');
+                  handleChangeTab('category');
+                }
+              }}
+              onNavigateGroup={(group) => handleOpenGroup(group)}
+              onNavigateTab={(tab) => handleChangeTab(tab as NavTab)}
+              onOpenScan={() => handleOpenScan('ITEMS')}
+              onOpenFullWorkspace={() => {
+                setActiveTab('agent');
+                navigateUrl(getPathForTab('agent'));
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              catalogItems={catalogItems}
+            />
+          </Suspense>
+        )}
 
         {/* Toast Pemberitahuan */}
         {renderToast()}
       </DashboardShell>
-    </>
+    </MotionRoot>
   );
 }

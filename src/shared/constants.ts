@@ -338,11 +338,41 @@ export function formatPrice(isFree: boolean, priceAmount: number | null | undefi
   return `Rp ${priceAmount.toLocaleString('id-ID')}`;
 }
 
+export type DateFormatPreference = 'id_long' | 'numeric' | 'iso';
+
 export function formatDateId(iso: string | Date | null | undefined): string {
   if (!iso) return '—';
   const date = typeof iso === 'string' ? new Date(iso) : iso;
   if (Number.isNaN(date.getTime())) return '—';
   return date.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+export function formatDateByPreference(
+  iso: string | Date | null | undefined,
+  format: DateFormatPreference = 'id_long',
+  lang: 'id' | 'en' = 'id',
+): string {
+  if (!iso) return '—';
+  const date = typeof iso === 'string' ? new Date(iso) : iso;
+  if (Number.isNaN(date.getTime())) return '—';
+  if (format === 'iso') {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  if (format === 'numeric') {
+    return date.toLocaleDateString(lang === 'en' ? 'en-GB' : 'id-ID', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  }
+  return date.toLocaleDateString(lang === 'en' ? 'en-US' : 'id-ID', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

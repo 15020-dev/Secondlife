@@ -21,17 +21,31 @@ export interface NotificationPreferences {
   statusUpdates: boolean;
   reminders: boolean;
   systemInfo: boolean;
+  materialRecommendations?: boolean;
+  newSupplier?: boolean;
+  stockUpdates?: boolean;
+  aiRecommendations?: boolean;
+}
+
+export interface AccessibilityPreferences {
+  reducedMotion?: boolean;
+  highContrast?: boolean;
+  largeText?: boolean;
+  strongFocus?: boolean;
 }
 
 export interface AppPreferences {
   language: 'id' | 'en';
-  theme: 'light' | 'dark';
+  theme: 'light' | 'dark' | 'system';
+  dateFormat?: 'id_long' | 'numeric' | 'iso';
+  interfaceDensity?: 'comfortable' | 'compact';
   preferredCategories: string[];
   preferredLocation: string;
   preferredProvinceId?: string;
   preferredRegencyId?: string;
   preferredDistrictId?: string;
   profilePrivacy: 'public' | 'community' | 'private';
+  accessibility?: AccessibilityPreferences;
 }
 
 export interface ApiUser {
@@ -1016,6 +1030,45 @@ export async function revokeOtherSessions(
   session: SessionConfig,
 ): Promise<{ ok: boolean; revokedAllDevices: boolean; message: string }> {
   return apiRequest(session, '/api/me/revoke-sessions', { method: 'POST' });
+}
+
+export interface PrivateCoordinatesRecord {
+  latitude: number;
+  longitude: number;
+  accuracyMeters: number | null;
+  precisionLevel: string;
+  isPublic: boolean;
+  consentGranted: boolean;
+  updatedAt?: string | null;
+}
+
+export async function fetchMyPrivateCoordinates(
+  session: SessionConfig,
+): Promise<{ hasCoordinates: boolean; coordinates: PrivateCoordinatesRecord | null }> {
+  return apiRequest(session, '/api/locations/my-coordinates');
+}
+
+export async function saveMyPrivateCoordinates(
+  session: SessionConfig,
+  payload: {
+    latitude: number;
+    longitude: number;
+    accuracyMeters?: number | null;
+    consentGranted: true;
+  },
+): Promise<{ saved: boolean; isPublic: boolean }> {
+  return apiRequest(session, '/api/locations/my-coordinates', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export async function deleteMyPrivateCoordinates(
+  session: SessionConfig,
+): Promise<{ deleted: boolean }> {
+  return apiRequest(session, '/api/locations/my-coordinates', {
+    method: 'DELETE',
+  });
 }
 
 export async function confirmItemUtilization(

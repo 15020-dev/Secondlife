@@ -669,12 +669,18 @@ productionRouter.patch(
             statusUpdates: z.boolean().optional(),
             reminders: z.boolean().optional(),
             systemInfo: z.boolean().optional(),
+            materialRecommendations: z.boolean().optional(),
+            newSupplier: z.boolean().optional(),
+            stockUpdates: z.boolean().optional(),
+            aiRecommendations: z.boolean().optional(),
           })
           .optional(),
         appPrefs: z
           .object({
             language: z.enum(['id', 'en']).optional(),
-            theme: z.enum(['light', 'dark']).optional(),
+            theme: z.enum(['light', 'dark', 'system']).optional(),
+            dateFormat: z.enum(['id_long', 'numeric', 'iso']).optional(),
+            interfaceDensity: z.enum(['comfortable', 'compact']).optional(),
             preferredCategories: z
               .array(z.enum(['ITEMS', 'FOOD', 'SERVICE']))
               .min(1, 'Pilih minimal satu kategori.')
@@ -684,6 +690,14 @@ productionRouter.patch(
             preferredRegencyId: z.string().trim().max(12).optional(),
             preferredDistrictId: z.string().trim().max(16).optional(),
             profilePrivacy: z.enum(['public', 'community', 'private']).optional(),
+            accessibility: z
+              .object({
+                reducedMotion: z.boolean().optional(),
+                highContrast: z.boolean().optional(),
+                largeText: z.boolean().optional(),
+                strongFocus: z.boolean().optional(),
+              })
+              .optional(),
           })
           .optional(),
       });
@@ -703,6 +717,11 @@ productionRouter.patch(
         ...DEFAULT_APP_PREFS,
         ...u.appPrefs,
         ...(parsed.data.appPrefs ?? {}),
+        accessibility: {
+          ...(DEFAULT_APP_PREFS.accessibility ?? {}),
+          ...(u.appPrefs?.accessibility ?? {}),
+          ...(parsed.data.appPrefs?.accessibility ?? {}),
+        },
       };
 
       await db
