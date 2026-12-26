@@ -1,4 +1,10 @@
 export const GENERATED_IMAGES = {
+  kalimantanHero: '/src/assets/images/kalimantan_hero_landscape_1798270838392.jpg',
+  storyNature: '/src/assets/images/story_nature_editorial_1798270837823.jpg',
+  categoryTextile: '/src/assets/images/category_textile_editorial_1798270840740.jpg',
+  categoryOrganic: '/src/assets/images/category_organic_editorial_1798270841336.jpg',
+  categoryService: '/src/assets/images/category_service_editorial_1798270838547.jpg',
+  finalCtaKalimantan: '/src/assets/images/final_cta_kalimantan_sunset_1798270841797.jpg',
   heroBiomorphic: '/src/assets/images/hero_biomorphic_emerald_1798165698297.jpg',
   ecosystemBiosphere: '/src/assets/images/showcase_digital_ecosystem_1798165699310.jpg',
   textileBiotech: '/src/assets/images/showcase_textile_biotech_1798165697218.jpg',
@@ -125,6 +131,11 @@ export const LOCATION_LABELS: Record<string, string> = {
   banjarmasin: 'Kota Banjarmasin',
   banjarbaru: 'Kota Banjarbaru',
   tarakan: 'Kota Tarakan',
+  '61': 'Kalimantan Barat',
+  '62': 'Kalimantan Tengah',
+  '63': 'Kalimantan Selatan',
+  '64': 'Kalimantan Timur',
+  '65': 'Kalimantan Utara',
   semua: 'Semua Kalimantan',
   all_kalimantan: 'Seluruh Pulau Kalimantan',
 };
@@ -140,6 +151,11 @@ export const LOCATION_FULL_LABELS: Record<string, string> = {
   banjarmasin: 'Kota Banjarmasin, Kalimantan Selatan',
   banjarbaru: 'Kota Banjarbaru, Kalimantan Selatan',
   tarakan: 'Kota Tarakan, Kalimantan Utara',
+  '61': 'Kalimantan Barat',
+  '62': 'Kalimantan Tengah',
+  '63': 'Kalimantan Selatan',
+  '64': 'Kalimantan Timur',
+  '65': 'Kalimantan Utara',
   semua: 'Seluruh Pulau Kalimantan',
 };
 
@@ -184,8 +200,14 @@ export function formatLocationLabel(raw: string | null | undefined, full = false
   if (lower === 'semua' || lower === 'all_kalimantan') return 'Seluruh Pulau Kalimantan';
   const opt = LOCATION_OPTIONS.find((o) => o.value === clean || o.regencyId === clean);
   if (opt) return full ? opt.fullLabel : opt.label;
+  const provFilter = LOCATION_FILTER_OPTIONS.find((o) => o.value === clean);
+  if (provFilter) return provFilter.label;
   if (full && LOCATION_FULL_LABELS[lower]) return LOCATION_FULL_LABELS[lower];
   if (LOCATION_LABELS[lower]) return LOCATION_LABELS[lower];
+  const bpsPrefixMatch = clean.match(/^(6[1-5])(?:\.\d{2}){0,3}$/);
+  if (bpsPrefixMatch) {
+    return LOCATION_LABELS[bpsPrefixMatch[1]] || 'Pulau Kalimantan';
+  }
   return clean
     .replace(/\bPalangkaraya\b/gi, 'Palangka Raya')
     .replace(/\bBanjar Baru\b/gi, 'Banjarbaru')

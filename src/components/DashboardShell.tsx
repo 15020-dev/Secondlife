@@ -4,6 +4,7 @@ import {
   Bell,
   Bot,
   CheckSquare,
+  ChevronDown,
   Compass,
   Handshake,
   Heart,
@@ -188,6 +189,7 @@ export function DashboardShell({
   children,
 }: DashboardShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [exploreOpen, setExploreOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -200,11 +202,15 @@ export function DashboardShell({
   }, []);
 
   React.useEffect(() => {
-    if (!drawerOpen && !profileOpen && !logoutConfirmOpen) return;
+    if (!drawerOpen && !exploreOpen && !profileOpen && !logoutConfirmOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (logoutConfirmOpen) {
         if (!loggingOut) setLogoutConfirmOpen(false);
+        return;
+      }
+      if (exploreOpen) {
+        setExploreOpen(false);
         return;
       }
       if (profileOpen) {
@@ -217,7 +223,7 @@ export function DashboardShell({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [drawerOpen, profileOpen, logoutConfirmOpen, loggingOut]);
+  }, [drawerOpen, exploreOpen, profileOpen, logoutConfirmOpen, loggingOut]);
 
   const handleConfirmLogout = async () => {
     setLoggingOut(true);
@@ -281,16 +287,16 @@ export function DashboardShell({
               : 'border-b border-[#064E3B]/6 bg-[#F8FAF8]/80 backdrop-blur-md dark:border-[#A7F3D0]/10 dark:bg-[#0B201A]/85'
           }`}
         >
-        <div className="mx-auto flex h-[52px] max-w-7xl items-center justify-between gap-3 px-3.5 sm:h-16 sm:gap-4 sm:px-6 lg:gap-8">
-          {/* Zone 1: Hamburger + Brand Logo */}
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:h-16 sm:px-6 lg:gap-8 lg:px-8">
+          {/* Zone 1: Menu (mobile/drawer) + Official Brand Logo */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Buka semua menu"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[#064E3B] transition-colors hover:bg-[#D1FAE5]/70 sm:h-10 sm:w-10 dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-[#0B3227] transition-colors hover:bg-[#E1F1E9] sm:h-9.5 sm:w-9.5 dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
             >
-              <Menu className="h-5 w-5" strokeWidth={2.2} />
+              <Menu className="h-[19px] w-[19px]" strokeWidth={1.9} />
             </button>
             <button
               type="button"
@@ -300,103 +306,226 @@ export function DashboardShell({
             >
               <BrandLogo
                 variant="horizontal"
-                sizeClass="h-7 w-7 sm:h-9 sm:w-9"
-                wordmarkHeightClass="h-[17px] sm:h-[21px]"
+                sizeClass="h-7 w-7 sm:h-8 sm:w-8"
+                wordmarkHeightClass="h-[16px] sm:h-[19px]"
                 tone="eco"
               />
             </button>
           </div>
 
-          {/* Zone 2: Clean Single-Line Editorial Navigation Links (Desktop) */}
+          {/* Zone 2: Minimal Single-Line Editorial Navigation (Home, About, Explore, AI Agent) */}
           <nav
-            className="hidden items-center gap-6 md:flex lg:gap-7"
+            className="hidden items-center gap-7 md:flex lg:gap-9"
             aria-label="Navigasi utama"
           >
-            {[
-              { label: 'Beranda', active: activeTab === 'home', onClick: () => handleNav('home') },
-              {
-                label: 'Textile',
-                active: activeTab === 'category' && selectedGroup === 'ITEMS',
-                onClick: () => handleGroupNav('ITEMS'),
-              },
-              {
-                label: 'Organic',
-                active: activeTab === 'category' && selectedGroup === 'FOOD',
-                onClick: () => handleGroupNav('FOOD'),
-              },
-              {
-                label: 'Service',
-                active: activeTab === 'category' && selectedGroup === 'SERVICE',
-                onClick: () => handleGroupNav('SERVICE'),
-              },
-              {
-                label: 'Tentang Kami',
-                active: activeTab === 'about',
-                onClick: () => handleNav('about'),
-              },
-              {
-                label: 'AI Agent',
-                active: activeTab === 'agent',
-                isAi: true,
-                onClick: () => (onOpenAiAssistant ? onOpenAiAssistant() : handleNav('agent')),
-              },
-            ].map((item) => (
+            <button
+              type="button"
+              onClick={() => {
+                setExploreOpen(false);
+                handleNav('home');
+              }}
+              className={`relative inline-flex shrink-0 items-center whitespace-nowrap py-1.5 text-[13.5px] font-medium transition-colors ${
+                activeTab === 'home'
+                  ? 'text-[#0A3126] dark:text-[#F0F9F5]'
+                  : 'text-[#48635A] hover:text-[#0A3126] dark:text-[#A7C4B9] dark:hover:text-[#F0F9F5]'
+              }`}
+            >
+              Home
+              {activeTab === 'home' && (
+                <motion.span
+                  layoutId="sl-desktop-nav-indicator"
+                  transition={{ duration: 0.28, ease: SL_EASE }}
+                  aria-hidden="true"
+                  className="absolute right-0 -bottom-0.5 left-0 h-[1.5px] rounded-full bg-[#0C6A50] dark:bg-[#6EE7B7]"
+                />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setExploreOpen(false);
+                handleNav('about');
+              }}
+              className={`relative inline-flex shrink-0 items-center whitespace-nowrap py-1.5 text-[13.5px] font-medium transition-colors ${
+                activeTab === 'about'
+                  ? 'text-[#0A3126] dark:text-[#F0F9F5]'
+                  : 'text-[#48635A] hover:text-[#0A3126] dark:text-[#A7C4B9] dark:hover:text-[#F0F9F5]'
+              }`}
+            >
+              About
+              {activeTab === 'about' && (
+                <motion.span
+                  layoutId="sl-desktop-nav-indicator"
+                  transition={{ duration: 0.28, ease: SL_EASE }}
+                  aria-hidden="true"
+                  className="absolute right-0 -bottom-0.5 left-0 h-[1.5px] rounded-full bg-[#0C6A50] dark:bg-[#6EE7B7]"
+                />
+              )}
+            </button>
+
+            {/* Explore Dropdown */}
+            <div className="relative">
               <button
-                key={item.label}
                 type="button"
-                onClick={item.onClick}
-                className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap py-1.5 text-sm font-semibold transition-colors ${
-                  item.isAi
-                    ? 'text-[#064E3B] hover:text-[#047857] dark:text-[#6EE7B7] dark:hover:text-[#A7F3D0]'
-                    : item.active
-                      ? 'text-[#064E3B] dark:text-[#EAF4F1]'
-                      : 'text-[#3F5951] hover:text-[#064E3B] dark:text-[#B4CDC6] dark:hover:text-[#EAF4F1]'
+                aria-expanded={exploreOpen}
+                aria-haspopup="menu"
+                onClick={() => {
+                  setProfileOpen(false);
+                  setExploreOpen((v) => !v);
+                }}
+                className={`relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap py-1.5 text-[13.5px] font-medium transition-colors ${
+                  activeTab === 'category' || activeTab === 'map' || activeTab === 'compatibility'
+                    ? 'text-[#0A3126] dark:text-[#F0F9F5]'
+                    : 'text-[#48635A] hover:text-[#0A3126] dark:text-[#A7C4B9] dark:hover:text-[#F0F9F5]'
                 }`}
               >
-                {item.isAi && <Sparkles className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" aria-hidden="true" />}
-                {item.label}
-                {item.active && (
+                <span>Explore</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                    exploreOpen ? 'rotate-180' : ''
+                  }`}
+                />
+                {(activeTab === 'category' || activeTab === 'map' || activeTab === 'compatibility') && (
                   <motion.span
                     layoutId="sl-desktop-nav-indicator"
                     transition={{ duration: 0.28, ease: SL_EASE }}
                     aria-hidden="true"
-                    className="absolute right-0 -bottom-0.5 left-0 h-[2px] rounded-full bg-[#047857] dark:bg-[#6EE7B7]"
+                    className="absolute right-0 -bottom-0.5 left-0 h-[1.5px] rounded-full bg-[#0C6A50] dark:bg-[#6EE7B7]"
                   />
                 )}
               </button>
-            ))}
+
+              {exploreOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setExploreOpen(false)}
+                  />
+                  <div
+                    role="menu"
+                    aria-label="Menu Explore"
+                    className="sl-dropdown-in absolute top-full left-1/2 z-40 mt-3 w-72 -translate-x-1/2 overflow-hidden rounded-2xl border border-[#064E3B]/10 bg-white/95 p-2 shadow-[0_20px_48px_rgba(4,30,22,0.12)] backdrop-blur-2xl dark:border-[#A7F3D0]/16 dark:bg-[#0D231C]/96"
+                  >
+                    {[
+                      {
+                        label: 'Textile',
+                        desc: 'Material tekstil siap olah & kreasi',
+                        icon: Shirt,
+                        onClick: () => handleGroupNav('ITEMS'),
+                      },
+                      {
+                        label: 'Organic',
+                        desc: 'Sumber daya alami & produk organik',
+                        icon: Leaf,
+                        onClick: () => handleGroupNav('FOOD'),
+                      },
+                      {
+                        label: 'Service',
+                        desc: 'Perbaikan, upcycling & layanan lokal',
+                        icon: Handshake,
+                        onClick: () => handleGroupNav('SERVICE'),
+                      },
+                      {
+                        label: 'Peta Kalimantan',
+                        desc: 'Jaringan sumber daya lima provinsi',
+                        icon: MapPin,
+                        onClick: () => handleNav('map'),
+                      },
+                      {
+                        label: 'Compatibility Check',
+                        desc: 'Evaluasi kecocokan material',
+                        icon: Compass,
+                        onClick: () => handleNav('compatibility'),
+                      },
+                    ].map((entry) => {
+                      const EntryIcon = entry.icon;
+                      return (
+                        <button
+                          key={entry.label}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setExploreOpen(false);
+                            entry.onClick();
+                          }}
+                          className="flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-[#EFF6F2] dark:hover:bg-[#143328]"
+                        >
+                          <EntryIcon className="mt-0.5 h-4 w-4 shrink-0 text-[#0C6A50] dark:text-[#6EE7B7]" strokeWidth={1.8} />
+                          <span className="min-w-0">
+                            <span className="block text-[13px] font-semibold text-[#0E2921] dark:text-[#EDF7F3]">
+                              {entry.label}
+                            </span>
+                            <span className="block text-[11.5px] text-[#557067] dark:text-[#96B5AA]">
+                              {entry.desc}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setExploreOpen(false);
+                if (onOpenAiAssistant) onOpenAiAssistant();
+                else handleNav('agent');
+              }}
+              className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap py-1.5 text-[13.5px] font-semibold transition-colors ${
+                activeTab === 'agent'
+                  ? 'text-[#0A3126] dark:text-[#6EE7B7]'
+                  : 'text-[#0C6A50] hover:text-[#08382B] dark:text-[#6EE7B7] dark:hover:text-[#A7F3D0]'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>AI Agent</span>
+              {activeTab === 'agent' && (
+                <motion.span
+                  layoutId="sl-desktop-nav-indicator"
+                  transition={{ duration: 0.28, ease: SL_EASE }}
+                  aria-hidden="true"
+                  className="absolute right-0 -bottom-0.5 left-0 h-[1.5px] rounded-full bg-[#0C6A50] dark:bg-[#6EE7B7]"
+                />
+              )}
+            </button>
           </nav>
 
-          {/* Zone 3: Notification Bell + Profile Avatar */}
+          {/* Zone 3: Notifications (when signed in) + Profile / Account */}
           <div className="relative flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-            {unreadMessagesCount > 0 && (
+            {user && unreadMessagesCount > 0 && (
               <button
                 type="button"
                 onClick={() => handleNav('messages')}
                 aria-label={`Pesan (${unreadMessagesCount} belum dibaca)`}
-                className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#064E3B] transition-colors hover:bg-[#D1FAE5]/70 sm:h-10 sm:w-10 dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#064E3B] transition-colors hover:bg-[#D1FAE5]/70 sm:h-9.5 sm:w-9.5 dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
               >
-                <MessageSquare className="h-[18px] w-[18px]" strokeWidth={2} />
-                <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-[#047857] ring-2 ring-white dark:ring-[#0B201A]" />
+                <MessageSquare className="h-[17px] w-[17px]" strokeWidth={1.9} />
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#047857] ring-2 ring-white dark:ring-[#0B201A]" />
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => handleNav('notifications')}
-              aria-label="Notifikasi"
-              className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#064E3B] ring-1 ring-[#064E3B]/10 transition-all hover:bg-[#D1FAE5]/70 sm:h-10 sm:w-10 dark:bg-[#123128] dark:text-[#A7F3D0] dark:ring-[#A7F3D0]/16 dark:hover:bg-[#194035]"
-            >
-              <Bell
-                className={`h-[18px] w-[18px] ${notificationCount > 0 ? 'sl-bell-wiggle' : ''}`}
-                strokeWidth={2}
-              />
-              {notificationCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#D12C4A] px-1 text-[11px] font-bold text-white ring-2 ring-white tabular-nums dark:ring-[#0B201A]">
-                  {notificationCount > 9 ? '9+' : notificationCount}
-                </span>
-              )}
-            </button>
+            {user && (
+              <button
+                type="button"
+                onClick={() => handleNav('notifications')}
+                aria-label="Notifikasi"
+                className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#064E3B] ring-1 ring-[#064E3B]/10 transition-all hover:bg-[#E1F1E9] sm:h-9.5 sm:w-9.5 dark:bg-[#123128] dark:text-[#A7F3D0] dark:ring-[#A7F3D0]/16 dark:hover:bg-[#194035]"
+              >
+                <Bell
+                  className={`h-[17px] w-[17px] ${notificationCount > 0 ? 'sl-bell-wiggle' : ''}`}
+                  strokeWidth={1.9}
+                />
+                {notificationCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#D12C4A] px-1 text-[10.5px] font-bold text-white ring-2 ring-white tabular-nums dark:ring-[#0B201A]">
+                    {notificationCount > 9 ? '9+' : notificationCount}
+                  </span>
+                )}
+              </button>
+            )}
 
             <button
               type="button"
@@ -735,7 +864,13 @@ export function DashboardShell({
       )}
 
       {/* Main Content */}
-      <main className="pb-safe-nav mx-auto w-full max-w-7xl px-3.5 pt-4 sm:px-6 sm:pt-6">
+      <main
+        className={
+          activeTab === 'home'
+            ? 'pb-safe-nav w-full overflow-x-clip'
+            : 'pb-safe-nav mx-auto w-full max-w-7xl px-3.5 pt-4 sm:px-6 sm:pt-6'
+        }
+      >
         {children}
       </main>
 
