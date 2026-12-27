@@ -71,7 +71,47 @@ const LOADING_DIST_TEXT = 'Memuat kecamatan...';
 const LOADING_VILL_TEXT = 'Memuat desa/kelurahan...';
 const EMPTY_TEXT = 'Tidak ditemukan wilayah.';
 const ERROR_TEXT = 'Gagal memuat data wilayah. Silakan coba kembali.';
+const ERROR_EMPTY_SERVER =
+  'Data wilayah di server kosong. Pastikan backend dan database wilayah sudah terdeploy.';
+const ERROR_TIMEOUT =
+  'Koneksi ke server wilayah melewati batas waktu (timeout). Silakan coba kembali.';
+const ERROR_NETWORK_CORS =
+  'Server wilayah tidak dapat dihubungi atau diblokir CORS. Periksa koneksi backend Production.';
+const ERROR_NON_JSON =
+  'Endpoint wilayah belum aktif di server (respons bukan JSON). Periksa deployment backend.';
+const ERROR_BAD_PARAM =
+  'Parameter kode wilayah tidak valid. Silakan pilih ulang wilayah induk.';
 const DEFAULT_REGENCY_PLACEHOLDER = 'Pilih kabupaten/kota.';
+
+type LocationErrorKind =
+  | 'timeout'
+  | 'network_or_cors'
+  | 'bad_param'
+  | 'db_unavailable'
+  | 'non_json'
+  | 'empty_data'
+  | 'unknown';
+
+class LocationFetchError extends Error {
+  kind: LocationErrorKind;
+  status?: number;
+  retryable: boolean;
+
+  constructor(message: string, kind: LocationErrorKind, retryable: boolean, status?: number) {
+    super(message);
+    this.name = 'LocationFetchError';
+    this.kind = kind;
+    this.retryable = retryable;
+    this.status = status;
+  }
+}
+
+function getLocationErrorMessage(err: unknown): string {
+  if (err instanceof LocationFetchError) return err.message;
+  if (err instanceof DOMException && err.name === 'AbortError') return ERROR_TIMEOUT;
+  if (err instanceof TypeError) return ERROR_NETWORK_CORS;
+  return ERROR_TEXT;
+}
 
 function waitMs(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -110,14 +150,22 @@ async function fetchLocationJson<T>(url: string, parentSignal: AbortSignal): Pro
       });
       const contentType = res.headers.get('content-type') || '';
       if (!res.ok) {
-        if (attempt < maxAttempts && TRANSIENT_HTTP_STATUS.has(res.status)) {
-          await waitMs(450, parentSignal);
+        if (res.status === 400 || res.status === 422) {
+          throw new LocationFetchError(ERROR_BAD_PARAM, 'bad_param', false, res.status);
+        }
+        const isTransient = TRANSIENT_HTTP_STATUS.has(res.status);
+        if (attempt < maxAttempts && isTransient) {
+          await waitMs(500, parentSignal);
           continue;
         }
-        throw new Error(`HTTP ${res.status}`);
+        const serverErr =
+          res.status >= 500
+            ? `Database atau server wilayah tidak tersedia (HTTP ${res.status}). Silakan coba beberapa saat lagi.`
+            : `Gagal memuat data wilayah (HTTP ${res.status}). Silakan coba kembali.`;
+        throw new LocationFetchError(serverErr, 'db_unavailable', isTransient, res.status);
       }
       if (!contentType.includes('application/json')) {
-        throw new Error('Respons server bukan JSON.');
+        throw new LocationFetchError(ERROR_NON_JSON, 'non_json', false, res.status);
       }
       return (await res.json()) as T;
     } catch (err) {
@@ -125,8 +173,11 @@ async function fetchLocationJson<T>(url: string, parentSignal: AbortSignal): Pro
       if (parentSignal.aborted) {
         throw err;
       }
+      if (err instanceof LocationFetchError && !err.retryable) {
+        throw err;
+      }
       if (attempt < maxAttempts) {
-        await waitMs(450, parentSignal);
+        await waitMs(500, parentSignal);
         continue;
       }
       throw err;
@@ -135,7 +186,9 @@ async function fetchLocationJson<T>(url: string, parentSignal: AbortSignal): Pro
       parentSignal.removeEventListener('abort', onParentAbort);
     }
   }
-  throw lastError instanceof Error ? lastError : new Error(ERROR_TEXT);
+  throw lastError instanceof Error
+    ? lastError
+    : new LocationFetchError(ERROR_TEXT, 'unknown', false);
 }
 
 interface SearchableRegionSelectProps {
@@ -317,7 +370,7 @@ function SearchableRegionSelect({
   const triggerText = loading
     ? loadingText
     : error && items.length === 0
-      ? ERROR_TEXT
+      ? error
       : displayValue || (emptyData ? EMPTY_TEXT : placeholder);
 
   const isPlaceholder = !value || loading || (Boolean(error) && items.length === 0);
@@ -406,7 +459,7 @@ function SearchableRegionSelect({
               </div>
             ) : error && items.length === 0 ? (
               <div className="space-y-2 px-3 py-3 text-center">
-                <p className="text-xs font-semibold text-[#A11D38] dark:text-[#FECDD3]">{ERROR_TEXT}</p>
+                <p className="text-xs font-semibold text-[#A11D38] dark:text-[#FECDD3]">{error}</p>
                 {onRetry && (
                   <button
                     type="button"
@@ -581,12 +634,12 @@ export function LocationPicker({
           );
           setProvError(null);
         } else {
-          setProvError(ERROR_TEXT);
+          setProvError(ERROR_EMPTY_SERVER);
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!controller.signal.aborted) {
-          setProvError(ERROR_TEXT);
+          setProvError(getLocationErrorMessage(err));
         }
       })
       .finally(() => {
@@ -628,7 +681,7 @@ export function LocationPicker({
           if (list.length === 0) {
             setRegencies([]);
             setRegLoadedFor('');
-            setRegError(ERROR_TEXT);
+            setRegError(ERROR_EMPTY_SERVER);
           } else {
             setRegencies(list);
             setRegLoadedFor(provinceId);
@@ -636,11 +689,11 @@ export function LocationPicker({
           }
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!controller.signal.aborted) {
           setRegencies([]);
           setRegLoadedFor('');
-          setRegError(ERROR_TEXT);
+          setRegError(getLocationErrorMessage(err));
         }
       })
       .finally(() => {
@@ -682,7 +735,7 @@ export function LocationPicker({
           if (list.length === 0) {
             setDistricts([]);
             setDistLoadedFor('');
-            setDistError(ERROR_TEXT);
+            setDistError(ERROR_EMPTY_SERVER);
           } else {
             setDistricts(list);
             setDistLoadedFor(regencyId);
@@ -690,11 +743,11 @@ export function LocationPicker({
           }
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!controller.signal.aborted) {
           setDistricts([]);
           setDistLoadedFor('');
-          setDistError(ERROR_TEXT);
+          setDistError(getLocationErrorMessage(err));
         }
       })
       .finally(() => {
@@ -736,7 +789,7 @@ export function LocationPicker({
           if (list.length === 0) {
             setVillages([]);
             setVillLoadedFor('');
-            setVillError(ERROR_TEXT);
+            setVillError(ERROR_EMPTY_SERVER);
           } else {
             setVillages(list);
             setVillLoadedFor(districtId);
@@ -744,11 +797,11 @@ export function LocationPicker({
           }
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!controller.signal.aborted) {
           setVillages([]);
           setVillLoadedFor('');
-          setVillError(ERROR_TEXT);
+          setVillError(getLocationErrorMessage(err));
         }
       })
       .finally(() => {
@@ -821,16 +874,22 @@ export function LocationPicker({
           if (!controller.signal.aborted) {
             const hits = Array.isArray(data?.results) ? data.results : [];
             setSearchResults(hits);
-            setSearchEmpty(hits.length === 0);
-            setSearchActiveIndex(0);
-            setSearchOpen(true);
+            if (hits.length === 0 && provError) {
+              setSearchEmpty(false);
+              setSearchError(ERROR_EMPTY_SERVER);
+              setSearchOpen(false);
+            } else {
+              setSearchEmpty(hits.length === 0);
+              setSearchActiveIndex(0);
+              setSearchOpen(true);
+            }
           }
         })
-        .catch(() => {
+        .catch((err) => {
           if (!controller.signal.aborted) {
             setSearchResults([]);
             setSearchEmpty(false);
-            setSearchError(ERROR_TEXT);
+            setSearchError(getLocationErrorMessage(err));
           }
         })
         .finally(() => {
@@ -841,7 +900,7 @@ export function LocationPicker({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [searchTerm, allowAutocomplete]);
+  }, [searchTerm, allowAutocomplete, provError]);
 
   // Close autocomplete dropdown on outside pointerdown or Escape
   useEffect(() => {
