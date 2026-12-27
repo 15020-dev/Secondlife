@@ -33,7 +33,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { apiRequest, type ApiUser, type SessionConfig } from '../../lib/api.ts';
+import { apiRequest, resolveApiUrl, type ApiUser, type SessionConfig } from '../../lib/api.ts';
 import {
   cleanRegionName,
   formatDistanceKm,
@@ -462,7 +462,7 @@ export function KalimantanMapDirectoryView({
     }
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 12_000);
-    fetch(`/api/locations/regencies?provinceId=${encodeURIComponent(selectedProvinceId)}`, {
+    fetch(resolveApiUrl(`/api/locations/regencies?provinceId=${encodeURIComponent(selectedProvinceId)}`), {
       signal: controller.signal,
     })
       .then((r) => (r.ok ? r.json() : { regencies: [] }))
@@ -489,7 +489,7 @@ export function KalimantanMapDirectoryView({
     }
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 12_000);
-    fetch(`/api/locations/districts?regencyId=${encodeURIComponent(selectedRegencyId)}`, {
+    fetch(resolveApiUrl(`/api/locations/districts?regencyId=${encodeURIComponent(selectedRegencyId)}`), {
       signal: controller.signal,
     })
       .then((r) => (r.ok ? r.json() : { districts: [] }))
@@ -519,7 +519,7 @@ export function KalimantanMapDirectoryView({
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setAutoBusy(true);
-      fetch(`/api/services/autocomplete?q=${encodeURIComponent(q)}`, {
+      fetch(resolveApiUrl(`/api/services/autocomplete?q=${encodeURIComponent(q)}`), {
         signal: controller.signal,
       })
         .then((r) => (r.ok ? r.json() : { suggestions: [] }))
@@ -593,7 +593,7 @@ export function KalimantanMapDirectoryView({
 
       const dirPromise =
         verificationFilter === 'verified'
-          ? fetch(`/api/services/directory?${qsDir.toString()}`, {
+          ? fetch(resolveApiUrl(`/api/services/directory?${qsDir.toString()}`), {
               signal: controller.signal,
             }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP_DIR'))))
           : apiRequest<{ services?: DirectoryEntry[] }>(
@@ -603,10 +603,10 @@ export function KalimantanMapDirectoryView({
             );
 
       const [provRes, mapRes, dirRes] = await Promise.all([
-        fetch('/api/locations/provinces', { signal: controller.signal }).then((r) =>
+        fetch(resolveApiUrl('/api/locations/provinces'), { signal: controller.signal }).then((r) =>
           r.ok ? r.json() : Promise.reject(new Error('HTTP_PROV')),
         ),
-        fetch(`/api/locations/map-markers?${qsMap.toString()}`, {
+        fetch(resolveApiUrl(`/api/locations/map-markers?${qsMap.toString()}`), {
           signal: controller.signal,
         }).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP_MAP')))),
         dirPromise,

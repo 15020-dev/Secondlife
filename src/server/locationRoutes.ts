@@ -18,6 +18,8 @@ import {
 import { cleanRegionName, haversineDistanceKm } from '../shared/locationUtils.ts';
 import {
   getDistrictsByRegencyCached,
+  getLocationSystemStatus,
+  getOfficialRegionSummary,
   getRegenciesByProvinceCached,
   getRegionDirectoryCache,
   getUserPrivateCoordinates,
@@ -82,22 +84,22 @@ const coordsSchema = z.object({
 export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
   const router = express.Router();
 
-  // 1. All 5 provinces with live administrative & real marketplace distribution stats
+  // 0. Read-only health/count diagnostics for Indonesian region database vs official dataset
+  router.get('/locations/status', async (_req: Request, res: Response) => {
+    try {
+      const status = await getLocationSystemStatus();
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(status);
+    } catch (err) {
+      console.error('[locations/status] error:', err);
+      res.status(500).json({ error: 'Gagal memeriksa status dataset wilayah Indonesia.' });
+    }
+  });
+
+  // 1. All 38 provinces with live administrative & real marketplace distribution stats (DB first, official dataset fallback)
   router.get('/locations/provinces', async (_req: Request, res: Response) => {
     try {
-      const [
-        provRows,
-        regCounts,
-        distCounts,
-        villCounts,
-        matCounts,
-        reqCounts,
-        svcCounts,
-        activeMatRegs,
-        activeReqRegs,
-        activeSvcRegs,
-        proposalProvStats,
-      ] = await Promise.all([
+      const dbBundle = await Promise.all([
         db.select().from(provinces).orderBy(asc(provinces.id)),
         db
           .select({ provinceId: regencies.provinceId, count: sql<number>`count(*)::int` })
@@ -180,7 +182,69 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
           .innerJoin(materialRequests, eq(rescueProposals.requestId, materialRequests.id))
           .where(and(eq(rescueProposals.isDemo, false), eq(materialRequests.isDemo, false)))
           .groupBy(materialRequests.provinceId),
-      ]);
+      ]).catch((dbErr) => {
+        console.warn('[locations/provinces] DB query gagal; mencoba fallback resmi Kepmendagri.', dbErr);
+        return null;
+      });
+
+      const fallbackSummary = getOfficialRegionSummary();
+      if (!dbBundle || dbBundle[0].length === 0) {
+        if (fallbackSummary && fallbackSummary.provinces.length > 0) {
+          const fallbackProvinces = fallbackSummary.provinces.map((p) => ({
+            id: p.id,
+            name: cleanRegionName(p.name),
+            slug: p.slug,
+            capital: p.capital,
+            latitude: p.latitude,
+            longitude: p.longitude,
+            timezoneOffset: null,
+            regencyCount: fallbackSummary.regencyCountByProvince.get(p.id) ?? 0,
+            districtCount: fallbackSummary.districtCountByProvince.get(p.id) ?? 0,
+            villageCount: fallbackSummary.villageCountByProvince.get(p.id) ?? 0,
+            availableMaterialCount: 0,
+            openNeedCount: 0,
+            verifiedServiceCount: 0,
+            activeRegionCount: 0,
+            successfulMatchesCount: 0,
+            confirmedReuseCount: 0,
+            activityStatus: 'Belum ada aktivitas',
+          }));
+          res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+          return res.json({
+            source: fallbackSummary.source,
+            extractedAt: fallbackSummary.extractedAt,
+            meta: { total: fallbackProvinces.length, source: 'kepmendagri_file' },
+            summary: {
+              availableMaterials: 0,
+              openMaterialRequests: 0,
+              verifiedFacilities: 0,
+              activeRegions: 0,
+              successfulMatches: 0,
+              confirmedReuse: 0,
+            },
+            provinces: fallbackProvinces,
+          });
+        }
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(503).json({
+          error: 'Dataset provinsi Indonesia belum tersedia di server.',
+          provinces: [],
+        });
+      }
+
+      const [
+        provRows,
+        regCounts,
+        distCounts,
+        villCounts,
+        matCounts,
+        reqCounts,
+        svcCounts,
+        activeMatRegs,
+        activeReqRegs,
+        activeSvcRegs,
+        proposalProvStats,
+      ] = dbBundle;
 
       const toMap = (rows: Array<{ provinceId: string | null; count: number }>) =>
         new Map(rows.filter((r) => r.provinceId).map((r) => [r.provinceId!, r.count]));
@@ -233,9 +297,9 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
           latitude: p.latitude,
           longitude: p.longitude,
           timezoneOffset: p.timezoneOffset,
-          regencyCount: rMap.get(p.id) ?? 0,
-          districtCount: dMap.get(p.id) ?? 0,
-          villageCount: vMap.get(p.id) ?? 0,
+          regencyCount: rMap.get(p.id) ?? fallbackSummary?.regencyCountByProvince.get(p.id) ?? 0,
+          districtCount: dMap.get(p.id) ?? fallbackSummary?.districtCountByProvince.get(p.id) ?? 0,
+          villageCount: vMap.get(p.id) ?? fallbackSummary?.villageCountByProvince.get(p.id) ?? 0,
           availableMaterialCount,
           openNeedCount,
           verifiedServiceCount,
@@ -248,7 +312,9 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
 
       res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
       res.json({
-        source: provRows[0]?.source || 'Kepmendagri No 300.2.2-2138 Tahun 2025',
+        source: provRows[0]?.source || fallbackSummary?.source || 'Kepmendagri No 300.2.2-2138 Tahun 2025',
+        extractedAt: fallbackSummary?.extractedAt ?? null,
+        meta: { total: enrichedProvinces.length, source: 'database' },
         summary: {
           availableMaterials: enrichedProvinces.reduce((s, p) => s + p.availableMaterialCount, 0),
           openMaterialRequests: enrichedProvinces.reduce((s, p) => s + p.openNeedCount, 0),
@@ -270,7 +336,13 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
     try {
       const provinceId = typeof req.query.provinceId === 'string' ? req.query.provinceId.trim() : '';
       const { regencies: rows, source } = await getRegenciesByProvinceCached(provinceId);
-      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+      if (rows.length === 0) {
+        res.setHeader('Cache-Control', 'no-store');
+      } else if (source === 'kepmendagri_file') {
+        res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+      }
       res.json({
         meta: { total: rows.length, source },
         regencies: rows.map((r) => ({
@@ -297,7 +369,13 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
         return res.status(400).json({ error: 'Parameter regencyId wajib diisi.' });
       }
       const { districts: rows, source } = await getDistrictsByRegencyCached(regencyId);
-      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+      if (rows.length === 0) {
+        res.setHeader('Cache-Control', 'no-store');
+      } else if (source === 'kepmendagri_file') {
+        res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+      }
       res.json({
         meta: { total: rows.length, source },
         districts: rows.map((d) => ({
@@ -321,7 +399,13 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
         return res.status(400).json({ error: 'Parameter districtId wajib diisi.' });
       }
       const { villages: rows, source } = await getVillagesByDistrictCached(districtId);
-      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+      if (rows.length === 0) {
+        res.setHeader('Cache-Control', 'no-store');
+      } else if (source === 'kepmendagri_file') {
+        res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+      }
       res.json({
         meta: { total: rows.length, source },
         villages: rows.map((v) => ({

@@ -69,7 +69,9 @@ function chunk<T>(arr: T[], size: number): T[][] {
   return out;
 }
 
-export async function seedIndonesiaRegions(): Promise<{
+export async function seedIndonesiaRegions(opts?: {
+  skipLegacyBackfill?: boolean;
+}): Promise<{
   provinces: number;
   regencies: number;
   districts: number;
@@ -238,6 +240,18 @@ export async function seedIndonesiaRegions(): Promise<{
           updatedAt: new Date(),
         },
       });
+  }
+
+  if (opts?.skipLegacyBackfill) {
+    return {
+      provinces: data.provinces.length,
+      regencies: data.regencies.length,
+      districts: data.districts.length,
+      villages: data.villages.length,
+      coordinates: coordRows.length,
+      backfilledUsers: 0,
+      backfilledMaterials: 0,
+    };
   }
 
   // 6. Backfill any legacy rows that have regencyId == null using their location string safely

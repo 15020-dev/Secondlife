@@ -38,6 +38,7 @@ import { smartMaterialRouter } from './src/server/smartMaterialRoutes.ts';
 import { intelligenceRouter } from './src/server/intelligenceRoutes.ts';
 import { createLocationRouter } from './src/server/locationRoutes.ts';
 import {
+  ensureOfficialRegionsSeededInBackground,
   getRegionDirectoryCache,
   parseIndonesianLocationsFromText,
   resolveAndValidateHierarchy,
@@ -144,6 +145,7 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '10mb' }));
 const READ_ONLY_LOCATION_PATHS = new Set([
+  '/locations/status',
   '/locations/provinces',
   '/locations/regencies',
   '/locations/districts',
@@ -3641,6 +3643,7 @@ async function startServer() {
   const port = Number(process.env['PORT'] || 3000);
   app.listen(port, '0.0.0.0', () => {
     console.log(`SECOND LIFE server berjalan di http://0.0.0.0:${port}`);
+    ensureOfficialRegionsSeededInBackground();
   });
 }
 

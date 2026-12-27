@@ -66,8 +66,11 @@ const LOCATION_FETCH_TIMEOUT_MS = 12_000;
 const TRANSIENT_HTTP_STATUS = new Set([429, 502, 503, 504]);
 
 const LOADING_TEXT = 'Memuat wilayah...';
+const LOADING_REG_TEXT = 'Memuat kabupaten/kota...';
+const LOADING_DIST_TEXT = 'Memuat kecamatan...';
+const LOADING_VILL_TEXT = 'Memuat desa/kelurahan...';
 const EMPTY_TEXT = 'Tidak ditemukan wilayah.';
-const ERROR_TEXT = 'Gagal memuat data. Coba kembali.';
+const ERROR_TEXT = 'Gagal memuat data wilayah. Silakan coba kembali.';
 const DEFAULT_REGENCY_PLACEHOLDER = 'Pilih kabupaten/kota.';
 
 function waitMs(ms: number, signal: AbortSignal): Promise<void> {
@@ -140,6 +143,7 @@ interface SearchableRegionSelectProps {
   value: string;
   displayValue: string;
   placeholder: string;
+  loadingText?: string;
   searchPlaceholder: string;
   emptyOptionLabel: string;
   items: SelectItem[];
@@ -157,6 +161,7 @@ function SearchableRegionSelect({
   value,
   displayValue,
   placeholder,
+  loadingText = LOADING_TEXT,
   searchPlaceholder,
   emptyOptionLabel,
   items,
@@ -310,7 +315,7 @@ function SearchableRegionSelect({
   };
 
   const triggerText = loading
-    ? LOADING_TEXT
+    ? loadingText
     : error && items.length === 0
       ? ERROR_TEXT
       : displayValue || (emptyData ? EMPTY_TEXT : placeholder);
@@ -397,7 +402,7 @@ function SearchableRegionSelect({
             {loading ? (
               <div className="flex items-center justify-center gap-2 px-3 py-4 text-xs font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-[#047857]" />
-                {LOADING_TEXT}
+                {loadingText}
               </div>
             ) : error && items.length === 0 ? (
               <div className="space-y-2 px-3 py-3 text-center">
@@ -555,7 +560,7 @@ export function LocationPicker({
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const searchListRef = useRef<HTMLDivElement>(null);
 
-  // Load live provinces from PostgreSQL (keeps bundled official 38 provinces available immediately)
+  // Load live provinces from PostgreSQL (or server official dataset fallback)
   useEffect(() => {
     const controller = new AbortController();
     setLoadingProv(true);
@@ -565,7 +570,8 @@ export function LocationPicker({
       controller.signal,
     )
       .then((data) => {
-        if (!controller.signal.aborted && Array.isArray(data?.provinces) && data.provinces.length > 0) {
+        if (controller.signal.aborted) return;
+        if (Array.isArray(data?.provinces) && data.provinces.length > 0) {
           setProvinces(
             data.provinces.map((p) => ({
               ...p,
@@ -573,10 +579,13 @@ export function LocationPicker({
               name: cleanRegionName(p.name),
             })),
           );
+          setProvError(null);
+        } else {
+          setProvError(ERROR_TEXT);
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted && provRetrySeq > 0) {
+        if (!controller.signal.aborted) {
           setProvError(ERROR_TEXT);
         }
       })
@@ -616,8 +625,15 @@ export function LocationPicker({
                 name: cleanRegionName(r.name),
               }))
             : [];
-          setRegencies(list);
-          setRegLoadedFor(provinceId);
+          if (list.length === 0) {
+            setRegencies([]);
+            setRegLoadedFor('');
+            setRegError(ERROR_TEXT);
+          } else {
+            setRegencies(list);
+            setRegLoadedFor(provinceId);
+            setRegError(null);
+          }
         }
       })
       .catch(() => {
@@ -663,8 +679,15 @@ export function LocationPicker({
                 name: cleanRegionName(d.name),
               }))
             : [];
-          setDistricts(list);
-          setDistLoadedFor(regencyId);
+          if (list.length === 0) {
+            setDistricts([]);
+            setDistLoadedFor('');
+            setDistError(ERROR_TEXT);
+          } else {
+            setDistricts(list);
+            setDistLoadedFor(regencyId);
+            setDistError(null);
+          }
         }
       })
       .catch(() => {
@@ -710,8 +733,15 @@ export function LocationPicker({
                 name: cleanRegionName(v.name),
               }))
             : [];
-          setVillages(list);
-          setVillLoadedFor(districtId);
+          if (list.length === 0) {
+            setVillages([]);
+            setVillLoadedFor('');
+            setVillError(ERROR_TEXT);
+          } else {
+            setVillages(list);
+            setVillLoadedFor(districtId);
+            setVillError(null);
+          }
         }
       })
       .catch(() => {
@@ -1138,6 +1168,7 @@ export function LocationPicker({
                   ? 'Semua Kab/Kota'
                   : DEFAULT_REGENCY_PLACEHOLDER
             }
+            loadingText={LOADING_REG_TEXT}
             searchPlaceholder="Cari kabupaten atau kota..."
             emptyOptionLabel={allowAllRegions ? 'Semua Kab/Kota' : DEFAULT_REGENCY_PLACEHOLDER}
             items={regencyItems}
@@ -1185,6 +1216,7 @@ export function LocationPicker({
               value={districtId}
               displayValue={districtId ? cleanRegionName(resolveDistrictName(districtId)) : ''}
               placeholder={!regencyId ? 'Pilih kab/kota dulu' : 'Semua / Pilih Kecamatan'}
+              loadingText={LOADING_DIST_TEXT}
               searchPlaceholder="Cari kecamatan..."
               emptyOptionLabel="Semua / Pilih Kecamatan"
               items={districtItems}
@@ -1227,6 +1259,7 @@ export function LocationPicker({
               value={villageId}
               displayValue={villageId ? cleanRegionName(resolveVillageName(villageId)) : ''}
               placeholder={!districtId ? 'Pilih kecamatan dulu' : 'Pilih Desa / Kelurahan'}
+              loadingText={LOADING_VILL_TEXT}
               searchPlaceholder="Cari desa atau kelurahan..."
               emptyOptionLabel="Pilih Desa / Kelurahan"
               items={villageItems}

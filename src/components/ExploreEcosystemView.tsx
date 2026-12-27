@@ -27,6 +27,7 @@ import {
   fetchExploreStats,
   fetchPublicCatalog,
   fetchPublicNeeds,
+  resolveApiUrl,
   type ApiUser,
   type ExploreStatsResponse,
   type MaterialRecord,
@@ -374,7 +375,7 @@ export function ExploreEcosystemView({
         );
         rows = res.services ?? [];
       } else {
-        const r = await fetch(`/api/services/directory?${qs.toString()}`, {
+        const r = await fetch(resolveApiUrl(`/api/services/directory?${qs.toString()}`), {
           signal: controller.signal,
         });
         if (!r.ok) throw new Error('Belum bisa memuat direktori mitra jasa.');
@@ -418,7 +419,7 @@ export function ExploreEcosystemView({
           regencyId: effectiveRegencyId,
           signal: controller.signal,
         }),
-        fetch(`/api/locations/map-markers?${qs.toString()}`, {
+        fetch(resolveApiUrl(`/api/locations/map-markers?${qs.toString()}`), {
           signal: controller.signal,
         }).then(
           (r) =>
