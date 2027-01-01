@@ -3,7 +3,7 @@
 **Tagline**: *From unused materials to real economic opportunities.*  
 **Cabang**: Software Development  
 **Tema**: *Agentic Era: Human-AI Collaboration in the Digital Economy*  
-**Fokus MVP**: Sirkulasi sisa kain UMKM tenun & kerajinan di **Kota Samarinda, Kalimantan Timur** (arsitektur wilayah mendukung 5 provinsi Kalimantan)
+**Fokus MVP**: Sirkulasi sisa kain UMKM tenun & kerajinan di **Kota Samarinda, Kalimantan Timur** (referensi wilayah database mencakup 38 provinsi, 514 kabupaten/kota, 7.285 kecamatan, dan 83.762 desa/kelurahan di seluruh Indonesia — siap diperluas)
 
 ---
 
@@ -17,7 +17,7 @@ SECOND LIFE memadukan katalog publik terbuka (**Home**, **Explore Opportunities*
 
 - **Antarmuka *scrapbook* responsif** untuk desktop, tablet, dan smartphone.
 - **Pencatatan nyata berbasis Cloud SQL PostgreSQL** untuk material (termasuk *draft*), kebutuhan UMKM (CRUD lengkap), rencana matching, persetujuan, riwayat status, konfirmasi penerimaan & pemanfaatan terpisah, serta direktori mitra jasa.
-- **AI Rescue Agent berbasis DeepSeek** (dengan fallback deterministik jujur `rule-based-local` bila API key tidak aktif) yang menjalankan **26 tool** terdaftar di `src/server/agent/tools.ts`, memakai antrean *single-concurrency* untuk menghindari limit `429`, dan menahan aksi tulis pada gerbang persetujuan **Human-in-the-Loop (HITL)**.
+- **AI Rescue Agent berbasis DeepSeek** (dengan fallback deterministik jujur `rule-based-local` bila API key tidak aktif) yang menghubungkan loop *tool calling* (`runRescueAgentLoop` di `src/server/agentTools.ts`, **11 deklarasi tool LLM**) dan **26 tool** terdaftar di `src/server/agent/tools.ts`, memakai antrean *single-concurrency* untuk menghindari limit `429`, dan menahan aksi tulis pada gerbang persetujuan **Human-in-the-Loop (HITL)**.
 
 ---
 
@@ -32,7 +32,7 @@ flowchart LR
     AUTH --> ORCH[AI Rescue Agent Orchestrator]
     ORCH --> ADAPTER[DeepSeek / OpenAI-Compatible Adapter + Queue]
     ADAPTER -->|Fallback Jujur| LOCAL[rule-based-local]
-    ORCH --> TOOLS[26 Registered PostgreSQL Tools]
+    ORCH --> TOOLS[11 LLM Tools & 26 Registry Tools]
     PUB --> DB[(Cloud SQL PostgreSQL)]
     ROUTES --> DB
     TOOLS --> DB
@@ -55,7 +55,7 @@ flowchart LR
 
 ## 5. Cakupan Wilayah & Layanan Pihak Ketiga
 
-- **Fokus operasional MVP**: Kota Samarinda, Kalimantan Timur.
-- **Referensi administratif lengkap**: 5 provinsi Pulau Kalimantan, 56 kabupaten/kota, 626 kecamatan, 7.252 desa/kelurahan (Kepmendagri No 300.2.2-2138 Tahun 2025).
+- **Fokus operasional MVP**: Kota Samarinda, Kalimantan Timur (tidak mengklaim seluruh wilayah Indonesia sudah aktif digunakan).
+- **Referensi administratif di basis data**: 38 provinsi, 514 kabupaten/kota, 7.285 kecamatan, dan 83.762 desa/kelurahan di seluruh Indonesia (`src/db/seedIndonesia.ts`).
 - **Layanan pihak ketiga**: React, Vite, Tailwind CSS, Lucide Icons, Express, Zod, Drizzle ORM, Cloud SQL PostgreSQL, Firebase Auth, Google Maps Platform (`@vis.gl/react-google-maps`), dan DeepSeek API.
 - **Lisensi**: MIT License (lihat `/LICENSE`).

@@ -451,7 +451,7 @@ export function KalimantanDiscoverySection({
               </div>
 
               <p className="mt-4 text-[12px] leading-[1.6] text-[#5B756C] dark:text-[#8FB0A5]">
-                Seluruh angka ditarik langsung dari database nasional Second Life (38 provinsi &amp; 514 kab./kota) tanpa data simulasi.
+                Seluruh angka ditarik langsung dari database Second Life (fokus MVP Samarinda; referensi wilayah 38 provinsi &amp; 514 kab./kota) tanpa data simulasi tersembunyi.
               </p>
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">

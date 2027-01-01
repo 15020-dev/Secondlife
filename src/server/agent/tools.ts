@@ -157,7 +157,7 @@ export const AGENT_TOOL_REGISTRY: AgentToolDefinition[] = [
   },
   {
     name: 'search_material_needs',
-    description: 'Mencari kebutuhan pengguna nyata di seluruh 38 provinsi Indonesia.',
+    description: 'Mencari kebutuhan pengguna nyata di basis data (fokus MVP Samarinda; referensi wilayah 38 provinsi Indonesia).',
     mutating: false,
     requiresApproval: false,
   },

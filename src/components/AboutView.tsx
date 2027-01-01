@@ -34,7 +34,7 @@ const ABOUT_PILLARS: StackCardItem[] = [
     subtitle: 'Identitas & Misi',
     title: 'Memberi Kesempatan Kedua',
     description:
-      'Setiap lembar kain sisa, bahan pangan layak konsumsi, hingga keahlian lokal di seluruh Indonesia memiliki nilai baru ketika dihubungkan kepada pelaku yang tepat.',
+      'Dimulai dari sisa kain UMKM di Kota Samarinda, setiap lembar bahan, pangan layak konsumsi, hingga keahlian lokal memiliki nilai baru ketika dihubungkan kepada pelaku yang tepat.',
     highlight: 'Live. Explore. Be Yourself.',
   },
   {
@@ -49,11 +49,11 @@ const ABOUT_PILLARS: StackCardItem[] = [
   {
     id: 'narrative-3',
     number: '03',
-    subtitle: 'Ekosistem Nusantara',
-    title: 'Dirancang untuk Pertumbuhan Nasional',
+    subtitle: 'Siap Diperluas',
+    title: 'MVP Samarinda, Siap Bertumbuh',
     description:
-      'Terhubung dengan struktur wilayah administratif resmi Indonesia lintas 38 provinsi dan 514 kabupaten/kota untuk mempertemukan komunitas kreatif dan UMKM di seluruh Nusantara.',
-    highlight: '38 Provinsi · 514 Kabupaten/Kota',
+      'Operasional MVP berfokus pada sisa kain di Kota Samarinda dengan basis data referensi administratif 38 provinsi dan 514 kabupaten/kota Indonesia agar siap diperluas.',
+    highlight: 'MVP Samarinda · Ref. 38 Provinsi',
   },
 ];
 
@@ -89,7 +89,7 @@ export function AboutView({ onOpenTab, onSelectGroup, onOpenAgent }: AboutViewPr
             </h1>
 
             <p className="max-w-2xl text-sm leading-relaxed text-[#D1FAE5]/90 sm:text-base">
-              SECOND LIFE lahir dari keyakinan bahwa material yang tersisa bukanlah akhir dari sebuah siklus — melainkan awal dari karya, kolaborasi, dan keberlanjutan baru di tengah komunitas lokal di seluruh Indonesia.
+              SECOND LIFE lahir dari keyakinan bahwa material yang tersisa bukanlah akhir dari sebuah siklus — dimulai dari sisa kain UMKM di Kota Samarinda sebagai awal kolaborasi dan keberlanjutan baru.
             </p>
           </div>
 
@@ -128,7 +128,7 @@ export function AboutView({ onOpenTab, onSelectGroup, onOpenAgent }: AboutViewPr
               Di banyak studio jahit, konveksi rumahan, dapur kuliner, hingga bengkel kerajinan, sering kali terdapat material berkualitas yang tidak terpakai sementara pelaku usaha lain justru kesulitan mencarinya dengan anggaran terjangkau.
             </p>
             <p className="text-sm leading-relaxed text-[#3F5951] sm:text-[15px]">
-              SECOND LIFE menjembatani kesenjangan ini dengan AI Rescue Agent, Compatibility Score yang transparan, dan direktori wilayah 38 provinsi Indonesia agar distribusi terjadi lebih cepat, jujur, dan aman.
+              SECOND LIFE menjembatani kesenjangan ini dengan AI Rescue Agent, Compatibility Score yang transparan, fokus awal di Kota Samarinda, serta referensi wilayah 38 provinsi Indonesia yang siap diperluas.
             </p>
 
             <div className="grid grid-cols-2 gap-3 border-t border-[#064E3B]/10 pt-5 sm:grid-cols-3 dark:border-[#A7F3D0]/12">
@@ -138,7 +138,7 @@ export function AboutView({ onOpenTab, onSelectGroup, onOpenAgent }: AboutViewPr
               </div>
               <div>
                 <p className="font-mono text-xl font-bold text-[#064E3B] dark:text-[#6EE7B7]">38 Provinsi</p>
-                <p className="mt-0.5 text-xs text-[#3F5951] dark:text-[#A7D3C5]">Cakupan Seluruh Indonesia</p>
+                <p className="mt-0.5 text-xs text-[#3F5951] dark:text-[#A7D3C5]">Referensi Wilayah (MVP Samarinda)</p>
               </div>
               <div className="col-span-2 sm:col-span-1">
                 <p className="font-mono text-xl font-bold text-[#064E3B] dark:text-[#6EE7B7]">100%</p>

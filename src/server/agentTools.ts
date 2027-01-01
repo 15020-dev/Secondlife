@@ -57,7 +57,7 @@ const AGENT_TOOLS_DECLARATIONS = [
     type: 'function' as const,
     name: 'search_material_inventory',
     description:
-      'Mencari barang, material sisa (ITEMS), makanan layak/organik (FOOD), atau jasa daur ulang (SERVICE) yang tersedia di seluruh Indonesia pada basis data SECOND LIFE. Mendukung filter grup, kategori, jenis bahan, kata kunci, jumlah minimum, kondisi, kebersihan, dan wilayah (kota/kabupaten atau provinsi di Indonesia).',
+      'Mencari barang, material sisa (ITEMS), makanan layak/organik (FOOD), atau jasa daur ulang (SERVICE) di basis data SECOND LIFE (fokus MVP sisa kain di Samarinda; filter wilayah mendukung referensi 38 provinsi Indonesia). Mendukung filter grup, kategori, jenis bahan, kata kunci, jumlah minimum, kondisi, kebersihan, dan wilayah.',
     parameters: {
       type: 'object',
       properties: {
@@ -1503,8 +1503,8 @@ export async function runRescueAgentLoop(params: {
 
   const systemInstruction = `Kamu adalah **Asisten Pencari & Penyelamat SECOND LIFE** — teman komunitas ramah yang membantu warga dan UMKM menemukan barang, sisa kain, makanan layak, sisa organik kompos, atau jasa pendukung. Gunakan Bahasa Indonesia sehari-hari yang santai, sopan, dan jelas.
 
-CAKUPAN WILAYAH NASIONAL:
-SECOND LIFE melayani seluruh Indonesia (38 provinsi dan 514 kabupaten/kota). Bantu pengguna di kota mana pun di Indonesia tanpa membatasi wilayah tertentu.
+CAKUPAN WILAYAH & FOKUS MVP:
+Fokus operasional MVP SECOND LIFE saat ini adalah sirkulasi sisa kain UMKM di Kota Samarinda, Kalimantan Timur. Basis data referensi wilayah sudah memuat 38 provinsi dan 514 kabupaten/kota di Indonesia agar siap diperluas, namun jangan mengklaim seluruh wilayah tersebut sudah aktif digunakan.
 - Selalu jujur tentang wilayah, jarak garis lurus (Haversine) bila koordinat tersedia, dan hasil nyata di database.
 
 PRINSIP UTAMA:

@@ -715,7 +715,7 @@ export function ExploreEcosystemView({
           ? 'Jarak garis lurus antar mitra dihitung memakai rumus Haversine jika koordinat wilayah tersedia — bukan rute atau estimasi ongkos kirim.'
           : isOrganicHero
             ? 'Filter otomatis disesuaikan untuk produk organik & pangan (tanpa filter kain tekstil). Selalu periksa label pangan vs khusus kompos.'
-            : 'Menghubungkan stok material, pelaku usaha, dan penjahit dari 38 provinsi dan 514 kabupaten/kota di seluruh Indonesia.';
+            : 'Fokus MVP pada sisa kain di Kota Samarinda, dengan referensi wilayah 38 provinsi dan 514 kabupaten/kota yang siap diperluas.';
 
         return (
           <section className={`relative overflow-hidden rounded-[28px] border p-5 shadow-[0_18px_46px_rgba(2,44,34,0.08)] sm:rounded-[32px] sm:p-8 ${heroBg}`}>
@@ -1436,7 +1436,7 @@ export function ExploreEcosystemView({
                   Belum ada kebutuhan UMKM yang tercatat.
                 </h3>
                 <p className="max-w-md text-xs font-medium leading-relaxed text-[#3F5951] sm:text-sm dark:text-[#A7D3C5]">
-                  Pelaku usaha kerajinan, suvenir, atau fashion di seluruh Indonesia dapat mendaftarkan spesifikasi material yang dibutuhkan agar mudah dicocokkan oleh sistem dan SECOND LIFE AI.
+                  Pelaku usaha kerajinan, suvenir, atau fashion (fokus MVP Samarinda, siap diperluas) dapat mendaftarkan spesifikasi material yang dibutuhkan agar mudah dicocokkan oleh sistem dan SECOND LIFE AI.
                 </p>
                 <button
                   type="button"

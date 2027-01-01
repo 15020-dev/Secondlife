@@ -7,7 +7,7 @@ Platform berbasis **AI Rescue Agent** untuk membantu material tidak terpakai men
 Proyek ini disiapkan untuk **Preliminary Tech League 2026 — Cabang Software Development** (*Tema: Agentic Era: Human-AI Collaboration in the Digital Economy*).
 
 - **Fokus MVP Saat Ini**: Sirkulasi sisa kain pada ekosistem UMKM tenun dan kerajinan di **Kota Samarinda, Kalimantan Timur** (pemilik kain, UMKM penerima, mitra jasa pendukung seperti penjahit/pengrajin pengolah/pengangkutan, dan admin).
-- **Visi Skalabilitas**: Arsitektur wilayah administratif sudah mendukung 5 provinsi di Pulau Kalimantan (Kalbar, Kalteng, Kalsel, Kaltim, Kaltara) tanpa mengklaim seluruh wilayah sudah aktif digunakan.
+- **Visi Skalabilitas**: Basis data referensi wilayah sudah memuat **38 provinsi, 514 kabupaten/kota, 7.285 kecamatan, dan 83.762 desa/kelurahan** di seluruh Indonesia (siap diperluas), tanpa mengklaim seluruh wilayah sudah aktif digunakan.
 - **Lisensi**: MIT License (lihat file [`LICENSE`](./LICENSE)).
 
 ---
@@ -37,12 +37,12 @@ Sisa kain dari usaha tenun dan kerajinan di Samarinda sering tercecer atau berak
 - **Smart Material Recognition (Konfirmasi Pengguna)**
   - Klasifikasi awal material berbasis aturan/DeepSeek dengan peringatan eksplisit agar pengguna selalu meninjau dan mengonfirmasi hasil sebelum disimpan.
 - **AI Rescue Agent (DeepSeek + HITL)**
-  - Perencanaan multi-langkah transparan, **26 tool** terdaftar pada `src/server/agent/tools.ts`, antrean request tunggal (*concurrency-safe queue*) untuk mencegah limit `429` pada tier gratis API LLM, serta **fallback lokal jujur** (`rule-based-local`) bila kunci API tidak aktif.
+  - Perencanaan multi-langkah transparan dengan loop *tool calling* (`runRescueAgentLoop` di `src/server/agentTools.ts` dengan **11 deklarasi tool LLM**) serta **26 tool** terdaftar di `src/server/agent/tools.ts`, antrean request tunggal (*concurrency-safe queue*) untuk mencegah limit `429`, serta **fallback lokal jujur** (`rule-based-local`) bila kunci API tidak aktif.
   - Semua tindakan tulis dari agen wajib melalui persetujuan eksplisit pengguna (`approval_requests`).
 - **Pelacakan Siklus Hidup Terpisah**
   - Status dipisahkan tegas: *Material Terdaftar → Matching Berhasil → Penyaluran Selesai → Penerimaan Dikonfirmasi → Pemanfaatan Dikonfirmasi*. Pengiriman tidak otomatis dihitung sebagai pemanfaatan ulang.
 - **Peta Ekosistem & Direktori Mitra Jasa**
-  - Default fokus Samarinda dengan opsi perluasan Pulau Kalimantan menggunakan Google Maps Platform (`@vis.gl/react-google-maps`) dan pengajuan mitra jasa berstatus `pending_verification` sampai diverifikasi admin.
+  - Fokus operasional MVP di Samarinda dengan referensi wilayah administratif seluruh Indonesia (38 provinsi) menggunakan Google Maps Platform (`@vis.gl/react-google-maps`) dan pengajuan mitra jasa berstatus `pending_verification` sampai diverifikasi admin.
 - **Dashboard Admin & Privasi**
   - Audit log tool call agen, pemantauan persetujuan HITL, verifikasi mitra jasa, peninjauan pengajuan penghapusan akun, serta pemisahan data simulasi (`is_demo = true`) dari data nyata.
 
@@ -58,7 +58,7 @@ Sisa kain dari usaha tenun dan kerajinan di Samarinda sering tercecer atau berak
 | **Autentikasi** | Firebase Authentication (Email/Password & Google Sign-In) + Firebase Admin SDK (verifikasi ID token server-side) |
 | **Peta** | Google Maps Platform (`@vis.gl/react-google-maps`) |
 | **AI Rescue Agent** | Adapter **DeepSeek API** / OpenAI-compatible LLM dengan antrean koncurrency-safe + fallback lokal deterministik (`rule-based-local`) |
-| **Data Wilayah** | Referensi administratif 5 provinsi Kalimantan (5 provinsi, 56 kab/kota, 626 kecamatan, 7.252 desa/kelurahan) berdasarkan Kepmendagri No 300.2.2-2138 Tahun 2025 |
+| **Data Wilayah** | Referensi administratif seluruh Indonesia (**38 provinsi, 514 kabupaten/kota, 7.285 kecamatan, 83.762 desa/kelurahan**) untuk mendukung fokus MVP Kota Samarinda agar siap diperluas |
 
 ---
 
@@ -95,6 +95,12 @@ Salin `.env.example` menjadi `.env` pada mesin lokal atau atur melalui panel sec
 | `ADMIN_EMAILS` | Daftar email admin (dipisah koma) untuk akses Admin Dashboard | Tidak | `admin@example.org` |
 | `APP_URL` | URL publik deployment aplikasi | Tidak | `https://secondlife.example.app` |
 | `PORT` | Port HTTP server Express (default `3000`) | Tidak | `3000` |
+| `SQL_SSL` | Aktifkan SSL koneksi PostgreSQL/drizzle-kit (`true`/`false`, opsional) | Tidak | `false` |
+| `SQL_SSL_REJECT_UNAUTHORIZED` | Verifikasi sertifikat SSL PostgreSQL (`true`/`false`, opsional) | Tidak | `true` |
+| `CORS_ALLOWED_ORIGINS` | Daftar origin CORS yang diizinkan (dipisah koma, opsional) | Tidak | `https://secondlife.example.app` |
+| `VITE_API_BASE_URL` | Base URL API frontend bila frontend dan backend terpisah (opsional) | Tidak | `https://api.example.app` |
+| `VITE_GOOGLE_MAPS_API_KEY` | Kunci Google Maps JavaScript API sisi client (opsional) | Tidak | `your_maps_js_api_key` |
+| `FIREBASE_WEB_API_KEY` | Kunci web Firebase untuk operasi auth server-side (opsional) | Tidak | `your_firebase_web_api_key` |
 | `DEMO_OWNER_EMAIL` | Email akun demo Pemilik Kain 1 (hanya untuk `npm run seed:judge`) | Tidak | `[ISI]` |
 | `DEMO_OWNER_PASSWORD` | Password akun demo Pemilik Kain 1 (min. 6 karakter, jangan di-commit) | Tidak | `[ISI]` |
 | `DEMO_OWNER2_EMAIL` | Email akun demo Pemilik Kain 2 (hanya untuk `npm run seed:judge`) | Tidak | `[ISI]` |
@@ -125,11 +131,11 @@ cp .env.example .env
 # Edit .env dan isi SQL_HOST, SQL_USER, SQL_PASSWORD, SQL_DB_NAME, dll.
 ```
 
-### 4. Sinkronisasi Skema Database & Seed Wilayah Kalimantan
-Pastikan PostgreSQL berjalan, lalu sinkronkan skema Drizzle dan isi data administratif Kalimantan:
+### 4. Sinkronisasi Skema Database & Seed Wilayah Indonesia
+Pastikan PostgreSQL berjalan, lalu sinkronkan skema Drizzle dan isi data referensi administratif Indonesia (38 provinsi, 514 kabupaten/kota, 7.285 kecamatan, 83.762 desa/kelurahan). Alias `src/db/seedKalimantan.ts` juga tersedia dan otomatis memanggil `seedIndonesia.ts`:
 ```bash
 npx drizzle-kit push --config=src/db/drizzle.config.ts
-npx tsx src/db/seedKalimantan.ts
+npx tsx src/db/seedIndonesia.ts
 ```
 
 ### 4b. Seed Data Demo Juri (Opsional & Idempoten)
@@ -203,8 +209,8 @@ Dewan juri dapat menguji aplikasi melalui:
   - Firebase Authentication & Firebase Admin SDK
   - Google Maps Platform (`@vis.gl/react-google-maps`)
   - DeepSeek API (adapter LLM sisi server dengan antrean koncurrency-safe)
-- **Sumber Data Wilayah**: Struktur administratif Provinsi, Kabupaten/Kota, Kecamatan, dan Desa/Kelurahan di 5 provinsi Pulau Kalimantan mengacu pada **Kepmendagri No 300.2.2-2138 Tahun 2025**.
-- **Catatan Orisinalitas**: Desain antarmuka, arsitektur aplikasi, logika pencocokan 7 kriteria, orchestrator AI Rescue Agent dengan HITL, serta alur pelacakan siklus hidup dikembangkan untuk proyek **SECOND LIFE — Material Rescue Agent** pada **Tech League 2026**.
+- **Sumber Data Wilayah**: Basis data referensi administratif saat ini memuat **38 provinsi, 514 kabupaten/kota, 7.285 kecamatan, dan 83.762 desa/kelurahan** di Indonesia (`src/db/seedIndonesia.ts`) untuk mendukung fokus MVP di Kota Samarinda agar siap diperluas.
+- **Catatan Orisinalitas & Alat AI**: Desain antarmuka, arsitektur aplikasi, logika pencocokan, orchestrator AI Rescue Agent dengan HITL, serta alur pelacakan siklus hidup dikembangkan untuk proyek **SECOND LIFE — Material Rescue Agent** pada **Tech League 2026**. Penyusunan dan peninjauan kode turut dibantu oleh alat bantu pengembangan berbasis AI (`[ISI: daftar alat AI yang digunakan selama pengembangan]`).
 
 ---
 

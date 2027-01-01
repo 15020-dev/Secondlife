@@ -47,10 +47,10 @@ Aplikasi menggunakan **Express (`server.ts`) + React Vite SPA** dengan **Postgre
    - `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL` (opsional, untuk mode LLM penuh)
    - `ADMIN_EMAILS` (daftar email admin dipisah koma)
    - `APP_URL` (URL publik Cloud Run)
-6. Jalankan sinkronisasi skema & seed data Kalimantan sekali dari lingkungan yang terhubung ke DB:
+6. Jalankan sinkronisasi skema & seed referensi wilayah Indonesia (38 provinsi, 514 kab/kota, 7.285 kecamatan, 83.762 desa/kelurahan; `seedKalimantan.ts` merupakan alias ke script yang sama):
    ```bash
    npx drizzle-kit push --config=src/db/drizzle.config.ts
-   npx tsx src/db/seedKalimantan.ts
+   npx tsx src/db/seedIndonesia.ts
    ```
 7. Atur **min-instances = 0** (hemat biaya/scale-to-zero) atau `1` saat hari penjurian agar tidak ada *cold start*.
 

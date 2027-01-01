@@ -208,7 +208,7 @@ export async function runOrchestratedAgent(params: {
       const stepNum = baseResult.executedSteps.length + 1;
       const stepObj: AgentExecutedStep = {
         stepNumber: stepNum,
-        label: 'Menghitung skor kecocokan material di seluruh Indonesia',
+        label: 'Menghitung skor kecocokan material dari basis data',
         toolName: 'match_materials',
         status: 'done',
         detail: `${matchRes.compatibleResults.length + matchRes.rejectedResults.length} listing dievaluasi secara deterministik (${matchRes.compatibleResults.length} cocok).`,

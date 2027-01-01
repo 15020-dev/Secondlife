@@ -2165,27 +2165,50 @@ export async function runRuleBasedAgent(params: {
     );
   }
 
-  // Tambahkan opsi konfirmasi jika stok tidak cukup dan pengguna menyebut jumlah
+  // Tambahkan opsi konfirmasi HITL (menunggu persetujuan pengguna, TIDAK dieksekusi otomatis)
+  // saat stok belum cukup atau saat gabungan lintas pemilik memenuhi target.
   let pendingConfirmation: AgentPendingConfirmation | null = null;
+  const isMultiOwnerMatch =
+    Boolean(effectiveQty) &&
+    availability.enoughSingleItems.length === 0 &&
+    availability.meetsQuantityTarget &&
+    availability.availableItems.length >= 2;
+  const resolvedConfirmLocation =
+    effectiveLocation && effectiveLocation !== 'semua'
+      ? effectiveLocation
+      : params.user.regencyId || params.user.location || '64.72';
+
   if (
     effectiveKeyword &&
     effectiveQty &&
-    !availability.meetsQuantityTarget &&
-    effectiveLocation &&
-    effectiveLocation !== 'semua'
+    resolvedConfirmLocation &&
+    resolvedConfirmLocation !== 'semua' &&
+    (!availability.meetsQuantityTarget || isMultiOwnerMatch)
   ) {
+    const ownerSummary = isMultiOwnerMatch
+      ? `Gabungan ${availability.availableItems.length} stok (${formatWeight(availability.totalAvailableQuantity, effectiveUnit || 'kg')}): ` +
+        availability.availableItems
+          .map((i) => `${i.ownerName} (${formatWeight(i.quantity, i.unit)})`)
+          .join(' + ')
+      : '';
     pendingConfirmation = {
       actionId: `req-suggest-${crypto.randomUUID()}`,
       actionType: 'create_request',
-      title: 'Mau simpan sebagai permintaan kebutuhan?',
-      summary: `Catat kebutuhan ${itemPhrase} (${formatWeight(effectiveQty, effectiveUnit || 'kg')}) di ${formatLocationLabel(effectiveLocation)} agar mudah dicocokkan nanti.`,
+      title: isMultiOwnerMatch
+        ? 'Setujui rencana gabungan stok dari beberapa pemilik?'
+        : 'Mau simpan sebagai permintaan kebutuhan?',
+      summary: isMultiOwnerMatch
+        ? `${ownerSummary}. Catat kebutuhan ${itemPhrase} (${formatWeight(effectiveQty, effectiveUnit || 'kg')}) di ${formatLocationLabel(resolvedConfirmLocation)} agar setiap pemilik dapat mengonfirmasi alokasinya.`
+        : `Catat kebutuhan ${itemPhrase} (${formatWeight(effectiveQty, effectiveUnit || 'kg')}) di ${formatLocationLabel(resolvedConfirmLocation)} agar mudah dicocokkan nanti.`,
       requiredMaterial: `Kebutuhan ${itemPhrase}`,
-      category: effectiveSynonym?.categoryHint || 'Lainnya',
+      category: effectiveSynonym?.categoryHint || 'Tekstil',
       materialType: effectiveSynonym?.materialTypeHint || 'Belum Diketahui',
       quantity: effectiveQty,
       unit: effectiveUnit || 'kg',
-      location: effectiveLocation,
-      notes: 'Disimpan lewat SECOND LIFE Agent saat stok belum mencukupi.',
+      location: resolvedConfirmLocation,
+      notes: isMultiOwnerMatch
+        ? `Rencana gabungan lintas pemilik (read-only sampai disetujui): ${ownerSummary}.`
+        : 'Disimpan lewat SECOND LIFE Agent menunggu persetujuan pengguna.',
     };
     nextState.pendingConfirmation = pendingConfirmation;
   }
