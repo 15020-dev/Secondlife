@@ -1563,7 +1563,7 @@ export async function runRuleBasedAgent(params: {
         recommendations: [],
         requestStatuses: [],
         pendingConfirmation: {
-          actionId: `inq-${Date.now()}`,
+          actionId: `inq-${crypto.randomUUID()}`,
           actionType: 'create_inquiry',
           title: 'Ajukan Permintaan Barang Ini?',
           summary: `Kirim permintaan untuk "${detail.name}" di ${detail.locationLabel}.`,
@@ -1872,7 +1872,7 @@ export async function runRuleBasedAgent(params: {
 
     const syn = MATERIAL_SYNONYMS.find((s) => s.canonical === reqKeyword);
     const confirmation: AgentPendingConfirmation = {
-      actionId: `req-${Date.now()}`,
+      actionId: `req-${crypto.randomUUID()}`,
       actionType: 'create_request',
       title: 'Konfirmasi Permintaan Baru',
       summary: `Simpan kebutuhan ${syn?.displayLabel || reqKeyword} sebanyak ${formatWeight(reqQty, reqUnit)} di ${formatLocationLabel(reqLoc)}.`,
@@ -2175,7 +2175,7 @@ export async function runRuleBasedAgent(params: {
     effectiveLocation !== 'semua'
   ) {
     pendingConfirmation = {
-      actionId: `req-suggest-${Date.now()}`,
+      actionId: `req-suggest-${crypto.randomUUID()}`,
       actionType: 'create_request',
       title: 'Mau simpan sebagai permintaan kebutuhan?',
       summary: `Catat kebutuhan ${itemPhrase} (${formatWeight(effectiveQty, effectiveUnit || 'kg')}) di ${formatLocationLabel(effectiveLocation)} agar mudah dicocokkan nanti.`,

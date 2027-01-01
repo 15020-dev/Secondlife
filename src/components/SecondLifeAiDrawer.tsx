@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import {
-  fetchWithAuth,
+  fetchPublic,
   sendAgentMessage,
   type AgentItemResult,
   type ApiUser,
@@ -256,6 +256,8 @@ export function SecondLifeAiDrawer({
               activeLocation === 'semua'
                 ? 'Seluruh Indonesia'
                 : formatLocationLabel(activeLocation),
+            providerLabel: res.providerStatus?.label,
+            usedLlm: res.usedLlm,
             items: res.items ?? [],
             compatibilityMatches: res.compatibilityMatches ?? [],
             multiSupplierSuggestion: res.multiSupplierSuggestion ?? null,
@@ -273,7 +275,7 @@ export function SecondLifeAiDrawer({
           };
           setMessages((prev) => [...prev, assistantMsg]);
         } else {
-          const res = await fetchWithAuth('/api/public/agent/chat', {
+          const res = await fetchPublic('/api/public/agent/chat', {
             method: 'POST',
             signal: controller.signal,
             body: JSON.stringify({
@@ -552,9 +554,21 @@ export function SecondLifeAiDrawer({
                     >
                       {!isUser &&
                         !msg.isError &&
-                        ((msg.detectedCategory && msg.detectedCategory !== 'ALL') ||
+                        (msg.providerLabel ||
+                          (msg.detectedCategory && msg.detectedCategory !== 'ALL') ||
                           msg.detectedLocation) && (
                           <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#047857] dark:text-[#6EE7B7]">
+                            {msg.providerLabel && (
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                  msg.usedLlm
+                                    ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]'
+                                    : 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#2E2511] dark:text-[#FDE68A]'
+                                }`}
+                              >
+                                {msg.providerLabel}
+                              </span>
+                            )}
                             {msg.detectedCategory && msg.detectedCategory !== 'ALL' && (
                               <span className="font-semibold text-[#064E3B] dark:text-[#A7F3D0]">
                                 {msg.detectedCategory === 'TEXTILE'

@@ -44,8 +44,6 @@ const impactEstimateSchema = z.object({
 // 1. Smart Alternatives dari database nyata (tanpa data dummy, jujur bila kosong)
 intelligenceRouter.post(
   '/api/public/intelligence/alternatives',
-  resolveUserContext,
-  requireVerifiedEmail,
   intelLimiter,
   async (req: Request, res: Response) => {
     try {
@@ -144,8 +142,6 @@ intelligenceRouter.post(
 // 2. Material Impact Estimator (tegas memisahkan ESTIMASI POTENSI vs DAMPAK AKTUAL DB)
 intelligenceRouter.post(
   '/api/public/intelligence/impact-estimate',
-  resolveUserContext,
-  requireVerifiedEmail,
   intelLimiter,
   async (req: Request, res: Response) => {
     try {

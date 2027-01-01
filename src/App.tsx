@@ -18,6 +18,8 @@ import {
   getRedirectFromSearch,
   getRouteTargetFromPath,
   isAuthPath,
+  isPublicGuestPath,
+  isPublicGuestTab,
   type AuthRouteMode,
 } from './lib/routing.ts';
 import { RECENT_STORAGE_KEY, useAuth } from './contexts/AuthContext.tsx';
@@ -314,9 +316,10 @@ export default function App() {
   useEffect(() => {
     if (!authReady) return;
 
-    // 1. Belum login: paksa ke /login (simpan path internal secara aman di ?redirect=)
+    // 1. Belum login: izinkan Home, Explore, dan FAQ tanpa login;
+    //    rute lain (dashboard, agen, aksi tulis, admin, dll.) diarahkan ke /login.
     if (!firebaseUser) {
-      if (!isAuthPath(pathname)) {
+      if (!isAuthPath(pathname) && !isPublicGuestPath(pathname)) {
         const loginUrl = buildLoginRedirectUrl(`${pathname}${search}`);
         pendingRedirectRef.current = getRedirectFromSearch(
           loginUrl.includes('?') ? loginUrl.slice(loginUrl.indexOf('?')) : '',
@@ -427,10 +430,12 @@ export default function App() {
     user?.appPrefs?.accessibility?.strongFocus,
   ]);
 
-  // Muat katalog hanya ketika sesi benar-benar terverifikasi
+  // Muat katalog publik untuk tamu maupun pengguna terverifikasi
+  const isGuestPublicRoute = !firebaseUser && !isAuthPath(pathname) && isPublicGuestPath(pathname);
+
   const loadCatalog = useCallback(
     async (pageToLoad = 1, append = false) => {
-      if (!isFullyAuthenticated) return;
+      if (!isFullyAuthenticated && !isGuestPublicRoute) return;
       if (append) {
         setCatalogLoadingMore(true);
       } else {
@@ -470,7 +475,7 @@ export default function App() {
         setCatalogLoadingMore(false);
       }
     },
-    [isFullyAuthenticated, sortMode, priceFilter, conditionFilter, availabilityFilter, notify],
+    [isFullyAuthenticated, isGuestPublicRoute, sortMode, priceFilter, conditionFilter, availabilityFilter, notify],
   );
 
   // Muat data workspace pribadi setelah terautentikasi penuh
@@ -510,9 +515,15 @@ export default function App() {
   const currentUserId = user?.id ?? null;
 
   useEffect(() => {
-    if (!isFullyAuthenticated || !session || !currentUserId) return;
-    void loadCatalog(1, false);
-  }, [isFullyAuthenticated, session, currentUserId, loadCatalog, refreshTick]);
+    if (!authReady) return;
+    if (isFullyAuthenticated && session && currentUserId) {
+      void loadCatalog(1, false);
+      return;
+    }
+    if (isGuestPublicRoute) {
+      void loadCatalog(1, false);
+    }
+  }, [authReady, isFullyAuthenticated, isGuestPublicRoute, session, currentUserId, loadCatalog, refreshTick]);
 
   useEffect(() => {
     if (!isFullyAuthenticated || !session || !user || !currentUserId) return;
@@ -694,8 +705,25 @@ export default function App() {
     notify('Kamu sudah keluar dari Second Life.', 'success');
   };
 
+  const requireLoginRedirect = useCallback(
+    (targetPath: string, message?: string) => {
+      if (message) {
+        notify(message, 'error');
+      }
+      const loginUrl = buildLoginRedirectUrl(targetPath);
+      pendingRedirectRef.current = getRedirectFromSearch(
+        loginUrl.includes('?') ? loginUrl.slice(loginUrl.indexOf('?')) : '',
+      );
+      navigateUrl(loginUrl, false);
+    },
+    [navigateUrl, notify],
+  );
+
   const handleToggleSave = async (item: MaterialRecord) => {
-    if (!session || !user) return;
+    if (!session || !user) {
+      requireLoginRedirect(`${pathname}${search}`, 'Silakan masuk terlebih dahulu untuk menyimpan barang.');
+      return;
+    }
     try {
       const res = await apiRequest<{ saved: boolean }>(session, `/api/saved/${item.id}`, {
         method: 'POST',
@@ -716,7 +744,10 @@ export default function App() {
   };
 
   const handleStartChat = (target: ActiveChatTarget) => {
-    if (!session || !user) return;
+    if (!session || !user) {
+      requireLoginRedirect('/messages', 'Silakan masuk terlebih dahulu untuk mengirim pesan.');
+      return;
+    }
     setChatTarget(target);
     setActiveTab('messages');
     navigateUrl(getPathForTab('messages'));
@@ -724,6 +755,10 @@ export default function App() {
   };
 
   const handleOpenScan = (group: ListingGroup = 'ITEMS') => {
+    if (!session || !user) {
+      requireLoginRedirect('/materials', 'Silakan masuk terlebih dahulu untuk menambahkan material.');
+      return;
+    }
     setScanGroup(group);
     setAutoOpenScanForm(true);
     setActiveTab('materials');
@@ -731,7 +766,11 @@ export default function App() {
   };
 
   const handleOpenAgent = (presetPrompt?: string, requestId?: number) => {
-    if (requestId && session && user) {
+    if (!session || !user) {
+      requireLoginRedirect('/ai-agent', 'Silakan masuk terlebih dahulu untuk menggunakan SECOND LIFE AI Agent.');
+      return;
+    }
+    if (requestId) {
       if (presetPrompt) setAgentGoal(presetPrompt);
       setAgentRequestId(requestId);
       setActiveTab('agent');
@@ -744,6 +783,13 @@ export default function App() {
   };
 
   const handleChangeTab = (tab: NavTab) => {
+    if (!isFullyAuthenticated && !isPublicGuestTab(tab)) {
+      requireLoginRedirect(
+        getPathForTab(tab, tab === 'category' ? selectedGroup : undefined),
+        'Silakan masuk terlebih dahulu untuk mengakses halaman ini.',
+      );
+      return;
+    }
     if (tab === 'admin' && !user?.isAdmin) {
       notify('Halaman ini khusus untuk administrator Second Life.', 'error');
       return;
@@ -761,6 +807,10 @@ export default function App() {
   };
 
   const handleOpenSupplier = (supplierId: number) => {
+    if (!session || !user) {
+      requireLoginRedirect(`/suppliers/${supplierId}`, 'Silakan masuk terlebih dahulu untuk melihat profil lengkap penyedia.');
+      return;
+    }
     setActiveSupplierId(supplierId);
     setActiveTab('supplier');
     navigateUrl(`/suppliers/${supplierId}`);
@@ -857,9 +907,11 @@ export default function App() {
     );
   }
 
-  // 2. Gerbang autentikasi wajib: belum login -> halaman Login / Register / Forgot Password
-  //    Juga tetap tampilkan AuthPage bila sedang proses sinkronisasi akun di rute auth agar tidak berkedip ke layar loading.
-  if (!firebaseUser || (!user && isAuthPath(pathname) && !needsEmailVerification)) {
+  // 2. Halaman autentikasi (atau tamu mengakses rute terlindungi -> diarahkan ke /login)
+  if (
+    (!firebaseUser && !isGuestPublicRoute) ||
+    (firebaseUser && !user && isAuthPath(pathname) && !needsEmailVerification)
+  ) {
     const modeFromUrl = getAuthModeFromPath(pathname);
     const searchParams =
       typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
@@ -890,7 +942,7 @@ export default function App() {
   }
 
   // 3. Gerbang verifikasi email wajib untuk akun email/password yang belum terverifikasi
-  if (needsEmailVerification) {
+  if (needsEmailVerification && firebaseUser) {
     return (
       <MotionRoot>
         <PageTransition pageKey="auth-verify">
@@ -914,8 +966,8 @@ export default function App() {
     );
   }
 
-  // 4. Tunggu profil backend terverifikasi sepenuhnya (dengan tombol Coba Lagi / Kembali ke Masuk jika lambat)
-  if (!session || !user) {
+  // 4. Tunggu profil backend terverifikasi sepenuhnya jika user sudah login Firebase
+  if (firebaseUser && (!session || !user)) {
     return (
       <SecondLifeLoadingScreen
         visible={!authError}
@@ -928,10 +980,11 @@ export default function App() {
     );
   }
 
-  // 5. Aplikasi terlindungi (hanya dapat diakses oleh pengguna terautentikasi & terverifikasi)
-  //    Katalog menggunakan skeleton inline di beranda sehingga tidak memblokir seluruh layar dengan overlay penuh.
+  // 5. Shell aplikasi utama:
+  //    - Tamu hanya dapat membuka Home, Explore, dan FAQ (read-only publik tanpa PII).
+  //    - Pengguna terautentikasi & terverifikasi dapat mengakses seluruh fitur.
   return (
-    <MotionRoot forceReducedMotion={Boolean(user.appPrefs?.accessibility?.reducedMotion)}>
+    <MotionRoot forceReducedMotion={Boolean(user?.appPrefs?.accessibility?.reducedMotion)}>
       {mapsQuotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
@@ -1043,7 +1096,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'compatibility' && (
+        {activeTab === 'compatibility' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="agent" label="Menyiapkan kalkulator kecocokan AI..." />}>
             <CompatibilityScoreView
               session={session}
@@ -1058,7 +1111,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'saved' && (
+        {activeTab === 'saved' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="cards" count={3} label="Memuat daftar tersimpan..." />}>
             <SavedAndInquiriesView
               mode="saved"
@@ -1073,7 +1126,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'notifications' && (
+        {activeTab === 'notifications' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="list" count={5} label="Memuat notifikasi..." />}>
             <SavedAndInquiriesView
               mode="notifications"
@@ -1114,7 +1167,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'messages' && (
+        {activeTab === 'messages' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="list" count={5} label="Memuat percakapan..." />}>
             <MessagesView
               session={session}
@@ -1127,7 +1180,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'overview' && (
+        {activeTab === 'overview' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="dashboard" label="Menyiapkan ringkasan ruang kerja..." />}>
             <OverviewView
               session={session}
@@ -1139,7 +1192,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'intelligence' && (
+        {activeTab === 'intelligence' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="agent" label="Menyiapkan analisis material AI..." />}>
             <MaterialIntelligenceView
               session={session}
@@ -1152,7 +1205,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'materials' && (
+        {activeTab === 'materials' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="cards" count={6} label="Memuat daftar material..." />}>
             <MaterialsView
               session={session}
@@ -1167,7 +1220,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'requests' && (
+        {activeTab === 'requests' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="list" count={4} label="Memuat permintaan material..." />}>
             <RequestsMatchingView
               session={session}
@@ -1181,7 +1234,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'agent' && (
+        {activeTab === 'agent' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="agent" label="Menyiapkan Second Life AI Agent..." />}>
             <RescueAgentView
               session={session}
@@ -1208,7 +1261,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'approvals' && (
+        {activeTab === 'approvals' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="list" count={4} label="Memuat pelacakan persetujuan..." />}>
             <ApprovalsTrackingView
               session={session}
@@ -1220,7 +1273,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'activity' && (
+        {activeTab === 'activity' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="list" count={5} label="Memuat riwayat aktivitas..." />}>
             <ActivitySettingsView
               mode="activity"
@@ -1235,7 +1288,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'profile' && (
+        {activeTab === 'profile' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="profile" label="Memuat profil akun..." />}>
             <ProfileView
               session={session}
@@ -1251,7 +1304,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'settings' && (
+        {activeTab === 'settings' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="settings" label="Menyiapkan ruang pengaturan..." />}>
             <ActivitySettingsView
               mode="settings"
@@ -1266,7 +1319,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'map' && (
+        {activeTab === 'map' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="map" label="Memuat peta wilayah Indonesia..." />}>
             <KalimantanMapDirectoryView
               session={session}
@@ -1282,7 +1335,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'supplier' && (
+        {activeTab === 'supplier' && session && user && (
           <Suspense fallback={<ContextualSkeleton variant="supplier" label="Memuat profil supplier..." />}>
             <SupplierProfileView
               supplierId={activeSupplierId}
@@ -1296,7 +1349,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {activeTab === 'admin' && user.isAdmin && (
+        {activeTab === 'admin' && session && user?.isAdmin && (
           <Suspense fallback={<ContextualSkeleton variant="dashboard" label="Memuat konsol admin..." />}>
             <AdminDashboardView
               session={session}
@@ -1313,7 +1366,7 @@ export default function App() {
             <ItemDetailModal
               item={detailItem}
               session={session}
-              currentUserId={user.id}
+              currentUserId={user?.id}
               isSaved={savedIds.has(detailItem.id)}
               onClose={() => setDetailItem(null)}
               onToggleSave={handleToggleSave}
@@ -1329,7 +1382,7 @@ export default function App() {
         )}
 
         {/* Second Life AI Agent Interactive Chat Drawer (Lazy) */}
-        {aiDrawerOpen && (
+        {aiDrawerOpen && session && user && (
           <Suspense fallback={null}>
             <SecondLifeAiDrawer
               open={aiDrawerOpen}

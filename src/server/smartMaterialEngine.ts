@@ -1165,7 +1165,7 @@ export async function create_material_request_approval(params: {
   message: string;
   sessionId?: string;
 }) {
-  const actionId = `smr_${crypto.randomUUID().slice(0, 12)}`;
+  const actionId = `smr_${crypto.randomUUID()}`;
   const sessionId = params.sessionId || `smart_sort_${params.user.id}`;
   const payload = {
     actionId,

@@ -21,8 +21,7 @@ export function createRateLimiter(options: {
   keyPrefix?: string;
 }) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    const clientIp = forwarded || req.socket.remoteAddress || 'unknown';
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
     const key = `${options.keyPrefix || 'api'}:${clientIp}`;
     const now = Date.now();
     const existing = rateBuckets.get(key);

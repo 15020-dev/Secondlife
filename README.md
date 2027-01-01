@@ -95,6 +95,12 @@ Salin `.env.example` menjadi `.env` pada mesin lokal atau atur melalui panel sec
 | `ADMIN_EMAILS` | Daftar email admin (dipisah koma) untuk akses Admin Dashboard | Tidak | `admin@example.org` |
 | `APP_URL` | URL publik deployment aplikasi | Tidak | `https://secondlife.example.app` |
 | `PORT` | Port HTTP server Express (default `3000`) | Tidak | `3000` |
+| `DEMO_OWNER_EMAIL` | Email akun demo Pemilik Kain 1 (hanya untuk `npm run seed:judge`) | Tidak | `[ISI]` |
+| `DEMO_OWNER_PASSWORD` | Password akun demo Pemilik Kain 1 (min. 6 karakter, jangan di-commit) | Tidak | `[ISI]` |
+| `DEMO_OWNER2_EMAIL` | Email akun demo Pemilik Kain 2 (hanya untuk `npm run seed:judge`) | Tidak | `[ISI]` |
+| `DEMO_OWNER2_PASSWORD` | Password akun demo Pemilik Kain 2 (min. 6 karakter, jangan di-commit) | Tidak | `[ISI]` |
+| `DEMO_UMKM_EMAIL` | Email akun demo UMKM Penerima (hanya untuk `npm run seed:judge`) | Tidak | `[ISI]` |
+| `DEMO_UMKM_PASSWORD` | Password akun demo UMKM Penerima (min. 6 karakter, jangan di-commit) | Tidak | `[ISI]` |
 
 > **Catatan Firebase & Google Maps**: Konfigurasi client Firebase saat ini berada pada `firebase-applet-config.json`. Jika Anda memindahkan proyek ke Firebase Console Anda sendiri, perbarui konfigurasi tersebut dan tambahkan domain deployment ke daftar *Authorized Domains*.
 
@@ -125,6 +131,19 @@ Pastikan PostgreSQL berjalan, lalu sinkronkan skema Drizzle dan isi data adminis
 npx drizzle-kit push --config=src/db/drizzle.config.ts
 npx tsx src/db/seedKalimantan.ts
 ```
+
+### 4b. Seed Data Demo Juri (Opsional & Idempoten)
+Untuk mengisi 3 akun sintetis berlabel **`SIMULASI`** di Kota Samarinda (`is_demo = false`, email terverifikasi, aman dijalankan berulang tanpa duplikasi) yang menghasilkan kecocokan **gabungan stok lintas pemilik** (Pemilik 1: `7 meter` + Pemilik 2: `6 meter` = `13 meter` untuk memenuhi kebutuhan UMKM `12 meter` Kain Katun Biru):
+1. Atur 6 variabel environment (`DEMO_OWNER_EMAIL`, `DEMO_OWNER_PASSWORD`, `DEMO_OWNER2_EMAIL`, `DEMO_OWNER2_PASSWORD`, `DEMO_UMKM_EMAIL`, `DEMO_UMKM_PASSWORD`) di `.env` atau shell lokal. **Jangan commit email/password asli ke Git.**
+2. Pastikan kredensial Firebase Admin SDK (`GOOGLE_APPLICATION_CREDENTIALS`) tersedia agar script otomatis membuat/memperbarui akun Firebase Authentication dengan status `emailVerified: true`.
+3. Jalankan:
+```bash
+npm run seed:judge
+```
+> **Jika Firebase Admin SDK belum dikonfigurasi di lokal**: Buat akun secara manual di **Firebase Console → Authentication → Users**, verifikasi email (atau tandai terverifikasi melalui Firebase Admin SDK), salin UID masing-masing ke `DEMO_OWNER_UID`, `DEMO_OWNER2_UID`, `DEMO_UMKM_UID`, lalu jalankan:
+> ```bash
+> DEMO_SEED_DB_ONLY=1 npm run seed:judge
+> ```
 
 ### 5. Jalankan Mode Pengembangan
 ```bash
@@ -157,12 +176,21 @@ npm start
 
 Untuk menjaga keamanan repository publik, **tidak ada password, kredensial akun admin, atau API key yang disimpan di dalam kode maupun dokumentasi ini**.
 
-Dewan juri dapat menguji aplikasi melalui dua cara:
-1. **Akses Publik Tanpa Login**: Langsung buka **Home**, **Explore Opportunities**, dan **FAQ**.
-2. **Daftar Akun Mandiri**: Klik **Masuk → Daftar** menggunakan email pribadi atau Google Sign-In untuk mencoba seluruh fitur CRUD, pencocokan, dan AI Rescue Agent secara langsung.
-3. **Isolasi Data Simulasi**: Database memisahkan secara ketat data berlabel simulasi (`is_demo = true`) dan data nyata (`is_demo = false`). Statistik dan katalog publik **hanya** menghitung data nyata sehingga angka `0` ditampilkan apa adanya bila belum ada listing aktif.
+Dewan juri dapat menguji aplikasi melalui:
+1. **Akses Publik Tanpa Login**: Langsung buka **Home** (`/`), **Explore** (`/explore`, `/textile`, `/organic`, `/service`), dan **FAQ** (`/faq`). API publik tidak mengirim email, nomor telepon, alamat privat, maupun *draft*.
+2. **Aksi Terlindungi Wajib Login**: Dashboard pribadi, tambah/ubah/hapus material & kebutuhan, **AI Rescue Agent**, serta **Admin Dashboard** tetap mewajibkan login Firebase dan email terverifikasi.
+3. **Daftar Akun Mandiri**: Klik **Masuk → Daftar** menggunakan email pribadi atau Google Sign-In.
+4. **Akun Demo Khusus Juri (Berlabel `SIMULASI`)**: Isi nilai berikut secara privat pada dokumen/form pengumpulan lomba (jangan commit password asli ke repository publik):
 
-> Jika panitia membutuhkan akun khusus juri yang sudah terisi data sampel berlabel `SIMULASI`, pemilik deployment dapat membuatnya langsung secara privat melalui dashboard Firebase Authentication tanpa mempublikasikan kredensialnya ke repository.
+| Peran | Organisasi (Data `SIMULASI`) | Stok / Kebutuhan Awal | Email | Password |
+|---|---|---|---|---|
+| **Pemilik Kain 1** | Konveksi Berkah Samarinda `[SIMULASI]` | `7 meter` Katun Biru (Lot A) + `4 meter` Denim Biru Tua | `[ISI]` | `[ISI]` |
+| **Pemilik Kain 2** | Studio Jahit Nusantara `[SIMULASI]` | `6 meter` Katun Biru (Lot B) + `8 kg` Perca Poliester Merah | `[ISI]` | `[ISI]` |
+| **UMKM Penerima** | UMKM Jahit Kreatif Samarinda `[SIMULASI]` | Kebutuhan `12 meter` Katun Biru Baik di Samarinda (terpenuhi gabungan `7 m + 6 m = 13 m`) | `[ISI]` | `[ISI]` |
+
+> **Verifikasi Email di Firebase Authentication**: `npm run seed:judge` otomatis mengatur `emailVerified: true` melalui Firebase Admin SDK (`GOOGLE_APPLICATION_CREDENTIALS`). Untuk akun yang dibuat manual via Firebase Console, klik tautan verifikasi yang dikirim ke inbox email atau perbarui flag `emailVerified` melalui Firebase Admin SDK agar pengguna tidak tertahan di halaman `/verify-email`.
+>
+> **Isolasi Data Simulasi**: Data yang dibuat `npm run seed:judge` memakai `is_demo = false` agar tampil di katalog/Explore/matching untuk pengujian juri, dan seluruh namanya diberi label eksplisit `[SIMULASI]`. Data simulasi terpisah (`is_demo = true`) tetap dikecualikan dari katalog dan statistik publik.
 
 ---
 

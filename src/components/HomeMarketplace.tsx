@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import {
-  fetchWithAuth,
+  fetchPublic,
   type MaterialRecord,
   type SessionConfig,
 } from '../lib/api.ts';
@@ -209,7 +209,7 @@ export function HomeMarketplace({
 
   useEffect(() => {
     let active = true;
-    fetchWithAuth('/api/public/impact')
+    fetchPublic('/api/public/impact')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data) return;

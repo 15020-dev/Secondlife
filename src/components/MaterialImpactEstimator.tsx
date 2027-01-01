@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, Calculator, Info, Leaf, Loader2 } from 'lucide-react';
-import { fetchWithAuth } from '../lib/api.ts';
+import { fetchPublic } from '../lib/api.ts';
 import type { ImpactEstimateResult } from '../shared/intelligenceEngine.ts';
 
 interface ImpactEstimatorApiResponse {
@@ -31,7 +31,7 @@ export function MaterialImpactEstimator() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchWithAuth('/api/public/intelligence/impact-estimate', {
+      const res = await fetchPublic('/api/public/intelligence/impact-estimate', {
         method: 'POST',
         body: JSON.stringify({
           materialGroup,

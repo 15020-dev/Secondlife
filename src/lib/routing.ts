@@ -59,6 +59,24 @@ export function isAuthPath(rawPathname: string): boolean {
   return AUTH_PATH_SET.has(normalizePathname(rawPathname));
 }
 
+export const PUBLIC_GUEST_TABS = new Set<NavTab>(['home', 'category', 'faq']);
+export const PUBLIC_GUEST_PATHS = new Set<string>([
+  '/',
+  '/explore',
+  '/textile',
+  '/organic',
+  '/service',
+  '/faq',
+]);
+
+export function isPublicGuestTab(tab: NavTab): boolean {
+  return PUBLIC_GUEST_TABS.has(tab);
+}
+
+export function isPublicGuestPath(rawPathname: string): boolean {
+  return PUBLIC_GUEST_PATHS.has(normalizePathname(rawPathname));
+}
+
 export function getAuthModeFromPath(rawPathname: string): AuthRouteMode | null {
   const path = normalizePathname(rawPathname);
   if (path === '/login') return 'login';

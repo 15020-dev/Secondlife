@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import {
   apiRequest,
-  fetchWithAuth,
+  fetchPublic,
   type MaterialRecord,
   type SessionConfig,
 } from '../lib/api.ts';
@@ -137,7 +137,7 @@ export function ItemDetailModal({
     setAltLoading(true);
     setAltError(null);
     try {
-      const res = await fetchWithAuth('/api/public/intelligence/alternatives', {
+      const res = await fetchPublic('/api/public/intelligence/alternatives', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,

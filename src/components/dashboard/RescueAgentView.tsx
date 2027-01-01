@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   confirmAgentAction,
+  queueAgentApproval,
   resetAgentSession,
   sendAgentMessage,
   type AgentConversationState,
@@ -25,6 +26,7 @@ import {
   type AgentItemResult,
   type AgentPendingConfirmation,
   type AgentPlanStep,
+  type AgentProviderStatus,
   type AgentRequestStatusItem,
   type AgentReuseRecommendation,
   type ApiUser,
@@ -71,6 +73,7 @@ interface ChatMessage {
   confirmationStatus?: 'pending' | 'approved' | 'cancelled';
   executedSteps?: AgentExecutedStep[];
   plan?: AgentPlanStep[];
+  providerStatus?: AgentProviderStatus;
   usedLlm?: boolean;
   quickActions?: Array<{
     label: string;
@@ -191,7 +194,7 @@ function ConfirmationCard({
 
   return (
     <div className="sl-bento-card space-y-3 rounded-2xl border border-[#064E3B]/14 bg-[#FAF8F2] p-4 text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#122921] dark:text-[#ECFDF5]">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-start gap-2.5">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
           <div>
@@ -203,6 +206,10 @@ function ConfirmationCard({
             </p>
           </div>
         </div>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#B45309]/25 bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-bold text-[#92400E] dark:border-[#FDE68A]/25 dark:bg-[#2E2511] dark:text-[#FDE68A]">
+          <Clock className="h-3 w-3" />
+          Menunggu Persetujuan Manusia
+        </span>
       </div>
 
       {!editing ? (
@@ -284,7 +291,7 @@ function ConfirmationCard({
       )}
 
       <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
-        Belum ada data yang dikirim sebelum kamu menekan Lanjutkan.
+        LLM tidak dapat menyetujui atau menyimpan sendiri. Belum ada data yang dikirim sebelum kamu menekan Setujui &amp; Kirim.
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -298,7 +305,7 @@ function ConfirmationCard({
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-60"
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
-          {busy ? 'Menyimpan...' : 'Lanjutkan'}
+          {busy ? 'Menyimpan...' : 'Setujui & Kirim'}
         </button>
 
         <button
@@ -325,7 +332,7 @@ function ConfirmationCard({
           className="inline-flex items-center gap-1.5 rounded-xl border border-[#D12C4A]/20 bg-[#FDE8EC] px-4 py-2 text-xs font-semibold text-[#A11D38] transition-colors hover:bg-[#FBD4DC] disabled:opacity-60 dark:border-[#FDA4AF]/20 dark:bg-[#3A1620] dark:text-[#FDA4AF]"
         >
           <XCircle className="h-3.5 w-3.5" />
-          Batalkan
+          Tolak
         </button>
       </div>
     </div>
@@ -431,7 +438,7 @@ function AgentItemCard({
 }
 
 function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   if (!steps.length) return null;
 
   return (
@@ -441,7 +448,7 @@ function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[11px] font-bold text-[#172B25] dark:text-[#ECFDF5]"
       >
-        <span>Lihat langkah yang dijalankan ({steps.length} langkah)</span>
+        <span>Tool yang dipanggil &amp; hasilnya ({steps.length} langkah)</span>
         {open ? (
           <ChevronUp className="h-3.5 w-3.5 shrink-0" />
         ) : (
@@ -452,7 +459,7 @@ function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
         <div className="space-y-2 border-t border-[#064E3B]/10 bg-white p-3 dark:border-[#A7F3D0]/12 dark:bg-[#0E2720]">
           {steps.map((step) => (
             <div
-              key={`${step.stepNumber}-${step.label}`}
+              key={`${step.stepNumber}-${step.toolName || step.label}`}
               className="flex items-start justify-between gap-2 border-b border-dashed border-[#064E3B]/12 pb-2 last:border-b-0 last:pb-0 dark:border-[#A7F3D0]/14"
             >
               <div className="flex items-start gap-2 text-xs">
@@ -462,9 +469,25 @@ function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
                 )}
                 <div>
-                  <p className="font-bold text-[#172B25] dark:text-[#ECFDF5]">
-                    {step.stepNumber}. {step.label}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="font-bold text-[#172B25] dark:text-[#ECFDF5]">
+                      {step.stepNumber}. {step.label}
+                    </p>
+                    {step.toolName && (
+                      <code className="rounded bg-[#ECFDF5] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]">
+                        {step.toolName}
+                      </code>
+                    )}
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        step.status === 'warning'
+                          ? 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#2E2511] dark:text-[#FDE68A]'
+                          : 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]'
+                      }`}
+                    >
+                      {step.status === 'warning' ? 'Perlu perhatian' : 'Selesai'}
+                    </span>
+                  </div>
                   <p className="mt-0.5 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                     {step.detail}
                   </p>
@@ -599,6 +622,7 @@ export function RescueAgentView({
           confirmationStatus: res.pendingConfirmation ? 'pending' : undefined,
           executedSteps: res.executedSteps,
           plan: res.plan,
+          providerStatus: res.providerStatus,
           usedLlm: res.usedLlm,
           quickActions: res.quickActions,
           followUpSuggestions: res.followUpSuggestions,
@@ -657,35 +681,40 @@ export function RescueAgentView({
     onNotify('Percakapan baru siap dimulai.', 'success');
   };
 
-  const handleQueueItemRequest = (item: AgentItemResult) => {
+  const handleQueueItemRequest = async (item: AgentItemResult) => {
     const defaultLocation = normalizeLocation(item.location) || 'indonesia';
-    const action: AgentPendingConfirmation = {
-      actionId: `inq-${item.id}-${Date.now()}`,
-      actionType: 'create_inquiry',
-      title: 'Konfirmasi Permintaan Barang',
-      summary: `Kirim permintaan untuk "${item.name}" dari ${item.ownerName}?`,
-      materialId: item.id,
-      materialName: item.name,
-      requiredMaterial: item.name,
-      category: item.category,
-      materialType: item.materialType,
-      quantity: item.quantity,
-      unit: item.unit,
-      location: defaultLocation,
-      notes: `Halo, aku tertarik memanfaatkan ${item.name} di ${formatLocationLabel(defaultLocation)}.`,
-    };
+    try {
+      const queued = await queueAgentApproval(session, {
+        sessionId,
+        action: {
+          actionType: 'create_inquiry',
+          materialId: item.id,
+          quantity: item.quantity,
+          location: defaultLocation,
+          notes: `Halo, aku tertarik memanfaatkan ${item.name} di ${formatLocationLabel(defaultLocation)}.`,
+        },
+      });
 
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `cf-${Date.now()}`,
-        role: 'agent',
-        text: 'Sebelum permintaan dikirim ke pemilik barang, cek dulu rinciannya di bawah ini ya. Kamu bisa lanjutkan, ubah, atau batalkan.',
-        timestamp: new Date().toISOString(),
-        pendingConfirmation: action,
-        confirmationStatus: 'pending',
-      },
-    ]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `cf-${queued.action.actionId}`,
+          role: 'agent',
+          text: 'Sebelum permintaan dikirim ke pemilik barang, cek dulu rinciannya di bawah ini ya. Kamu bisa lanjutkan, ubah, atau batalkan.',
+          timestamp: new Date().toISOString(),
+          pendingConfirmation: queued.action,
+          confirmationStatus: 'pending',
+        },
+      ]);
+    } catch (err) {
+      onNotify(
+        toFriendlyErrorMessage(
+          err instanceof Error ? err.message : undefined,
+          'Belum bisa menyiapkan konfirmasi permintaan barang.',
+        ),
+        'error',
+      );
+    }
   };
 
   const handleConfirmDecision = async (
@@ -700,7 +729,12 @@ export function RescueAgentView({
       const res = await confirmAgentAction(session, {
         sessionId,
         confirmed,
-        action,
+        actionId: action.actionId,
+        overrides: {
+          quantity: action.quantity,
+          location: action.location,
+          notes: action.notes,
+        },
       });
 
       setMessages((prev) => [
@@ -877,6 +911,22 @@ export function RescueAgentView({
                       msg.isError ? 'bg-[#FDE8EC] text-[#A11D38] dark:bg-[#3A1620] dark:text-[#FDA4AF]' : 'bg-white text-[#172B25] dark:bg-[#0E2720] dark:text-[#ECFDF5]'
                     }`}
                   >
+                    {msg.providerStatus && !msg.isError && (
+                      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold ${
+                            msg.usedLlm
+                              ? 'border-[#047857]/25 bg-[#D1FAE5] text-[#064E3B] dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#6EE7B7]'
+                              : 'border-[#B45309]/25 bg-[#FEF3C7] text-[#92400E] dark:border-[#FDE68A]/25 dark:bg-[#2E2511] dark:text-[#FDE68A]'
+                          }`}
+                        >
+                          {msg.usedLlm
+                            ? 'LLM Tool Calling'
+                            : msg.providerStatus.label || 'Mode Aturan Lokal'}
+                        </span>
+                      </div>
+                    )}
+
                     <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed">
                       {msg.text}
                     </p>
@@ -1091,13 +1141,14 @@ export function RescueAgentView({
                             }`}
                           >
                             {p.step}. {p.label}
+                            {p.status === 'waiting_approval' ? ' · Menunggu Persetujuan' : ''}
                           </span>
                         ))}
                       </div>
                     </div>
                   )}
 
-                  {/* Status Proses Asli (hanya langkah yang benar-benar dijalankan) */}
+                  {/* Tool yang dipanggil & hasilnya */}
                   {msg.executedSteps && msg.executedSteps.length > 0 && (
                     <ProcessStepsDrawer steps={msg.executedSteps} />
                   )}

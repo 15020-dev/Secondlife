@@ -61,6 +61,7 @@ import {
   clearAgentSessionState,
   decideAgentApproval,
   listUserAgentApprovals,
+  queuePendingApprovalAction,
   runOrchestratedAgent,
 } from './src/server/agent/orchestrator.ts';
 import {
@@ -298,7 +299,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', agentMode: providerStatus.mode, providerStatus });
 });
 
-app.get('/api/public/impact', resolveUserContext, requireVerifiedEmail, async (_req: Request, res: Response) => {
+app.get('/api/public/impact', async (_req: Request, res: Response) => {
   try {
     const [matAgg] = await db
       .select({
@@ -378,7 +379,7 @@ app.post('/api/public/contact', contactLimiter, async (req: Request, res: Respon
 });
 
 // Status AI Assistant publik (jujur: DeepSeek aktif atau discovery lokal)
-app.get('/api/public/agent/status', resolveUserContext, requireVerifiedEmail, (_req: Request, res: Response) => {
+app.get('/api/public/agent/status', (_req: Request, res: Response) => {
   res.json({
     providerStatus: getAgentProviderStatus(),
   });
@@ -497,7 +498,7 @@ const compatibilityMatchSchema = z.object({
   sortBy: z.enum(['compatibility', 'quantity', 'condition', 'color', 'recent']).optional().default('compatibility'),
 });
 
-app.post('/api/public/compatibility/match', resolveUserContext, requireVerifiedEmail, compatibilityLimiter, async (req: Request, res: Response) => {
+app.post('/api/public/compatibility/match', compatibilityLimiter, async (req: Request, res: Response) => {
   try {
     const parsed = compatibilityMatchSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -614,7 +615,7 @@ app.post('/api/public/compatibility/match', resolveUserContext, requireVerifiedE
 
 // Chat AI Assistant publik read-only (hanya membaca katalog nyata non-demo, tanpa PII/telepon, tanpa tulis DB)
 const publicAgentLimiter = createRateLimiter({ windowMs: 60_000, max: 25 });
-app.post('/api/public/agent/chat', resolveUserContext, requireVerifiedEmail, publicAgentLimiter, async (req: Request, res: Response) => {
+app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res: Response) => {
   try {
     const schema = z.object({
       message: z.string().trim().min(1, 'Tulis pertanyaanmu terlebih dahulu.').max(600),
@@ -915,7 +916,7 @@ app.post('/api/public/agent/chat', resolveUserContext, requireVerifiedEmail, pub
 });
 
 // Katalog publik komunitas (hanya data nyata pengguna aktif, tanpa nomor telepon)
-app.get('/api/public/catalog', resolveUserContext, requireVerifiedEmail, async (req: Request, res: Response) => {
+app.get('/api/public/catalog', async (req: Request, res: Response) => {
   try {
     const group = String(req.query['group'] || '').trim().toUpperCase();
     const category = String(req.query['category'] || '').trim();
@@ -3424,6 +3425,121 @@ app.get('/api/agent/approvals', resolveUserContext, requireVerifiedEmail, async 
   }
 });
 
+app.post('/api/agent/approvals/queue', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
+  try {
+    const u = req.appUser!;
+    const schema = z.object({
+      sessionId: z.string().trim().min(1).max(120),
+      action: z.object({
+        actionType: z.enum(['create_request', 'create_inquiry']),
+        materialId: z.coerce.number().int().positive().optional(),
+        requiredMaterial: z.string().trim().min(2).max(200).optional(),
+        category: z.string().trim().min(2).max(100).optional(),
+        materialType: z.string().trim().min(2).max(100).optional(),
+        quantity: z.coerce.number().positive('Jumlah harus lebih dari 0.').max(10000),
+        unit: z.string().trim().min(1).max(20).optional(),
+        location: supportedLocationSchema,
+        notes: z.string().trim().max(1000).optional().default(''),
+      }),
+    });
+
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      const locIssue = parsed.error.issues.find((i) => i.path.includes('location'));
+      res.status(400).json({
+        error: locIssue
+          ? locIssue.message
+          : 'Data pengajuan persetujuan belum lengkap. Cek kembali jumlah dan lokasinya, ya.',
+      });
+      return;
+    }
+
+    const { sessionId, action } = parsed.data;
+
+    if (action.actionType === 'create_inquiry') {
+      if (!action.materialId) {
+        res.status(400).json({ error: 'Material tujuan wajib dipilih untuk permintaan barang.' });
+        return;
+      }
+
+      const [matRow] = await db
+        .select({
+          id: materials.id,
+          ownerId: materials.ownerId,
+          name: materials.name,
+          category: materials.category,
+          materialType: materials.materialType,
+          quantity: materials.quantity,
+          unit: materials.unit,
+          location: materials.location,
+          availabilityStatus: materials.availabilityStatus,
+          isDraft: materials.isDraft,
+          ownerName: users.name,
+        })
+        .from(materials)
+        .innerJoin(users, eq(users.id, materials.ownerId))
+        .where(eq(materials.id, action.materialId))
+        .limit(1);
+
+      if (!matRow || matRow.isDraft || matRow.availabilityStatus !== 'available') {
+        res.status(404).json({ error: 'Material yang diminta tidak ditemukan atau sudah tidak tersedia.' });
+        return;
+      }
+      if (matRow.ownerId === u.id) {
+        res.status(400).json({ error: 'Kamu tidak bisa mengirim permintaan untuk listing milikmu sendiri.' });
+        return;
+      }
+
+      const pending = await queuePendingApprovalAction({
+        user: u,
+        sessionId,
+        action: {
+          actionType: 'create_inquiry',
+          title: 'Konfirmasi Permintaan Barang',
+          summary: `Kirim permintaan untuk "${matRow.name}" dari ${matRow.ownerName}?`,
+          materialId: matRow.id,
+          materialName: matRow.name,
+          requiredMaterial: matRow.name,
+          category: matRow.category,
+          materialType: matRow.materialType,
+          quantity: Math.min(action.quantity, matRow.quantity),
+          unit: matRow.unit,
+          location: action.location || matRow.location || 'indonesia',
+          notes: action.notes,
+        },
+      });
+      res.status(201).json({ ok: true, action: pending });
+      return;
+    }
+
+    if (!action.requiredMaterial || !action.category || !action.materialType || !action.unit) {
+      res.status(400).json({ error: 'Lengkapi nama material, kategori, jenis, dan satuan kebutuhan.' });
+      return;
+    }
+
+    const pending = await queuePendingApprovalAction({
+      user: u,
+      sessionId,
+      action: {
+        actionType: 'create_request',
+        title: 'Konfirmasi Permintaan Kebutuhan',
+        summary: `Catat kebutuhan "${action.requiredMaterial}" (${action.quantity} ${action.unit})?`,
+        requiredMaterial: action.requiredMaterial,
+        category: action.category,
+        materialType: action.materialType,
+        quantity: action.quantity,
+        unit: action.unit,
+        location: action.location,
+        notes: action.notes,
+      },
+    });
+    res.status(201).json({ ok: true, action: pending });
+  } catch (error) {
+    console.error('Gagal membuat permintaan persetujuan agen:', error);
+    res.status(500).json({ error: 'Belum bisa menyiapkan konfirmasi permintaan saat ini.' });
+  }
+});
+
 app.post('/api/agent/approvals/:actionId/decide', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
@@ -3444,7 +3560,7 @@ app.post('/api/agent/approvals/:actionId/decide', resolveUserContext, requireVer
       confirmed: parsed.data.confirmed,
       decisionNote: parsed.data.decisionNote,
     });
-    res.status(result.ok ? 200 : 400).json(result);
+    res.status(result.statusCode || (result.ok ? 200 : 400)).json(result);
   } catch (error) {
     console.error('Gagal memutuskan persetujuan agen:', error);
     res.status(500).json({ error: 'Belum bisa memproses keputusan persetujuan.' });
@@ -3483,24 +3599,24 @@ app.post('/api/agent/chat', resolveUserContext, requireVerifiedEmail, async (req
 app.post('/api/agent/confirm-action', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
+    const overridesSchema = z.object({
+      quantity: z.coerce.number().positive('Jumlah harus lebih dari 0.').max(10000).optional(),
+      location: supportedLocationSchema.optional(),
+      notes: z.string().trim().max(1000).optional(),
+    });
     const schema = z.object({
       sessionId: z.string().trim().min(1).max(120),
       confirmed: z.boolean(),
-      action: z.object({
-        actionId: z.string().trim().min(1).max(120),
-        actionType: z.enum(['create_request', 'create_inquiry']),
-        title: z.string().trim().max(200),
-        summary: z.string().trim().max(500),
-        materialId: z.coerce.number().int().positive().optional(),
-        materialName: z.string().trim().max(200).optional(),
-        requiredMaterial: z.string().trim().min(2).max(200),
-        category: z.string().trim().min(2).max(100),
-        materialType: z.string().trim().min(2).max(100),
-        quantity: z.coerce.number().positive('Jumlah harus lebih dari 0.').max(10000),
-        unit: z.string().trim().min(1).max(20),
-        location: supportedLocationSchema,
-        notes: z.string().trim().max(1000).optional().default(''),
-      }),
+      actionId: z.string().trim().min(1).max(120).optional(),
+      overrides: overridesSchema.optional(),
+      action: z
+        .object({
+          actionId: z.string().trim().min(1).max(120),
+          quantity: z.coerce.number().positive('Jumlah harus lebih dari 0.').max(10000).optional(),
+          location: supportedLocationSchema.optional(),
+          notes: z.string().trim().max(1000).optional(),
+        })
+        .optional(),
     });
 
     const parsed = schema.safeParse(req.body);
@@ -3509,18 +3625,35 @@ app.post('/api/agent/confirm-action', resolveUserContext, requireVerifiedEmail, 
       res.status(400).json({
         error: locIssue
           ? locIssue.message
-          : 'Sepertinya ada informasi yang belum lengkap. Coba cek jumlah dan lokasinya lagi, ya.',
+          : 'Sepertinya ada informasi yang belum lengkap. Cek kembali ID persetujuan, jumlah, dan lokasinya, ya.',
       });
       return;
     }
 
+    const actionId = parsed.data.actionId || parsed.data.action?.actionId;
+    if (!actionId) {
+      res.status(400).json({
+        error: 'ID permintaan persetujuan tidak ditemukan.',
+      });
+      return;
+    }
+
+    const overrides = {
+      ...(parsed.data.action?.quantity !== undefined ? { quantity: parsed.data.action.quantity } : {}),
+      ...(parsed.data.action?.location !== undefined ? { location: parsed.data.action.location } : {}),
+      ...(parsed.data.action?.notes !== undefined ? { notes: parsed.data.action.notes } : {}),
+      ...(parsed.data.overrides?.quantity !== undefined ? { quantity: parsed.data.overrides.quantity } : {}),
+      ...(parsed.data.overrides?.location !== undefined ? { location: parsed.data.overrides.location } : {}),
+      ...(parsed.data.overrides?.notes !== undefined ? { notes: parsed.data.overrides.notes } : {}),
+    };
+
     const result = await decideAgentApproval({
       user: u,
-      actionId: parsed.data.action.actionId,
+      actionId,
       confirmed: parsed.data.confirmed,
-      fallbackAction: parsed.data.action,
+      overrides: Object.keys(overrides).length > 0 ? overrides : undefined,
     });
-    res.status(result.ok ? 200 : 400).json(result);
+    res.status(result.statusCode || (result.ok ? 200 : 400)).json(result);
   } catch (error) {
     console.error('Gagal memproses konfirmasi tindakan agent:', error);
     res.status(500).json({
@@ -3543,6 +3676,7 @@ app.post('/api/agent/run', resolveUserContext, requireVerifiedEmail, async (req:
   const schema = z.object({
     goal: z.string().trim().min(1).max(1000),
     sessionId: z.string().trim().max(120).optional(),
+    requestId: z.coerce.number().int().positive().optional(),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) {
@@ -3560,24 +3694,12 @@ app.post('/api/agent/run', resolveUserContext, requireVerifiedEmail, async (req:
   };
 
   try {
-    const result = await runOrchestratedAgent({
+    await runOrchestratedAgent({
       user: u,
       message: parsed.data.goal,
       sessionId: parsed.data.sessionId,
-    });
-    for (const step of result.executedSteps) {
-      sendEvent({
-        type: 'stage',
-        data: { stage: step.label, tool: step.toolName || '' },
-      });
-    }
-    sendEvent({
-      type: 'message',
-      data: { text: result.reply },
-    });
-    sendEvent({
-      type: 'done',
-      data: { sessionId: result.sessionId },
+      requestId: parsed.data.requestId,
+      onEvent: sendEvent,
     });
   } catch (error) {
     console.error('Gagal menjalankan SECOND LIFE Agent:', error);

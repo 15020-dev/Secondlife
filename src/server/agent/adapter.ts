@@ -1,4 +1,5 @@
 export type AgentProviderMode = 'deepseek' | 'openai-compatible' | 'rule-based-local';
+export type AgentFallbackReason = 'no_api_key' | 'llm_error' | null;
 
 export interface AgentProviderStatus {
   mode: AgentProviderMode;
@@ -7,6 +8,7 @@ export interface AgentProviderStatus {
   modelName: string | null;
   isLlmActive: boolean;
   isVisionConfigured: boolean;
+  fallbackReason?: AgentFallbackReason;
   disclaimer: string;
 }
 
@@ -110,10 +112,10 @@ export async function callDeepSeekChat(params: {
 }): Promise<DeepSeekChatResult> {
   const cfg = getDeepSeekConfig();
   if (!cfg) {
-      throw new Error(
-        'Layanan analisis lanjutan sedang tidak tersedia saat ini. Fitur inventaris, pencocokan cerdas, dan pelacakan tetap berjalan normal.',
-      );
-    }
+    throw new Error(
+      'API key LLM belum dikonfigurasi. Sistem menggunakan mode aturan lokal.',
+    );
+  }
 
   const model = params.modelOverride?.trim() || cfg.model;
   const body: Record<string, unknown> = {
@@ -202,6 +204,35 @@ export async function callDeepSeekChat(params: {
   });
 }
 
+export function buildFallbackProviderStatus(
+  reason: 'no_api_key' | 'llm_error',
+): AgentProviderStatus {
+  if (reason === 'llm_error') {
+    return {
+      mode: 'rule-based-local',
+      label: 'Mode Aturan Lokal (Fallback — LLM Gagal)',
+      providerName: 'SECOND LIFE Rule Engine',
+      modelName: null,
+      isLlmActive: false,
+      isVisionConfigured: false,
+      fallbackReason: 'llm_error',
+      disclaimer:
+        'Panggilan ke LLM gagal atau sedang tidak tersedia, sehingga jawaban ini disusun oleh mode aturan lokal. Setiap perubahan data tetap menunggu persetujuanmu.',
+    };
+  }
+  return {
+    mode: 'rule-based-local',
+    label: 'Mode Aturan Lokal (Tanpa API Key LLM)',
+    providerName: 'SECOND LIFE Rule Engine',
+    modelName: null,
+    isLlmActive: false,
+    isVisionConfigured: false,
+    fallbackReason: 'no_api_key',
+    disclaimer:
+      'API key LLM belum dikonfigurasi pada server, sehingga jawaban ini disusun oleh mode aturan lokal (bukan tool calling LLM). Setiap perubahan data tetap menunggu persetujuanmu.',
+  };
+}
+
 export function getAgentProviderStatus(): AgentProviderStatus {
   const cfg = getDeepSeekConfig();
   if (cfg) {
@@ -217,38 +248,31 @@ export function getAgentProviderStatus(): AgentProviderStatus {
     if (isDeepSeek) {
       return {
         mode: 'deepseek',
-        label: 'SECOND LIFE AI Aktif',
+        label: 'Mode LLM Tool Calling Aktif',
         providerName: 'SECOND LIFE AI',
         modelName: null,
         isLlmActive: true,
         isVisionConfigured: false,
+        fallbackReason: null,
         disclaimer:
-          'Rekomendasi disusun oleh SECOND LIFE AI berdasarkan data yang tersedia. Untuk foto material, pemeriksaan visual langsung tetap diperlukan dan setiap perubahan data menunggu persetujuanmu.',
+          'Agen menggunakan tool calling LLM untuk memilih alat dan menyusun rencana berdasarkan data nyata. Setiap perubahan data penting tetap menunggu persetujuanmu.',
       };
     }
 
     return {
       mode: 'openai-compatible',
-      label: 'SECOND LIFE AI Aktif',
+      label: 'Mode LLM Tool Calling Aktif',
       providerName: 'SECOND LIFE AI',
       modelName: null,
       isLlmActive: true,
       isVisionConfigured: false,
+      fallbackReason: null,
       disclaimer:
-        'Rekomendasi disusun oleh SECOND LIFE AI berdasarkan data yang tersedia. Tindakan penyimpanan tetap memerlukan persetujuanmu.',
+        'Agen menggunakan tool calling LLM untuk memilih alat dan menyusun rencana berdasarkan data nyata. Setiap perubahan data penting tetap menunggu persetujuanmu.',
     };
   }
 
-  return {
-    mode: 'rule-based-local',
-    label: 'SECOND LIFE Intelligent Analysis',
-    providerName: 'SECOND LIFE AI',
-    modelName: null,
-    isLlmActive: false,
-    isVisionConfigured: false,
-    disclaimer:
-      'Analisis dijalankan oleh sistem pencocokan cerdas SECOND LIFE berdasarkan data yang tersedia. Setiap perubahan data tetap menunggu persetujuanmu.',
-  };
+  return buildFallbackProviderStatus('no_api_key');
 }
 
 export async function generateNaturalAgentReply(input: {

@@ -1,4 +1,4 @@
-import { eq, and, desc, inArray } from 'drizzle-orm';
+import { eq, and, desc, inArray, or } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import { db } from '../db/index.ts';
 import {
@@ -9,6 +9,7 @@ import {
   rescueProposals,
   rescueProposalItems,
   approvals,
+  approvalRequests,
   rescueTracking,
   agentActivityLogs,
   agentSessions,
@@ -16,25 +17,34 @@ import {
 import {
   evaluateCompatibility,
   calculateMicroAggregation,
-  type MaterialCandidate,
   type RequirementTarget,
 } from './matching.ts';
 import {
   callDeepSeekChat,
   getDeepSeekConfig,
+  type AgentProviderMode,
   type DeepSeekChatMessage,
 } from './agent/adapter.ts';
+import { recordAgentToolCall } from './agent/tools.ts';
+import type {
+  AgentExecutedStep,
+  AgentItemResult,
+  AgentPendingConfirmation,
+} from './ruleBasedAgent.ts';
 import type { AppUser } from '../middleware/auth.ts';
-import { formatLocationLabel, normalizeLocation } from '../shared/constants.ts';
+import { formatLocationLabel, formatPrice, normalizeLocation } from '../shared/constants.ts';
 import { computeStraightLineDistanceKm, formatStraightLineDistanceNote } from '../shared/locationUtils.ts';
 import { getRegionDirectoryCache, parseIndonesianLocationsFromText } from './locationService.ts';
 
 export interface AgentStreamEvent {
   type:
+    | 'provider_status'
     | 'stage'
+    | 'plan'
     | 'thinking'
     | 'tool_call'
     | 'tool_result'
+    | 'approval_required'
     | 'proposal_created'
     | 'message'
     | 'error'
@@ -53,6 +63,7 @@ const AGENT_TOOLS_DECLARATIONS = [
       properties: {
         listing_group: { type: 'string', description: 'ITEMS, FOOD, atau SERVICE (opsional).' },
         keyword: { type: 'string', description: 'Kata kunci nama barang atau jenis (opsional, misal: kardus, katun, botol, kompos).' },
+        color: { type: 'string', description: 'Filter warna bahan (opsional, misal: biru, putih, hitam).' },
         category: { type: 'string', description: 'Kategori material (opsional, misal: Kertas dan kardus, Tekstil).' },
         material_type: { type: 'string', description: 'Jenis bahan (opsional, misal: Katun, Denim, Kardus).' },
         min_quantity: { type: 'number', description: 'Jumlah minimum (opsional).' },
@@ -184,12 +195,46 @@ const AGENT_TOOLS_DECLARATIONS = [
   {
     type: 'function' as const,
     name: 'get_rescue_tracking',
-    description: 'Mengambil status pelacakan dan riwayat persetujuan suatu proposal penyelamatan.',
+    description: 'Mengambil status pelacakan dan riwayat persetujuan suatu proposal penyelamatan yang melibatkan pengguna saat ini.',
     parameters: {
       type: 'object',
       properties: {
-        proposal_id: { type: 'number', description: 'ID proposal (opsional; kosongkan untuk melihat semua proposal di ruang kerja).' },
+        proposal_id: { type: 'number', description: 'ID proposal (opsional; kosongkan untuk melihat proposal terkait pengguna).' },
       },
+    },
+  },
+  {
+    type: 'function' as const,
+    name: 'queue_material_request_approval',
+    description:
+      'Menyiapkan draf permintaan kebutuhan material di antrean persetujuan manusia (approval_requests) dengan status MENUNGGU PERSETUJUAN. Gunakan saat pengguna menyatakan membutuhkan material (terutama bila stok belum cukup atau belum ada di database). Tidak langsung menyimpan ke daftar kebutuhan aktif sebelum pengguna menekan tombol Setujui.',
+    parameters: {
+      type: 'object',
+      properties: {
+        required_material: { type: 'string', description: 'Nama kebutuhan material, misal: Kain katun biru.' },
+        category: { type: 'string', description: 'Kategori material, misal: Tekstil.' },
+        material_type: { type: 'string', description: 'Jenis bahan, misal: Katun.' },
+        quantity: { type: 'number', description: 'Jumlah yang dibutuhkan (harus > 0).' },
+        unit: { type: 'string', description: 'Satuan sesuai permintaan pengguna, misal: meter, kg, buah, pcs.' },
+        location: { type: 'string', description: 'Kota/kabupaten atau provinsi di Indonesia, misal: Samarinda.' },
+        notes: { type: 'string', description: 'Catatan tambahan seperti warna/kondisi yang diminta (opsional).' },
+      },
+      required: ['required_material', 'category', 'material_type', 'quantity', 'unit', 'location'],
+    },
+  },
+  {
+    type: 'function' as const,
+    name: 'queue_item_inquiry_approval',
+    description:
+      'Menyiapkan permintaan barang spesifik milik pengguna lain di antrean persetujuan manusia (approval_requests) dengan status MENUNGGU PERSETUJUAN. Tidak langsung mengirim permintaan sebelum pengguna menekan tombol Setujui.',
+    parameters: {
+      type: 'object',
+      properties: {
+        material_id: { type: 'number', description: 'ID material tersedia yang ingin diminta.' },
+        quantity: { type: 'number', description: 'Jumlah yang ingin diminta (tidak boleh melebihi stok).' },
+        notes: { type: 'string', description: 'Pesan singkat untuk pemilik barang (opsional).' },
+      },
+      required: ['material_id', 'quantity'],
     },
   },
 ];
@@ -244,10 +289,11 @@ async function fetchScopedMaterials(isDemo: boolean) {
       priceAmount: materials.priceAmount,
       distanceLabel: materials.distanceLabel,
       handlingRule: materials.handlingRule,
+      isDraft: materials.isDraft,
     })
     .from(materials)
     .innerJoin(users, eq(materials.ownerId, users.id))
-    .where(eq(materials.isDemo, isDemo))
+    .where(and(eq(materials.isDemo, isDemo), eq(materials.isDraft, false)))
     .orderBy(desc(materials.createdAt));
   return rows;
 }
@@ -290,8 +336,13 @@ export async function executeAgentTool(
   output: Record<string, unknown>;
   status: 'completed' | 'blocked' | 'error';
   createdProposalId?: number;
+  pendingConfirmation?: AgentPendingConfirmation;
+  uiItems?: AgentItemResult[];
+  durationMs: number;
 }> {
   const args = rawArgs || {};
+  const startedAt = Date.now();
+  const isAdmin = Boolean(ctx.user.isAdmin);
 
   try {
     switch (toolName) {
@@ -303,6 +354,7 @@ export async function executeAgentTool(
 
         const groupFilter = String(args['listing_group'] || '').trim().toUpperCase();
         const keywordFilter = String(args['keyword'] || '').trim().toLowerCase();
+        const colorFilter = String(args['color'] || '').trim().toLowerCase();
         const catFilter = String(args['category'] || '').trim().toLowerCase();
         const typeFilter = String(args['material_type'] || '').trim().toLowerCase();
         const cleanFilter = String(args['cleanliness'] || '').trim().toLowerCase();
@@ -333,19 +385,32 @@ export async function executeAgentTool(
           originPoint = provCoordMap.get(rawLocLower) ?? null;
         }
 
+        const kwStopwords = new Set(['saya', 'aku', 'butuh', 'cari', 'carikan', 'di', 'dan', 'yang', 'untuk', 'dengan', 'warna', 'berwarna', 'meter', 'kg', 'buah', 'pcs']);
+        const kwTokens = keywordFilter
+          .split(/\s+/)
+          .map((t) => t.trim())
+          .filter((t) => t.length >= 2 && !kwStopwords.has(t));
+
         const matchesNonLocationFilters = (m: (typeof all)[number]) => {
           if (m.availabilityStatus !== 'available' && m.availabilityStatus !== 'matched') return false;
           if (groupFilter && groupFilter !== 'SEMUA' && groupFilter !== 'ALL' && m.listingGroup.toUpperCase() !== groupFilter) {
             return false;
           }
           if (keywordFilter) {
-            const hay = `${m.name} ${m.category} ${m.materialType} ${m.handlingRule} ${m.location}`.toLowerCase();
-            if (!hay.includes(keywordFilter)) return false;
+            const hay = `${m.name} ${m.category} ${m.materialType} ${m.color} ${m.handlingRule} ${m.location}`.toLowerCase();
+            if (!hay.includes(keywordFilter)) {
+              if (kwTokens.length === 0 || !kwTokens.every((tok) => hay.includes(tok))) {
+                return false;
+              }
+            }
+          }
+          if (colorFilter && !`${m.color} ${m.name}`.toLowerCase().includes(colorFilter)) {
+            return false;
           }
           if (catFilter && !m.category.toLowerCase().includes(catFilter) && !m.name.toLowerCase().includes(catFilter)) {
             return false;
           }
-          if (typeFilter && !m.materialType.toLowerCase().includes(typeFilter)) return false;
+          if (typeFilter && !`${m.materialType} ${m.name}`.toLowerCase().includes(typeFilter)) return false;
           if (cleanFilter && !m.cleanliness.toLowerCase().includes(cleanFilter)) return false;
           if (minQty > 0 && m.quantity < minQty) return false;
           return true;
@@ -439,6 +504,44 @@ export async function executeAgentTool(
               : `Data diambil langsung dari daftar barang SECOND LIFE (${requestedLabel}).`,
         };
 
+        const uiItems: AgentItemResult[] = filtered.slice(0, 8).map((m) => {
+          const itemReg = m.regencyId ? regCoordMap.get(m.regencyId) : undefined;
+          const itemProv = m.provinceId ? provCoordMap.get(m.provinceId) : undefined;
+          const group = (m.listingGroup === 'FOOD' || m.listingGroup === 'SERVICE' ? m.listingGroup : 'ITEMS') as AgentItemResult['listingGroup'];
+          return {
+            id: m.id,
+            name: m.name,
+            category: m.category,
+            materialType: m.materialType,
+            listingGroup: group,
+            quantity: m.quantity,
+            unit: m.unit,
+            condition: m.condition,
+            cleanliness: m.cleanliness,
+            location: m.location,
+            locationLabel: itemReg
+              ? `${itemReg.name}${itemProv ? `, ${itemProv.name}` : ''}`
+              : formatLocationLabel(m.location),
+            isFree: m.isFree,
+            priceAmount: m.priceAmount,
+            priceText: formatPrice(Boolean(m.isFree), m.priceAmount ?? null),
+            ownerName: m.ownerOrg || m.ownerName,
+            ownerOrg: m.ownerOrg || '',
+            imageUrl: m.imageUrl || '',
+            availabilityStatus: m.availabilityStatus,
+            availabilityLabel:
+              m.availabilityStatus === 'available'
+                ? 'Tersedia'
+                : m.availabilityStatus === 'matched'
+                  ? 'Sudah dicocokkan'
+                  : m.availabilityStatus,
+            distanceLabel: m.distanceLabel || 'Sekitar lokasi',
+            handlingRule: m.handlingRule || '',
+            pickupMethod: 'Ambil langsung di lokasi umum atau janji temu',
+            description: m.handlingRule || '',
+          };
+        });
+
         await logToolActivity({
           userId: ctx.user.id,
           sessionId: ctx.sessionId,
@@ -453,14 +556,25 @@ export async function executeAgentTool(
           },
           status: 'completed',
         });
-        return { output: out, status: 'completed' };
+        return { output: out, status: 'completed', uiItems, durationMs: Date.now() - startedAt };
       }
 
       case 'search_recipient_requirements': {
         const reqId = Number(args['request_id'] || 0);
+        const visibilityFilter = isAdmin
+          ? eq(materialRequests.isDemo, ctx.isDemo)
+          : and(
+              eq(materialRequests.isDemo, ctx.isDemo),
+              or(
+                eq(materialRequests.seekerId, ctx.user.id),
+                eq(materialRequests.status, 'open'),
+                eq(materialRequests.status, 'proposal_pending'),
+              ),
+            );
         const rows = await db
           .select({
             id: materialRequests.id,
+            seekerId: materialRequests.seekerId,
             seekerName: users.name,
             seekerOrg: users.organization,
             requiredMaterial: materialRequests.requiredMaterial,
@@ -477,16 +591,29 @@ export async function executeAgentTool(
           })
           .from(materialRequests)
           .innerJoin(users, eq(materialRequests.seekerId, users.id))
-          .where(
-            reqId > 0
-              ? and(eq(materialRequests.id, reqId), eq(materialRequests.isDemo, ctx.isDemo))
-              : eq(materialRequests.isDemo, ctx.isDemo),
-          )
+          .where(reqId > 0 ? and(eq(materialRequests.id, reqId), visibilityFilter) : visibilityFilter)
           .orderBy(desc(materialRequests.createdAt));
 
+        const safeRows = rows.map((r) => ({
+          id: r.id,
+          is_owner: r.seekerId === ctx.user.id,
+          seekerLabel: r.seekerId === ctx.user.id ? r.seekerName : r.seekerOrg || 'Anggota Komunitas',
+          requiredMaterial: r.requiredMaterial,
+          category: r.category,
+          materialType: r.materialType,
+          requiredQuantity: r.requiredQuantity,
+          unit: r.unit,
+          requiredCondition: r.requiredCondition,
+          minimumQuality: r.minimumQuality,
+          locationPreference: r.locationPreference,
+          deadline: r.deadline,
+          additionalRequirements: r.additionalRequirements,
+          status: r.status,
+        }));
+
         const out = {
-          total_kebutuhan: rows.length,
-          requirements: rows,
+          total_kebutuhan: safeRows.length,
+          requirements: safeRows,
         };
         await logToolActivity({
           userId: ctx.user.id,
@@ -495,10 +622,10 @@ export async function executeAgentTool(
           toolName,
           action: 'Mengambil daftar kebutuhan material penerima',
           argsSummary: args,
-          resultSummary: { total_kebutuhan: rows.length },
+          resultSummary: { total_kebutuhan: safeRows.length },
           status: 'completed',
         });
-        return { output: out, status: 'completed' };
+        return { output: out, status: 'completed', durationMs: Date.now() - startedAt };
       }
 
       case 'check_material_compatibility': {
@@ -508,8 +635,10 @@ export async function executeAgentTool(
           return {
             output: { error: `Kebutuhan dengan ID ${requestId} tidak ditemukan.` },
             status: 'error',
+            durationMs: Date.now() - startedAt,
           };
         }
+        const canPersistMatches = reqRow.seekerId === ctx.user.id || isAdmin;
         const allMats = await fetchScopedMaterials(ctx.isDemo);
         const specifiedIds = Array.isArray(args['material_ids'])
           ? args['material_ids'].map((id) => Number(id)).filter((id) => id > 0)
@@ -519,24 +648,27 @@ export async function executeAgentTool(
 
         const results = pool.map((m) => evaluateCompatibility(target, m));
 
-        // Simpan pembaruan skor ke material_matches
-        await db.delete(materialMatches).where(eq(materialMatches.requestId, reqRow.id));
-        for (const res of results) {
-          await db.insert(materialMatches).values({
-            requestId: reqRow.id,
-            materialId: res.materialId,
-            compatibilityScore: res.compatibilityScore,
-            scoreBreakdown: res.scoreBreakdown,
-            matchingReason: res.matchingReason,
-            potentialIssues: res.potentialIssues,
-            status: res.status,
-          });
+        // Hanya pemilik kebutuhan atau admin yang boleh menimpa material_matches di database
+        if (canPersistMatches) {
+          await db.delete(materialMatches).where(eq(materialMatches.requestId, reqRow.id));
+          for (const res of results) {
+            await db.insert(materialMatches).values({
+              requestId: reqRow.id,
+              materialId: res.materialId,
+              compatibilityScore: res.compatibilityScore,
+              scoreBreakdown: res.scoreBreakdown,
+              matchingReason: res.matchingReason,
+              potentialIssues: res.potentialIssues,
+              status: res.status,
+            });
+          }
         }
 
         const compatible = results.filter((r) => r.isCompatible);
         const rejected = results.filter((r) => !r.isCompatible);
         const out = {
           request_id: reqRow.id,
+          persisted_to_db: canPersistMatches,
           target: `${reqRow.requiredQuantity} ${reqRow.unit} ${reqRow.materialType}`,
           jumlah_kompatibel: compatible.length,
           jumlah_ditolak: rejected.length,
@@ -553,15 +685,18 @@ export async function executeAgentTool(
           sessionId: ctx.sessionId,
           stepOrder: ctx.stepOrder,
           toolName,
-          action: 'Menjalankan mesin kompatibilitas deterministik',
+          action: canPersistMatches
+            ? 'Menjalankan mesin kompatibilitas deterministik'
+            : 'Menjalankan evaluasi kompatibilitas (read-only, bukan pemilik)',
           argsSummary: args,
           resultSummary: {
             kompatibel: compatible.length,
             ditolak: rejected.length,
+            persisted_to_db: canPersistMatches,
           },
           status: 'completed',
         });
-        return { output: out, status: 'completed' };
+        return { output: out, status: 'completed', durationMs: Date.now() - startedAt };
       }
 
       case 'calculate_aggregation': {
@@ -571,9 +706,12 @@ export async function executeAgentTool(
           return {
             output: { error: `Kebutuhan dengan ID ${requestId} tidak ditemukan.` },
             status: 'error',
+            durationMs: Date.now() - startedAt,
           };
         }
-        const allMats = await fetchScopedMaterials(ctx.isDemo);
+        const allMats = (await fetchScopedMaterials(ctx.isDemo)).filter(
+          (m) => m.availabilityStatus === 'available' || m.availabilityStatus === 'matched',
+        );
         const agg = calculateMicroAggregation(toRequirementTarget(reqRow), allMats);
 
         const out = {
@@ -605,7 +743,7 @@ export async function executeAgentTool(
           },
           status: 'completed',
         });
-        return { output: out, status: 'completed' };
+        return { output: out, status: 'completed', durationMs: Date.now() - startedAt };
       }
 
       case 'create_rescue_proposal': {
@@ -615,7 +753,26 @@ export async function executeAgentTool(
           return {
             output: { error: `Kebutuhan dengan ID ${requestId} tidak ditemukan.` },
             status: 'error',
+            durationMs: Date.now() - startedAt,
           };
+        }
+
+        if (reqRow.seekerId !== ctx.user.id && !isAdmin) {
+          const blockedOut = {
+            blocked: true,
+            message: 'Hanya pemilik kebutuhan atau admin yang dapat membuat proposal penyelamatan untuk permintaan ini.',
+          };
+          await logToolActivity({
+            userId: ctx.user.id,
+            sessionId: ctx.sessionId,
+            stepOrder: ctx.stepOrder,
+            toolName,
+            action: `Ditolak: bukan pemilik kebutuhan #${requestId}`,
+            argsSummary: args,
+            resultSummary: blockedOut,
+            status: 'blocked',
+          });
+          return { output: blockedOut, status: 'blocked', durationMs: Date.now() - startedAt };
         }
 
         const requestedIds = Array.isArray(args['material_ids'])
@@ -625,6 +782,7 @@ export async function executeAgentTool(
           return {
             output: { error: 'Daftar material_ids tidak boleh kosong untuk membuat proposal.' },
             status: 'error',
+            durationMs: Date.now() - startedAt,
           };
         }
 
@@ -649,12 +807,20 @@ export async function executeAgentTool(
           })
           .from(materials)
           .innerJoin(users, eq(materials.ownerId, users.id))
-          .where(and(inArray(materials.id, requestedIds), eq(materials.isDemo, ctx.isDemo)));
+          .where(
+            and(
+              inArray(materials.id, requestedIds),
+              eq(materials.isDemo, ctx.isDemo),
+              eq(materials.isDraft, false),
+              or(eq(materials.availabilityStatus, 'available'), eq(materials.availabilityStatus, 'matched')),
+            ),
+          );
 
         if (selectedMats.length === 0) {
           return {
-            output: { error: 'Tidak ada material valid yang ditemukan untuk proposal ini.' },
+            output: { error: 'Tidak ada material aktif yang ditemukan untuk proposal ini.' },
             status: 'error',
+            durationMs: Date.now() - startedAt,
           };
         }
 
@@ -676,7 +842,11 @@ export async function executeAgentTool(
             resultSummary: { blocked: true, incompatible_count: incompatible.length },
             status: 'blocked',
           });
-          return { output: { error: msg, blocked_by_compatibility_guard: true }, status: 'blocked' };
+          return {
+            output: { error: msg, blocked_by_compatibility_guard: true },
+            status: 'blocked',
+            durationMs: Date.now() - startedAt,
+          };
         }
 
         const totalQty = Number(selectedMats.reduce((s, m) => s + Number(m.quantity), 0).toFixed(2));
@@ -772,141 +942,133 @@ export async function executeAgentTool(
           status: 'completed',
         });
 
-        return { output: out, status: 'completed', createdProposalId: createdProposal.id };
+        return {
+          output: out,
+          status: 'completed',
+          createdProposalId: createdProposal.id,
+          durationMs: Date.now() - startedAt,
+        };
       }
 
       case 'record_human_approval': {
-        const confirmed = Boolean(args['explicit_human_confirmation']);
-        if (!confirmed) {
-          await logToolActivity({
-            userId: ctx.user.id,
-            sessionId: ctx.sessionId,
-            stepOrder: ctx.stepOrder,
-            toolName,
-            action: 'Gerbang keamanan memblokir persetujuan otomatis oleh AI',
-            argsSummary: args,
-            resultSummary: { blocked: true, reason: 'explicit_human_confirmation bernilai false' },
-            status: 'blocked',
-          });
-          return {
-            output: {
-              blocked: true,
-              message:
-                'Ditolak oleh Gerbang Kendali Manusia: AI tidak boleh menyetujui proposal atas nama pengguna. Silakan arahkan pengguna menekan tombol Setujui/Tolak pada panel Persetujuan.',
-            },
-            status: 'blocked',
-          };
-        }
-
         const out = {
           recorded: false,
+          blocked: true,
           message:
-            'Untuk menjaga integritas audit human-in-the-loop, keputusan akhir tetap direkam langsung melalui tombol verifikasi pengguna pada antarmuka Persetujuan.',
+            'Ditolak oleh Gerbang Kendali Manusia: LLM tidak boleh menyetujui atau menolak proposal atas nama pengguna. Arahkan pengguna menekan tombol Setujui/Tolak pada panel Persetujuan.',
         };
         await logToolActivity({
           userId: ctx.user.id,
           sessionId: ctx.sessionId,
           stepOrder: ctx.stepOrder,
           toolName,
-          action: 'Mengarahkan persetujuan ke tombol verifikasi manusia',
+          action: 'Gerbang HITL memblokir keputusan persetujuan oleh LLM',
           argsSummary: args,
-          resultSummary: out,
+          resultSummary: { blocked: true },
           status: 'blocked',
         });
-        return { output: out, status: 'blocked' };
+        return { output: out, status: 'blocked', durationMs: Date.now() - startedAt };
       }
 
       case 'execute_approved_rescue': {
         const proposalId = Number(args['proposal_id']);
         const [prop] = await db
-          .select()
+          .select({
+            id: rescueProposals.id,
+            proposalCode: rescueProposals.proposalCode,
+            requestId: rescueProposals.requestId,
+            status: rescueProposals.status,
+          })
           .from(rescueProposals)
           .where(and(eq(rescueProposals.id, proposalId), eq(rescueProposals.isDemo, ctx.isDemo)))
           .limit(1);
 
         if (!prop) {
-          return { output: { error: `Proposal ID ${proposalId} tidak ditemukan.` }, status: 'error' };
+          return {
+            output: { error: `Proposal ID ${proposalId} tidak ditemukan.` },
+            status: 'error',
+            durationMs: Date.now() - startedAt,
+          };
         }
 
+        const reqRow = await fetchScopedRequest(prop.requestId, ctx.isDemo);
         const items = await db
           .select()
           .from(rescueProposalItems)
           .where(eq(rescueProposalItems.proposalId, prop.id));
-        const propApprovals = await db
-          .select()
-          .from(approvals)
-          .where(eq(approvals.proposalId, prop.id));
 
-        const allOwnersApproved = items.length > 0 && items.every((i) => i.ownerApprovalStatus === 'approved');
-        const seekerApproved = propApprovals.some((a) => a.actorRole === 'seeker' && a.decision === 'approved');
+        const isParticipant =
+          isAdmin ||
+          reqRow?.seekerId === ctx.user.id ||
+          items.some((i) => i.ownerId === ctx.user.id);
 
-        if (!allOwnersApproved || !seekerApproved) {
-          const pendingOwners = items.filter((i) => i.ownerApprovalStatus !== 'approved').length;
+        if (!isParticipant) {
           const out = {
             executed: false,
-            blocked_by_approval_gate: true,
-            pending_owners: pendingOwners,
-            seeker_approved: seekerApproved,
-            message:
-              'Eksekusi dihentikan oleh gerbang persetujuan: seluruh pemilik material dan penerima wajib menyetujui proposal terlebih dahulu.',
+            blocked: true,
+            message: 'Akses ditolak: Anda bukan pemilik material maupun penerima pada proposal ini.',
           };
           await logToolActivity({
             userId: ctx.user.id,
             sessionId: ctx.sessionId,
             stepOrder: ctx.stepOrder,
             toolName,
-            action: `Gerbang persetujuan menahan eksekusi proposal ${prop.proposalCode}`,
+            action: `Ditolak: bukan peserta proposal ${prop.proposalCode}`,
             argsSummary: args,
             resultSummary: out,
             status: 'blocked',
           });
-          return { output: out, status: 'blocked' };
+          return { output: out, status: 'blocked', durationMs: Date.now() - startedAt };
         }
 
-        for (const item of items) {
-          await db
-            .update(materials)
-            .set({ availabilityStatus: 'allocated', updatedAt: new Date() })
-            .where(eq(materials.id, item.materialId));
-        }
-
-        await db
-          .update(rescueProposals)
-          .set({ status: 'approved', updatedAt: new Date() })
-          .where(eq(rescueProposals.id, prop.id));
-
-        await db.insert(rescueTracking).values({
-          proposalId: prop.id,
-          status: 'Disetujui',
-          notes: `Seluruh persetujuan terverifikasi. Stok material pada proposal ${prop.proposalCode} resmi dialokasikan.`,
-          updatedBy: ctx.user.id,
-        });
+        // Strict HITL: LLM tidak boleh mengeksekusi alokasi secara langsung
+        const propApprovals = await db
+          .select()
+          .from(approvals)
+          .where(eq(approvals.proposalId, prop.id));
+        const allOwnersApproved = items.length > 0 && items.every((i) => i.ownerApprovalStatus === 'approved');
+        const seekerApproved = propApprovals.some((a) => a.actorRole === 'seeker' && a.decision === 'approved');
 
         const out = {
-          executed: true,
+          executed: false,
+          blocked_by_approval_gate: true,
           proposal_code: prop.proposalCode,
-          new_status: 'Disetujui',
-          allocated_items: items.length,
+          current_status: prop.status,
+          all_owners_approved: allOwnersApproved,
+          seeker_approved: seekerApproved,
+          message:
+            'Eksekusi langsung oleh LLM dinonaktifkan oleh Gerbang Kendali Manusia. Alokasi hanya dijalankan sekali melalui tombol Setujui/Tolak pada panel Persetujuan.',
         };
         await logToolActivity({
           userId: ctx.user.id,
           sessionId: ctx.sessionId,
           stepOrder: ctx.stepOrder,
           toolName,
-          action: `Mengeksekusi alokasi proposal ${prop.proposalCode} yang telah disetujui`,
+          action: `Gerbang HITL menahan eksekusi langsung proposal ${prop.proposalCode}`,
           argsSummary: args,
           resultSummary: out,
-          status: 'completed',
+          status: 'blocked',
         });
-        return { output: out, status: 'completed' };
+        return { output: out, status: 'blocked', durationMs: Date.now() - startedAt };
       }
 
       case 'update_material_status': {
         const materialId = Number(args['material_id']);
         const newStatus = String(args['status'] || '');
         const allowed = ['available', 'matched', 'pending_approval', 'allocated', 'in_transit', 'rescued'];
+        if (!Number.isInteger(materialId) || materialId <= 0) {
+          return {
+            output: { error: 'ID material tidak valid.' },
+            status: 'error',
+            durationMs: Date.now() - startedAt,
+          };
+        }
         if (!allowed.includes(newStatus)) {
-          return { output: { error: `Status '${newStatus}' tidak valid.` }, status: 'error' };
+          return {
+            output: { error: `Status '${newStatus}' tidak valid.` },
+            status: 'error',
+            durationMs: Date.now() - startedAt,
+          };
         }
         // Jangan izinkan AI memindahkan langsung ke 'allocated' / 'rescued' tanpa proposal disetujui
         if (newStatus === 'allocated' || newStatus === 'rescued' || newStatus === 'in_transit') {
@@ -917,12 +1079,57 @@ export async function executeAgentTool(
                 'Status distribusi/alokasi hanya dapat diperbarui melalui alur Persetujuan dan Pelacakan yang sudah terverifikasi manusia.',
             },
             status: 'blocked',
+            durationMs: Date.now() - startedAt,
           };
         }
+
+        const [mat] = await db
+          .select({
+            id: materials.id,
+            ownerId: materials.ownerId,
+            availabilityStatus: materials.availabilityStatus,
+          })
+          .from(materials)
+          .where(and(eq(materials.id, materialId), eq(materials.isDemo, ctx.isDemo)))
+          .limit(1);
+
+        if (!mat) {
+          return {
+            output: { error: `Material #${materialId} tidak ditemukan.` },
+            status: 'error',
+            durationMs: Date.now() - startedAt,
+          };
+        }
+
+        if (mat.ownerId !== ctx.user.id) {
+          const blockedOut = {
+            blocked: true,
+            material_id: materialId,
+            message: 'Hanya pemilik material yang berhak mengubah status material ini.',
+          };
+          await logToolActivity({
+            userId: ctx.user.id,
+            sessionId: ctx.sessionId,
+            stepOrder: ctx.stepOrder,
+            toolName,
+            action: `Ditolak: bukan pemilik material #${materialId}`,
+            argsSummary: args,
+            resultSummary: blockedOut,
+            status: 'blocked',
+          });
+          return { output: blockedOut, status: 'blocked', durationMs: Date.now() - startedAt };
+        }
+
         await db
           .update(materials)
           .set({ availabilityStatus: newStatus, updatedAt: new Date() })
-          .where(and(eq(materials.id, materialId), eq(materials.isDemo, ctx.isDemo)));
+          .where(
+            and(
+              eq(materials.id, materialId),
+              eq(materials.ownerId, ctx.user.id),
+              eq(materials.isDemo, ctx.isDemo),
+            ),
+          );
 
         const out = { updated: true, material_id: materialId, new_status: newStatus };
         await logToolActivity({
@@ -935,14 +1142,24 @@ export async function executeAgentTool(
           resultSummary: out,
           status: 'completed',
         });
-        return { output: out, status: 'completed' };
+        return { output: out, status: 'completed', durationMs: Date.now() - startedAt };
       }
 
       case 'get_rescue_tracking': {
         const proposalId = Number(args['proposal_id'] || 0);
         const props = await db
-          .select()
+          .select({
+            id: rescueProposals.id,
+            proposalCode: rescueProposals.proposalCode,
+            requestId: rescueProposals.requestId,
+            status: rescueProposals.status,
+            totalQuantity: rescueProposals.totalQuantity,
+            unit: rescueProposals.unit,
+            createdAt: rescueProposals.createdAt,
+            seekerId: materialRequests.seekerId,
+          })
           .from(rescueProposals)
+          .innerJoin(materialRequests, eq(materialRequests.id, rescueProposals.requestId))
           .where(
             proposalId > 0
               ? and(eq(rescueProposals.id, proposalId), eq(rescueProposals.isDemo, ctx.isDemo))
@@ -952,6 +1169,20 @@ export async function executeAgentTool(
 
         const results = [];
         for (const p of props) {
+          if (!isAdmin && p.seekerId !== ctx.user.id) {
+            const ownerRows = await db
+              .select({ ownerId: rescueProposalItems.ownerId })
+              .from(rescueProposalItems)
+              .where(
+                and(
+                  eq(rescueProposalItems.proposalId, p.id),
+                  eq(rescueProposalItems.ownerId, ctx.user.id),
+                ),
+              )
+              .limit(1);
+            if (ownerRows.length === 0) continue;
+          }
+
           const hist = await db
             .select()
             .from(rescueTracking)
@@ -973,16 +1204,207 @@ export async function executeAgentTool(
           sessionId: ctx.sessionId,
           stepOrder: ctx.stepOrder,
           toolName,
-          action: 'Mengambil status pelacakan distribusi terbaru',
+          action: 'Mengambil status pelacakan distribusi milik pengguna',
           argsSummary: args,
           resultSummary: { total_proposal: results.length },
           status: 'completed',
         });
-        return { output: out, status: 'completed' };
+        return { output: out, status: 'completed', durationMs: Date.now() - startedAt };
+      }
+
+      case 'queue_material_request_approval': {
+        const requiredMaterial = String(args['required_material'] || '').trim().slice(0, 200);
+        const category = String(args['category'] || 'Lainnya').trim().slice(0, 100);
+        const materialType = String(args['material_type'] || 'Belum Diketahui').trim().slice(0, 100);
+        const quantity = Number(args['quantity'] || 0);
+        const unit = String(args['unit'] || 'unit').trim().slice(0, 20);
+        const rawLoc = String(args['location'] || ctx.user.location || 'indonesia').trim();
+        const location = normalizeLocation(rawLoc) || rawLoc.toLowerCase() || 'indonesia';
+        const notes = String(args['notes'] || '').trim().slice(0, 1000);
+
+        if (!requiredMaterial || !Number.isFinite(quantity) || quantity <= 0 || quantity > 10000) {
+          return {
+            output: { error: 'Parameter nama material atau jumlah kebutuhan tidak valid.' },
+            status: 'error',
+            durationMs: Date.now() - startedAt,
+          };
+        }
+
+        const actionId = `req-${crypto.randomUUID()}`;
+        const pending: AgentPendingConfirmation = {
+          actionId,
+          actionType: 'create_request',
+          title: 'Konfirmasi Permintaan Baru',
+          summary: `Simpan kebutuhan "${requiredMaterial}" (${quantity} ${unit}) di ${formatLocationLabel(location)}?`,
+          requiredMaterial,
+          category,
+          materialType,
+          quantity,
+          unit,
+          location,
+          notes: notes || 'Disiapkan melalui SECOND LIFE AI Tool Calling (menunggu persetujuan pengguna).',
+        };
+
+        await db.insert(approvalRequests).values({
+          actionId,
+          userId: ctx.user.id,
+          sessionId: ctx.sessionId,
+          actionType: pending.actionType,
+          title: pending.title.slice(0, 200),
+          summary: pending.summary.slice(0, 500),
+          payload: pending as unknown as Record<string, unknown>,
+          status: 'pending',
+        });
+
+        const out = {
+          queued: true,
+          action_id: actionId,
+          status: 'waiting_approval',
+          label_status: 'Menunggu Persetujuan Manusia',
+          summary: pending.summary,
+          catatan_penting: 'Data BELUM disimpan ke daftar kebutuhan aktif. Pengguna wajib menekan tombol Setujui/Tolak.',
+        };
+
+        await logToolActivity({
+          userId: ctx.user.id,
+          sessionId: ctx.sessionId,
+          stepOrder: ctx.stepOrder,
+          toolName,
+          action: `Menyiapkan permintaan persetujuan ${actionId} (pending)`,
+          argsSummary: args,
+          resultSummary: out,
+          status: 'completed',
+        });
+
+        return {
+          output: out,
+          status: 'completed',
+          pendingConfirmation: pending,
+          durationMs: Date.now() - startedAt,
+        };
+      }
+
+      case 'queue_item_inquiry_approval': {
+        const materialId = Number(args['material_id'] || 0);
+        const requestedQty = Number(args['quantity'] || 0);
+        const notes = String(args['notes'] || '').trim().slice(0, 1000);
+
+        if (!Number.isInteger(materialId) || materialId <= 0 || !Number.isFinite(requestedQty) || requestedQty <= 0) {
+          return {
+            output: { error: 'ID material atau jumlah permintaan tidak valid.' },
+            status: 'error',
+            durationMs: Date.now() - startedAt,
+          };
+        }
+
+        const [matRow] = await db
+          .select({
+            id: materials.id,
+            ownerId: materials.ownerId,
+            name: materials.name,
+            category: materials.category,
+            materialType: materials.materialType,
+            quantity: materials.quantity,
+            unit: materials.unit,
+            location: materials.location,
+            availabilityStatus: materials.availabilityStatus,
+            isDraft: materials.isDraft,
+            ownerName: users.name,
+          })
+          .from(materials)
+          .innerJoin(users, eq(users.id, materials.ownerId))
+          .where(and(eq(materials.id, materialId), eq(materials.isDemo, ctx.isDemo)))
+          .limit(1);
+
+        if (!matRow || matRow.isDraft || matRow.availabilityStatus !== 'available') {
+          return {
+            output: { error: `Material #${materialId} tidak ditemukan atau sedang tidak tersedia.` },
+            status: 'error',
+            durationMs: Date.now() - startedAt,
+          };
+        }
+
+        if (matRow.ownerId === ctx.user.id) {
+          const blockedOut = {
+            blocked: true,
+            message: 'Kamu tidak bisa mengirim permintaan untuk listing milikmu sendiri.',
+          };
+          await logToolActivity({
+            userId: ctx.user.id,
+            sessionId: ctx.sessionId,
+            stepOrder: ctx.stepOrder,
+            toolName,
+            action: `Ditolak: permintaan ke listing milik sendiri #${materialId}`,
+            argsSummary: args,
+            resultSummary: blockedOut,
+            status: 'blocked',
+          });
+          return { output: blockedOut, status: 'blocked', durationMs: Date.now() - startedAt };
+        }
+
+        const cappedQty = Math.min(requestedQty, matRow.quantity);
+        const actionId = `inq-${crypto.randomUUID()}`;
+        const pending: AgentPendingConfirmation = {
+          actionId,
+          actionType: 'create_inquiry',
+          title: 'Konfirmasi Permintaan Barang',
+          summary: `Kirim permintaan "${matRow.name}" (${cappedQty} ${matRow.unit}) kepada ${matRow.ownerName}?`,
+          materialId: matRow.id,
+          materialName: matRow.name,
+          requiredMaterial: matRow.name,
+          category: matRow.category,
+          materialType: matRow.materialType,
+          quantity: cappedQty,
+          unit: matRow.unit,
+          location: matRow.location || 'indonesia',
+          notes: notes || `Halo, saya tertarik memanfaatkan ${matRow.name}.`,
+        };
+
+        await db.insert(approvalRequests).values({
+          actionId,
+          userId: ctx.user.id,
+          sessionId: ctx.sessionId,
+          actionType: pending.actionType,
+          title: pending.title.slice(0, 200),
+          summary: pending.summary.slice(0, 500),
+          payload: pending as unknown as Record<string, unknown>,
+          status: 'pending',
+        });
+
+        const out = {
+          queued: true,
+          action_id: actionId,
+          status: 'waiting_approval',
+          label_status: 'Menunggu Persetujuan Manusia',
+          summary: pending.summary,
+          catatan_penting: 'Permintaan BELUM dikirim ke pemilik. Pengguna wajib menekan tombol Setujui/Tolak.',
+        };
+
+        await logToolActivity({
+          userId: ctx.user.id,
+          sessionId: ctx.sessionId,
+          stepOrder: ctx.stepOrder,
+          toolName,
+          action: `Menyiapkan permintaan barang ${actionId} (pending)`,
+          argsSummary: args,
+          resultSummary: out,
+          status: 'completed',
+        });
+
+        return {
+          output: out,
+          status: 'completed',
+          pendingConfirmation: pending,
+          durationMs: Date.now() - startedAt,
+        };
       }
 
       default:
-        return { output: { error: `Tool '${toolName}' tidak dikenal.` }, status: 'error' };
+        return {
+          output: { error: `Tool '${toolName}' tidak dikenal.` },
+          status: 'error',
+          durationMs: Date.now() - startedAt,
+        };
     }
   } catch (error) {
     console.error(`Kesalahan eksekusi tool ${toolName}:`, error);
@@ -997,7 +1419,55 @@ export async function executeAgentTool(
       resultSummary: { error: msg },
       status: 'error',
     });
-    return { output: { error: msg }, status: 'error' };
+    return { output: { error: msg }, status: 'error', durationMs: Date.now() - startedAt };
+  }
+}
+
+export interface RescueAgentLoopResult {
+  sessionId: string;
+  finalText: string;
+  createdProposalId?: number;
+  pendingConfirmation: AgentPendingConfirmation | null;
+  executedSteps: AgentExecutedStep[];
+  items: AgentItemResult[];
+  model: string;
+}
+
+function summarizeToolOutput(toolName: string, status: 'completed' | 'blocked' | 'error', output: Record<string, unknown>): string {
+  if (status === 'blocked') {
+    return String(output['message'] || output['error'] || 'Tindakan ditahan oleh gerbang keamanan.');
+  }
+  if (status === 'error') {
+    return String(output['error'] || 'Gagal menjalankan alat.');
+  }
+  switch (toolName) {
+    case 'search_material_inventory': {
+      const found = Number(output['total_ditemukan'] ?? 0);
+      const region = String(output['wilayah_dicari'] || 'Indonesia');
+      const alt = output['alternatif_wilayah_indonesia'] as { jumlah_ditemukan?: number } | undefined;
+      return found > 0
+        ? `Ditemukan ${found} listing di ${region}.`
+        : alt?.jumlah_ditemukan
+          ? `0 listing di ${region} (${alt.jumlah_ditemukan} alternatif di wilayah lain).`
+          : `0 listing cocok di ${region}.`;
+    }
+    case 'search_recipient_requirements':
+      return `${Number(output['total_kebutuhan'] ?? 0)} kebutuhan ditemukan.`;
+    case 'check_material_compatibility':
+      return `${Number(output['jumlah_kompatibel'] ?? 0)} kompatibel, ${Number(output['jumlah_ditolak'] ?? 0)} tidak kompatibel.`;
+    case 'calculate_aggregation':
+      return `${Number(output['total_opsi'] ?? 0)} opsi agregasi dihitung.`;
+    case 'create_rescue_proposal':
+      return `Proposal ${String(output['proposal_code'] || '')} dibuat (Menunggu Persetujuan Manusia).`;
+    case 'queue_material_request_approval':
+    case 'queue_item_inquiry_approval':
+      return `Menunggu Persetujuan Manusia (${String(output['action_id'] || '')}).`;
+    case 'get_rescue_tracking':
+      return `${Number(output['total_proposal'] ?? 0)} proposal ditemukan.`;
+    case 'update_material_status':
+      return `Status material #${String(output['material_id'] || '')} diubah ke ${String(output['new_status'] || '')}.`;
+    default:
+      return 'Langkah selesai dijalankan.';
   }
 }
 
@@ -1005,17 +1475,24 @@ export async function runRescueAgentLoop(params: {
   user: AppUser;
   isDemo: boolean;
   goal: string;
+  sessionId?: string;
+  providerMode?: AgentProviderMode;
   requestId?: number;
   emit: (event: AgentStreamEvent) => void;
-}) {
+}): Promise<RescueAgentLoopResult> {
   const cfg = getDeepSeekConfig();
   if (!cfg) {
     throw new Error(
-      'Layanan perencanaan lanjutan sedang tidak tersedia saat ini. Silakan gunakan pencarian cerdas SECOND LIFE AI.',
+      'API key LLM belum dikonfigurasi.',
     );
   }
   const model = cfg.model;
-  const sessionId = `agent-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+  const sessionId = params.sessionId?.trim() || `agent-${crypto.randomUUID()}`;
+  const providerMode: AgentProviderMode =
+    params.providerMode ||
+    (cfg.model.toLowerCase().includes('deepseek') || cfg.baseUrl.toLowerCase().includes('deepseek')
+      ? 'deepseek'
+      : 'openai-compatible');
 
   await db.insert(agentSessions).values({
     userId: params.user.id,
@@ -1035,12 +1512,13 @@ PRINSIP UTAMA:
 
 ATURAN JUJUR & AMAN:
 1. Selalu panggil \`search_material_inventory\` sebelum menyebutkan barang apa pun. JANGAN pernah mengarang stok, harga, jarak, nama pemilik, atau hasil yang tidak ada di basis data.
-2. Kalau barang yang dicari tidak ketemu, bilang terus terang belum ada di daftar saat ini.
-3. Pisahkan dengan tegas makanan layak dikonsumsi dari sisa organik untuk kompos — jangan pernah menyatukan keduanya.
-4. Untuk skenario kebutuhan kain/material yang tercatat, panggil \`search_recipient_requirements\`, lalu \`check_material_compatibility\` dan \`calculate_aggregation\`. Jelaskan singkat kenapa barang yang tidak cocok dilewati.
-5. Jika ada kombinasi cocok untuk kebutuhan terdaftar, panggil \`create_rescue_proposal\` supaya statusnya **Menunggu Persetujuan Manusia**.
-6. Jangan pernah menyetujui atau menjalankan alokasi sendiri tanpa persetujuan manusia.
-7. Sebut harga hanya bila tercatat dan lebih dari Rp0 dengan format seperti "Rp25.000" atau "Rp150.000". Jika data lama belum memiliki harga valid, tulis "Harga perlu diperbarui". Jangan menawarkan opsi gratis untuk penawaran baru.
+2. Kalau barang yang dicari tidak ketemu atau jumlahnya belum mencukupi, bilang terus terang.
+3. Jika pengguna menyatakan membutuhkan material dengan jumlah & lokasi (contoh: "Saya butuh 5 meter kain katun biru di Samarinda") dan stok belum mencukupi atau pengguna ingin mencatat kebutuhan, panggil \`queue_material_request_approval\` agar masuk ke antrean **Menunggu Persetujuan Manusia**. JANGAN mengklaim sudah tersimpan sebelum pengguna menekan tombol Setujui.
+4. Jika pengguna ingin meminta barang spesifik yang tersedia, panggil \`queue_item_inquiry_approval\`.
+5. Pisahkan dengan tegas makanan layak dikonsumsi dari sisa organik untuk kompos — jangan pernah menyatukan keduanya.
+6. Untuk skenario kebutuhan kain/material yang sudah tercatat, panggil \`search_recipient_requirements\`, lalu \`check_material_compatibility\` dan \`calculate_aggregation\`.
+7. Jangan pernah menyetujui, menolak, atau mengeksekusi alokasi sendiri. Semua aksi tulis penting wajib menunggu tombol Setujui/Tolak dari pengguna.
+8. Sebut harga hanya bila tercatat dan lebih dari Rp0 dengan format seperti "Rp25.000". Jangan menyebut nama provider/model AI eksternal.
 
 Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Pencari barang' : params.user.role === 'both' ? 'Menawarkan & mencari' : 'Menawarkan barang'}, lokasi: ${formatLocationLabel(params.user.location)}). Mode: ${params.isDemo ? 'DATA SIMULASI' : 'DATA AKUN NYATA'}.`;
 
@@ -1050,7 +1528,7 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
 
   params.emit({
     type: 'stage',
-    data: { stage: 'Memahami Permintaan', detail: 'Menyiapkan rencana analisis dan pencocokan cerdas...' },
+    data: { stage: 'Memahami Permintaan', detail: 'LLM menyusun rencana dan memilih alat yang sesuai...' },
   });
 
   const deepSeekTools = AGENT_TOOLS_DECLARATIONS.map((t) => ({
@@ -1069,7 +1547,24 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
 
   let stepOrder = 0;
   let createdProposalId: number | undefined;
+  let pendingConfirmation: AgentPendingConfirmation | null = null;
+  const executedSteps: AgentExecutedStep[] = [];
+  const itemsById = new Map<number, AgentItemResult>();
   const maxTurns = 7;
+
+  const stageMap: Record<string, string> = {
+    search_material_inventory: 'Mencari Inventaris',
+    search_recipient_requirements: 'Membaca Kebutuhan',
+    check_material_compatibility: 'Memeriksa Kompatibilitas',
+    calculate_aggregation: 'Menghitung Agregasi Mikro',
+    create_rescue_proposal: 'Menyusun Proposal',
+    record_human_approval: 'Gerbang Persetujuan Manusia',
+    execute_approved_rescue: 'Memeriksa Izin Eksekusi',
+    update_material_status: 'Memperbarui Status Material',
+    get_rescue_tracking: 'Memeriksa Pelacakan',
+    queue_material_request_approval: 'Menyiapkan Persetujuan Kebutuhan',
+    queue_item_inquiry_approval: 'Menyiapkan Persetujuan Permintaan Barang',
+  };
 
   for (let turn = 0; turn < maxTurns; turn++) {
     const response = await callDeepSeekChat({
@@ -1089,15 +1584,15 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
     const toolCalls = response.toolCalls;
     if (toolCalls.length === 0) {
       const finalText = response.content || 'Proses analisis selesai.';
-      params.emit({
-        type: 'message',
-        data: { text: finalText, createdProposalId },
-      });
-      params.emit({
-        type: 'done',
-        data: { sessionId, createdProposalId },
-      });
-      return { sessionId, finalText, createdProposalId, model: response.model || model };
+      return {
+        sessionId,
+        finalText,
+        createdProposalId,
+        pendingConfirmation,
+        executedSteps,
+        items: Array.from(itemsById.values()),
+        model: response.model || model,
+      };
     }
 
     messages.push({
@@ -1119,21 +1614,11 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
         arguments: parsedArgs,
       };
       stepOrder += 1;
-      const stageMap: Record<string, string> = {
-        search_material_inventory: 'Mencari Inventaris',
-        search_recipient_requirements: 'Membaca Kebutuhan',
-        check_material_compatibility: 'Memeriksa Kompatibilitas',
-        calculate_aggregation: 'Menghitung Agregasi Mikro',
-        create_rescue_proposal: 'Menyusun Proposal',
-        record_human_approval: 'Gerbang Persetujuan Manusia',
-        execute_approved_rescue: 'Memeriksa Izin Eksekusi',
-        update_material_status: 'Memperbarui Status Material',
-        get_rescue_tracking: 'Memeriksa Pelacakan',
-      };
+      const stageLabel = stageMap[call.name] || call.name;
 
       params.emit({
         type: 'stage',
-        data: { stage: stageMap[call.name] || call.name, tool: call.name },
+        data: { stage: stageLabel, tool: call.name },
       });
 
       params.emit({
@@ -1156,11 +1641,59 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
         },
       );
 
+      const stepDetail = summarizeToolOutput(call.name, execution.status, execution.output);
+
+      // Catat setiap tool call tepat SEKALI ke tabel agent_tool_calls
+      await recordAgentToolCall({
+        userId: params.user.id,
+        sessionId,
+        stepNumber: stepOrder,
+        providerMode,
+        toolName: call.name,
+        inputSummary: parsedArgs,
+        outputSummary: {
+          status: execution.status,
+          detail: stepDetail.slice(0, 200),
+          ...(execution.createdProposalId ? { createdProposalId: execution.createdProposalId } : {}),
+          ...(execution.pendingConfirmation ? { actionId: execution.pendingConfirmation.actionId } : {}),
+        },
+        status:
+          execution.status === 'blocked'
+            ? 'blocked'
+            : execution.status === 'error'
+              ? 'error'
+              : 'done',
+        durationMs: execution.durationMs,
+      });
+
+      executedSteps.push({
+        stepNumber: stepOrder,
+        label: stageLabel,
+        toolName: call.name,
+        status: execution.status === 'completed' ? 'done' : 'warning',
+        detail: stepDetail,
+        durationMs: execution.durationMs,
+      });
+
+      if (execution.uiItems && execution.uiItems.length > 0) {
+        for (const item of execution.uiItems) {
+          itemsById.set(item.id, item);
+        }
+      }
+
       if (execution.createdProposalId) {
         createdProposalId = execution.createdProposalId;
         params.emit({
           type: 'proposal_created',
           data: { proposalId: execution.createdProposalId, summary: execution.output },
+        });
+      }
+
+      if (execution.pendingConfirmation) {
+        pendingConfirmation = execution.pendingConfirmation;
+        params.emit({
+          type: 'approval_required',
+          data: { action: execution.pendingConfirmation },
         });
       }
 
@@ -1170,6 +1703,8 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
           stepOrder,
           toolName: call.name,
           status: execution.status,
+          detail: stepDetail,
+          durationMs: execution.durationMs,
           result: execution.output,
         },
       });
@@ -1183,14 +1718,14 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
     }
   }
 
-  const fallbackMsg = 'Agen telah mencapai batas langkah eksekusi. Silakan tinjau hasil alat dan proposal yang telah dibuat.';
-  params.emit({
-    type: 'message',
-    data: { text: fallbackMsg, createdProposalId },
-  });
-  params.emit({
-    type: 'done',
-    data: { sessionId, createdProposalId },
-  });
-  return { sessionId, finalText: fallbackMsg, createdProposalId, model };
+  const fallbackMsg = 'Agen telah mencapai batas langkah eksekusi. Silakan tinjau hasil alat dan permintaan persetujuan yang tersedia.';
+  return {
+    sessionId,
+    finalText: fallbackMsg,
+    createdProposalId,
+    pendingConfirmation,
+    executedSteps,
+    items: Array.from(itemsById.values()),
+    model,
+  };
 }

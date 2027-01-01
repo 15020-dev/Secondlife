@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import { approvalRequests, materialRequests, materials, serviceLocations, users } from '../../db/schema.ts';
@@ -15,10 +16,15 @@ import {
   type AgentPendingConfirmation,
 } from '../ruleBasedAgent.ts';
 import {
-  generateNaturalAgentReply,
+  buildFallbackProviderStatus,
   getAgentProviderStatus,
+  getDeepSeekConfig,
   type AgentProviderStatus,
 } from './adapter.ts';
+import {
+  runRescueAgentLoop,
+  type AgentStreamEvent,
+} from '../agentTools.ts';
 import {
   create_activity_log,
   match_materials,
@@ -53,6 +59,7 @@ export interface OrchestratedAgentResponse extends AgentChatResponse {
   usedLlm: boolean;
   compatibilityMatches?: CompatibilityMatchResult[];
   multiSupplierSuggestion?: MultiSupplierSuggestion | null;
+  createdProposalId?: number;
 }
 
 function buildPlanFromResponse(
@@ -87,13 +94,106 @@ export async function runOrchestratedAgent(params: {
   message: string;
   sessionId?: string;
   clientState?: Partial<AgentConversationState> | null;
+  requestId?: number;
+  onEvent?: (event: AgentStreamEvent) => void;
 }): Promise<OrchestratedAgentResponse> {
-  const providerStatus = getAgentProviderStatus();
+  const emit = params.onEvent ?? (() => undefined);
+  const initialStatus = getAgentProviderStatus();
+  let fallbackReason: 'no_api_key' | 'llm_error' = 'no_api_key';
+
+  // 1. Jalur Utama: LLM Tool Calling via runRescueAgentLoop
+  if (getDeepSeekConfig() && initialStatus.isLlmActive) {
+    try {
+      emit({
+        type: 'provider_status',
+        data: { ...initialStatus },
+      });
+
+      const loopResult = await runRescueAgentLoop({
+        user: params.user,
+        isDemo: Boolean(params.user.isDemo),
+        goal: params.message,
+        sessionId: params.sessionId,
+        providerMode: initialStatus.mode,
+        requestId: params.requestId,
+        emit,
+      });
+
+      const hasApproval = Boolean(loopResult.pendingConfirmation || loopResult.createdProposalId);
+      const intent: AgentChatResponse['intent'] = loopResult.pendingConfirmation
+        ? 'create_request'
+        : loopResult.createdProposalId
+          ? 'create_request'
+          : 'search_item';
+      const plan = buildPlanFromResponse(intent, loopResult.executedSteps, hasApproval);
+
+      emit({ type: 'plan', data: { plan } });
+      emit({
+        type: 'message',
+        data: {
+          text: loopResult.finalText,
+          createdProposalId: loopResult.createdProposalId,
+          pendingConfirmation: loopResult.pendingConfirmation,
+          providerStatus: initialStatus,
+          usedLlm: true,
+        },
+      });
+      emit({
+        type: 'done',
+        data: {
+          sessionId: loopResult.sessionId,
+          createdProposalId: loopResult.createdProposalId,
+          approvalActionId: loopResult.pendingConfirmation?.actionId ?? null,
+          mode: initialStatus.mode,
+          usedLlm: true,
+        },
+      });
+
+      return {
+        sessionId: loopResult.sessionId,
+        intent,
+        reply: loopResult.finalText,
+        state: {
+          sessionId: loopResult.sessionId,
+          ...(params.clientState ?? {}),
+          pendingConfirmation: loopResult.pendingConfirmation,
+        },
+        executedSteps: loopResult.executedSteps,
+        items: loopResult.items,
+        alternatives: [],
+        recommendations: [],
+        requestStatuses: [],
+        pendingConfirmation: loopResult.pendingConfirmation,
+        followUpSuggestions: [],
+        providerStatus: initialStatus,
+        plan,
+        toolCallCount: loopResult.executedSteps.length,
+        approvalActionId: loopResult.pendingConfirmation?.actionId ?? null,
+        usedLlm: true,
+        createdProposalId: loopResult.createdProposalId,
+      };
+    } catch (err) {
+      fallbackReason = 'llm_error';
+      console.warn(
+        'runRescueAgentLoop gagal, beralih ke mode aturan lokal:',
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+  }
+
+  // 2. Fallback Terbuka: Mode Aturan Lokal (tanpa API key atau saat LLM gagal)
+  const providerStatus = buildFallbackProviderStatus(fallbackReason);
+  emit({
+    type: 'provider_status',
+    data: { ...providerStatus },
+  });
+
   const baseResult = await runRuleBasedAgent(params);
+  const loggedSteps = new Set<AgentExecutedStep>();
 
   let usedMatchTool = false;
   if (
-    ['search_items', 'check_availability', 'create_request'].includes(baseResult.intent) &&
+    ['search_item', 'search_items', 'check_availability', 'create_request'].includes(baseResult.intent) &&
     baseResult.state.keyword
   ) {
     const start = Date.now();
@@ -105,10 +205,19 @@ export async function runOrchestratedAgent(params: {
         unit: baseResult.state.unit,
       });
       usedMatchTool = true;
+      const stepNum = baseResult.executedSteps.length + 1;
+      const stepObj: AgentExecutedStep = {
+        stepNumber: stepNum,
+        label: 'Menghitung skor kecocokan material di seluruh Indonesia',
+        toolName: 'match_materials',
+        status: 'done',
+        detail: `${matchRes.compatibleResults.length + matchRes.rejectedResults.length} listing dievaluasi secara deterministik (${matchRes.compatibleResults.length} cocok).`,
+        durationMs: Date.now() - start,
+      };
       await recordAgentToolCall({
         userId: params.user.id,
         sessionId: baseResult.sessionId,
-        stepNumber: baseResult.executedSteps.length + 1,
+        stepNumber: stepNum,
         providerMode: providerStatus.mode,
         toolName: 'match_materials',
         inputSummary: {
@@ -122,16 +231,10 @@ export async function runOrchestratedAgent(params: {
           hasOptions: matchRes.options.length > 0,
         },
         status: 'done',
-        durationMs: Date.now() - start,
+        durationMs: stepObj.durationMs,
       });
-      baseResult.executedSteps.push({
-        stepNumber: baseResult.executedSteps.length + 1,
-        label: 'Menghitung skor kecocokan material di seluruh Indonesia',
-        toolName: 'match_materials',
-        status: 'done',
-        detail: `${matchRes.compatibleResults.length + matchRes.rejectedResults.length} listing dievaluasi secara deterministik (${matchRes.compatibleResults.length} cocok).`,
-        durationMs: Date.now() - start,
-      });
+      baseResult.executedSteps.push(stepObj);
+      loggedSteps.add(stepObj);
     } catch (err) {
       console.warn('match_materials skipped:', err);
     }
@@ -245,6 +348,14 @@ export async function runOrchestratedAgent(params: {
       }
 
       const stepNo = baseResult.executedSteps.length + 1;
+      const locStep: AgentExecutedStep = {
+        stepNumber: stepNo,
+        label: `Memeriksa data wilayah ${idIntent.matchedLabels.join(', ')}`,
+        toolName: 'filter_by_location',
+        status: 'done',
+        detail: `${kwMats.length} material, ${matchedReqs.length} kebutuhan terbuka, ${matchedSvcs.length} fasilitas terverifikasi.`,
+        durationMs: Date.now() - regStart,
+      };
       await recordAgentToolCall({
         userId: params.user.id,
         sessionId: baseResult.sessionId,
@@ -262,16 +373,10 @@ export async function runOrchestratedAgent(params: {
           verifiedServicesFound: matchedSvcs.length,
         },
         status: 'done',
-        durationMs: Date.now() - regStart,
+        durationMs: locStep.durationMs,
       });
-      baseResult.executedSteps.push({
-        stepNumber: stepNo,
-        label: `Memeriksa data wilayah ${idIntent.matchedLabels.join(', ')}`,
-        toolName: 'filter_by_location',
-        status: 'done',
-        detail: `${kwMats.length} material, ${matchedReqs.length} kebutuhan terbuka, ${matchedSvcs.length} fasilitas terverifikasi.`,
-        durationMs: Date.now() - regStart,
-      });
+      baseResult.executedSteps.push(locStep);
+      loggedSteps.add(locStep);
     }
   } catch (err) {
     console.warn('Indonesian regional agent lookup skipped:', err);
@@ -311,14 +416,16 @@ export async function runOrchestratedAgent(params: {
 
       for (const st of smartResult.trace) {
         const nextNum = baseResult.executedSteps.length + 1;
-        baseResult.executedSteps.push({
+        const smartStep: AgentExecutedStep = {
           stepNumber: nextNum,
           label: st.label,
           toolName: st.toolName,
           status: st.status === 'warning' ? 'warning' : 'done',
           detail: st.detail,
           durationMs: st.durationMs,
-        });
+        };
+        baseResult.executedSteps.push(smartStep);
+        loggedSteps.add(smartStep);
         await recordAgentToolCall({
           userId: params.user.id,
           sessionId: baseResult.sessionId,
@@ -358,15 +465,16 @@ export async function runOrchestratedAgent(params: {
     }
   }
 
-  // Persist every executed tool call to agent_tool_calls
+  // Persist only steps that have NOT already been logged to agent_tool_calls (no duplicates)
   await Promise.all(
     baseResult.executedSteps
-      .filter((s) => s.toolName && s.toolName !== 'match_materials')
-      .map((step, i) =>
-        recordAgentToolCall({
+      .filter((s) => s.toolName && !loggedSteps.has(s))
+      .map((step) => {
+        loggedSteps.add(step);
+        return recordAgentToolCall({
           userId: params.user.id,
           sessionId: baseResult.sessionId,
-          stepNumber: i + 1,
+          stepNumber: step.stepNumber,
           providerMode: providerStatus.mode,
           toolName: step.toolName || 'agent_step',
           inputSummary: {
@@ -380,8 +488,8 @@ export async function runOrchestratedAgent(params: {
           },
           status: step.status === 'warning' ? 'warning' : 'done',
           durationMs: step.durationMs,
-        }),
-      ),
+        });
+      }),
   );
 
   // Persist pending human-in-the-loop approval request in DB
@@ -464,6 +572,17 @@ export async function runOrchestratedAgent(params: {
       compatMultiOut = evalRes.multiSupplierSuggestion;
 
       const stepNo = baseResult.executedSteps.length + 1;
+      const compatStep: AgentExecutedStep = {
+        stepNumber: stepNo,
+        label: 'Menjalankan AI Compatibility Score (Material 30%, Warna 25%, Kondisi 20%, Kuantitas 25%)',
+        toolName: 'evaluate_compatibility',
+        status: 'done',
+        detail:
+          evalRes.totalEvaluated > 0
+            ? `${evalRes.totalEvaluated} material dinilai secara deterministik. Skor tertinggi: ${evalRes.matches[0].compatibilityScore}%.`
+            : '0 listing aktif ditemukan di database PostgreSQL.',
+        durationMs: Date.now() - cStart,
+      };
       await recordAgentToolCall({
         userId: params.user.id,
         sessionId: baseResult.sessionId,
@@ -482,19 +601,10 @@ export async function runOrchestratedAgent(params: {
           hasMultiSupplier: Boolean(evalRes.multiSupplierSuggestion?.canSuggest),
         },
         status: 'done',
-        durationMs: Date.now() - cStart,
+        durationMs: compatStep.durationMs,
       });
-      baseResult.executedSteps.push({
-        stepNumber: stepNo,
-        label: 'Menjalankan AI Compatibility Score (Material 30%, Warna 25%, Kondisi 20%, Kuantitas 25%)',
-        toolName: 'evaluate_compatibility',
-        status: 'done',
-        detail:
-          evalRes.totalEvaluated > 0
-            ? `${evalRes.totalEvaluated} material dinilai secara deterministik. Skor tertinggi: ${evalRes.matches[0].compatibilityScore}%.`
-            : '0 listing aktif ditemukan di database PostgreSQL.',
-        durationMs: Date.now() - cStart,
-      });
+      baseResult.executedSteps.push(compatStep);
+      loggedSteps.add(compatStep);
 
       if (evalRes.totalEvaluated === 0) {
         compatAppend = `\n\n**AI Compatibility Score (Data Asli Database):**\nSaat ini belum ada material aktif untuk dibandingkan dengan kebutuhan ${parsedCompat.requirement.requiredQuantity} meter ${parsedCompat.requirement.materialType} (${parsedCompat.requirement.colorQuery || parsedCompat.requirement.preferredColor}, kondisi ${parsedCompat.requirement.condition}). Saya tidak membuat skor atau material fiktif.`;
@@ -517,14 +627,8 @@ export async function runOrchestratedAgent(params: {
     .filter(Boolean)
     .join('');
 
-  // Optional natural phrasing polish via configured LLM (strictly grounded in combinedBaseReply)
-  const natural = await generateNaturalAgentReply({
-    userMessage: params.message,
-    baseReply: combinedBaseReply,
-    intent: baseResult.intent,
-    itemNames: baseResult.items.map((x) => x.name).slice(0, 8),
-    location: baseResult.state.location || 'semua',
-  });
+  // Fallback selalu ditandai sebagai mode aturan lokal (tidak memanggil LLM ulang saat fallback)
+  const finalReply = combinedBaseReply;
 
   // Record summary activity log
   await create_activity_log({
@@ -532,11 +636,12 @@ export async function runOrchestratedAgent(params: {
     sessionId: baseResult.sessionId,
     stepOrder: baseResult.executedSteps.length + 1,
     toolName: 'create_activity_log',
-    action: `Agen memproses niat "${baseResult.intent}"`,
+    action: `Agen (mode aturan lokal) memproses niat "${baseResult.intent}"`,
     argsSummary: {
       location: baseResult.state.location ?? 'semua',
       keyword: baseResult.state.keyword ?? null,
       providerMode: providerStatus.mode,
+      fallbackReason,
     },
     resultSummary: {
       itemsFound: baseResult.items.length,
@@ -554,17 +659,90 @@ export async function runOrchestratedAgent(params: {
     Boolean(baseResult.pendingConfirmation),
   );
 
+  for (const step of baseResult.executedSteps) {
+    emit({
+      type: 'stage',
+      data: { stage: step.label, tool: step.toolName || '' },
+    });
+    emit({
+      type: 'tool_result',
+      data: {
+        stepOrder: step.stepNumber,
+        toolName: step.toolName || 'rule_engine',
+        status: step.status === 'warning' ? 'warning' : 'completed',
+        detail: step.detail,
+        durationMs: step.durationMs,
+      },
+    });
+  }
+  if (baseResult.pendingConfirmation) {
+    emit({
+      type: 'approval_required',
+      data: { action: baseResult.pendingConfirmation },
+    });
+  }
+  emit({ type: 'plan', data: { plan } });
+  emit({
+    type: 'message',
+    data: {
+      text: finalReply,
+      pendingConfirmation: baseResult.pendingConfirmation,
+      providerStatus,
+      usedLlm: false,
+    },
+  });
+  emit({
+    type: 'done',
+    data: {
+      sessionId: baseResult.sessionId,
+      approvalActionId,
+      mode: providerStatus.mode,
+      fallbackReason,
+      usedLlm: false,
+    },
+  });
+
+  const explicitNotice = baseResult.notice
+    ? `${providerStatus.disclaimer} ${baseResult.notice}`
+    : providerStatus.disclaimer;
+
   return {
     ...baseResult,
-    reply: natural.reply,
+    reply: finalReply,
+    notice: explicitNotice,
     providerStatus,
     plan,
     toolCallCount: baseResult.executedSteps.length,
     approvalActionId,
-    usedLlm: natural.usedLlm,
+    usedLlm: false,
     compatibilityMatches: compatMatchesOut,
     multiSupplierSuggestion: compatMultiOut,
   };
+}
+
+export async function queuePendingApprovalAction(params: {
+  user: AppUser;
+  sessionId: string;
+  action: Omit<AgentPendingConfirmation, 'actionId'>;
+}): Promise<AgentPendingConfirmation> {
+  const actionId = `${params.action.actionType === 'create_inquiry' ? 'inq' : 'req'}-${crypto.randomUUID()}`;
+  const pending: AgentPendingConfirmation = {
+    ...params.action,
+    actionId,
+  };
+
+  await db.insert(approvalRequests).values({
+    actionId,
+    userId: params.user.id,
+    sessionId: params.sessionId,
+    actionType: pending.actionType,
+    title: pending.title.slice(0, 200),
+    summary: pending.summary.slice(0, 500),
+    payload: pending as unknown as Record<string, unknown>,
+    status: 'pending',
+  });
+
+  return pending;
 }
 
 export async function decideAgentApproval(params: {
@@ -572,49 +750,64 @@ export async function decideAgentApproval(params: {
   actionId: string;
   confirmed: boolean;
   decisionNote?: string;
-  fallbackAction?: AgentPendingConfirmation;
+  overrides?: {
+    quantity?: number;
+    location?: AgentPendingConfirmation['location'];
+    notes?: string;
+  };
 }): Promise<{
   ok: boolean;
   cancelled?: boolean;
+  statusCode?: number;
   reply: string;
   executedSteps: AgentExecutedStep[];
   createdId?: number;
 }> {
-  const [stored] = await db
-    .select()
-    .from(approvalRequests)
-    .where(
-      and(eq(approvalRequests.actionId, params.actionId), eq(approvalRequests.userId, params.user.id)),
-    )
-    .limit(1);
-
-  if (!stored && !params.fallbackAction) {
-    return {
-      ok: false,
-      reply: 'Permintaan persetujuan tidak ditemukan atau sudah tidak berlaku.',
-      executedSteps: [],
-    };
-  }
-
-  if (stored && stored.status !== 'pending') {
-    return {
-      ok: false,
-      reply: `Permintaan persetujuan ini sudah diproses sebelumnya (status: ${stored.status}).`,
-      executedSteps: [],
-    };
-  }
-
   if (!params.confirmed) {
-    if (stored) {
-      await db
-        .update(approvalRequests)
-        .set({
-          status: 'cancelled',
-          decisionNote: (params.decisionNote || 'Dibatalkan oleh pengguna').slice(0, 400),
-          decidedAt: new Date(),
-        })
-        .where(eq(approvalRequests.id, stored.id));
+    const [cancelledRow] = await db
+      .update(approvalRequests)
+      .set({
+        status: 'cancelled',
+        decisionNote: (params.decisionNote || 'Dibatalkan oleh pengguna').slice(0, 400),
+        decidedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(approvalRequests.actionId, params.actionId),
+          eq(approvalRequests.userId, params.user.id),
+          eq(approvalRequests.status, 'pending'),
+        ),
+      )
+      .returning();
+
+    if (!cancelledRow) {
+      const [existing] = await db
+        .select({ status: approvalRequests.status })
+        .from(approvalRequests)
+        .where(
+          and(
+            eq(approvalRequests.actionId, params.actionId),
+            eq(approvalRequests.userId, params.user.id),
+          ),
+        )
+        .limit(1);
+
+      if (!existing) {
+        return {
+          ok: false,
+          statusCode: 404,
+          reply: 'Permintaan persetujuan tidak ditemukan atau sudah tidak berlaku.',
+          executedSteps: [],
+        };
+      }
+      return {
+        ok: false,
+        statusCode: 409,
+        reply: `Permintaan persetujuan ini sudah diproses sebelumnya (status: ${existing.status}).`,
+        executedSteps: [],
+      };
     }
+
     return {
       ok: true,
       cancelled: true,
@@ -623,11 +816,63 @@ export async function decideAgentApproval(params: {
     };
   }
 
+  // Atomically claim the pending approval so concurrent requests cannot execute it twice
+  const [claimed] = await db
+    .update(approvalRequests)
+    .set({
+      status: 'processing',
+      decisionNote: 'Sedang memproses tindakan yang disetujui...',
+      decidedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(approvalRequests.actionId, params.actionId),
+        eq(approvalRequests.userId, params.user.id),
+        eq(approvalRequests.status, 'pending'),
+      ),
+    )
+    .returning();
+
+  if (!claimed) {
+    const [existing] = await db
+      .select({ status: approvalRequests.status })
+      .from(approvalRequests)
+      .where(
+        and(
+          eq(approvalRequests.actionId, params.actionId),
+          eq(approvalRequests.userId, params.user.id),
+        ),
+      )
+      .limit(1);
+
+    if (!existing) {
+      return {
+        ok: false,
+        statusCode: 404,
+        reply: 'Permintaan persetujuan tidak ditemukan atau sudah tidak berlaku.',
+        executedSteps: [],
+      };
+    }
+    return {
+      ok: false,
+      statusCode: 409,
+      reply: `Permintaan persetujuan ini sudah diproses sebelumnya (status: ${existing.status}).`,
+      executedSteps: [],
+    };
+  }
+
   const start = Date.now();
-  const payload = (stored?.payload as unknown as AgentPendingConfirmation & {
+  const basePayload = claimed.payload as unknown as AgentPendingConfirmation & {
     availabilityStatus?: 'available' | 'unavailable';
     isDraft?: boolean;
-  }) || params.fallbackAction!;
+  };
+  const payload = {
+    ...basePayload,
+    actionId: claimed.actionId,
+    ...(params.overrides?.quantity !== undefined ? { quantity: params.overrides.quantity } : {}),
+    ...(params.overrides?.location !== undefined ? { location: params.overrides.location } : {}),
+    ...(params.overrides?.notes !== undefined ? { notes: params.overrides.notes } : {}),
+  };
 
   let result: {
     ok: boolean;
@@ -636,55 +881,99 @@ export async function decideAgentApproval(params: {
     createdId?: number;
   };
 
-  if (stored?.actionType === 'update_listing' && payload.materialId) {
-    const upd = await update_listing_safe({
-      user: params.user,
-      materialId: payload.materialId,
-      availabilityStatus: payload.availabilityStatus,
-      isDraft: payload.isDraft,
-      quantity: payload.quantity,
-    });
-    result = {
-      ok: upd.ok,
-      reply: upd.message,
-      executedSteps: [
-        {
-          stepNumber: 1,
-          label: 'Memperbarui listing setelah persetujuan pengguna',
-          toolName: 'update_listing',
-          status: upd.ok ? 'done' : 'warning',
-          detail: upd.message,
-          durationMs: Date.now() - start,
-        },
-      ],
-      createdId: upd.updatedId,
-    };
-  } else {
-    result = await executeApprovedAgentAction({
-      user: params.user,
-      sessionId: stored?.sessionId || 'approval-session',
-      action: payload,
-    });
-  }
-
-  if (stored) {
+  try {
+    if (claimed.actionType === 'update_listing' && payload.materialId) {
+      const upd = await update_listing_safe({
+        user: params.user,
+        materialId: payload.materialId,
+        availabilityStatus: payload.availabilityStatus,
+        isDraft: payload.isDraft,
+        quantity: payload.quantity,
+      });
+      result = {
+        ok: upd.ok,
+        reply: upd.message,
+        executedSteps: [
+          {
+            stepNumber: 1,
+            label: 'Memperbarui listing setelah persetujuan pengguna',
+            toolName: 'update_listing',
+            status: upd.ok ? 'done' : 'warning',
+            detail: upd.message,
+            durationMs: Date.now() - start,
+          },
+        ],
+        createdId: upd.updatedId,
+      };
+    } else {
+      result = await executeApprovedAgentAction({
+        user: params.user,
+        sessionId: claimed.sessionId,
+        action: payload,
+      });
+    }
+  } catch (err) {
+    // Roll back to pending so the user can safely retry after an unexpected execution error
     await db
       .update(approvalRequests)
       .set({
-        status: result.ok ? 'approved' : 'cancelled',
-        decisionNote: (params.decisionNote || (result.ok ? 'Disetujui pengguna' : result.reply)).slice(0, 400),
+        status: 'pending',
+        decisionNote: 'Eksekusi gagal; dikembalikan ke status menunggu persetujuan.',
+        decidedAt: null,
+      })
+      .where(and(eq(approvalRequests.id, claimed.id), eq(approvalRequests.status, 'processing')));
+
+    await recordAgentToolCall({
+      userId: params.user.id,
+      sessionId: claimed.sessionId,
+      stepNumber: 1,
+      providerMode: getAgentProviderStatus().mode,
+      toolName: claimed.actionType,
+      inputSummary: { actionId: params.actionId, approved: true },
+      outputSummary: { ok: false, error: err instanceof Error ? err.message.slice(0, 200) : 'Execution error' },
+      status: 'error',
+      durationMs: Date.now() - start,
+    });
+
+    await writeAuditLog({
+      actorId: params.user.id,
+      action: 'agent_approval_failed',
+      targetType: 'approval_request',
+      targetId: claimed.id,
+      summary: `Eksekusi persetujuan agen (${claimed.actionType}) gagal dan dikembalikan ke pending.`,
+    });
+
+    throw err;
+  }
+
+  if (!result.ok) {
+    // Roll back to pending when execution returned a non-ok result so the request stays actionable
+    await db
+      .update(approvalRequests)
+      .set({
+        status: 'pending',
+        decisionNote: (params.decisionNote || result.reply).slice(0, 400),
+        decidedAt: null,
+      })
+      .where(and(eq(approvalRequests.id, claimed.id), eq(approvalRequests.status, 'processing')));
+  } else {
+    await db
+      .update(approvalRequests)
+      .set({
+        status: 'approved',
+        decisionNote: (params.decisionNote || 'Disetujui pengguna').slice(0, 400),
         resultRecordId: result.createdId ?? null,
         decidedAt: new Date(),
       })
-      .where(eq(approvalRequests.id, stored.id));
+      .where(and(eq(approvalRequests.id, claimed.id), eq(approvalRequests.status, 'processing')));
   }
 
   await recordAgentToolCall({
     userId: params.user.id,
-    sessionId: stored?.sessionId || 'approval-session',
+    sessionId: claimed.sessionId,
     stepNumber: 1,
     providerMode: getAgentProviderStatus().mode,
-    toolName: stored?.actionType || payload.actionType,
+    toolName: claimed.actionType,
     inputSummary: { actionId: params.actionId, approved: true },
     outputSummary: { ok: result.ok, createdId: result.createdId ?? null },
     status: result.ok ? 'done' : 'error',
@@ -695,8 +984,8 @@ export async function decideAgentApproval(params: {
     actorId: params.user.id,
     action: `agent_approval_${result.ok ? 'approved' : 'failed'}`,
     targetType: 'approval_request',
-    targetId: stored?.id ?? null,
-    summary: `Keputusan persetujuan agen (${stored?.actionType || payload.actionType}): ${result.ok ? 'berhasil' : 'gagal'}.`,
+    targetId: claimed.id,
+    summary: `Keputusan persetujuan agen (${claimed.actionType}): ${result.ok ? 'berhasil' : 'gagal (dikembalikan ke pending)'}.`,
   });
 
   return result;

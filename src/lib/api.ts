@@ -536,6 +536,14 @@ async function parseJsonResponse<T>(res: Response, fallbackError: string): Promi
   return data;
 }
 
+export async function fetchPublic(input: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers ?? {});
+  if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  return fetchWithTimeout(resolveApiUrl(input), { ...init, headers });
+}
+
 export async function fetchWithAuth(input: string, init: RequestInit = {}): Promise<Response> {
   await auth.authStateReady();
   const currentUser = auth.currentUser;
@@ -557,7 +565,7 @@ export async function fetchWithAuth(input: string, init: RequestInit = {}): Prom
 }
 
 export async function fetchPublicCategories(): Promise<CategoryRecord[]> {
-  const res = await fetchWithAuth('/api/public/categories');
+  const res = await fetchPublic('/api/public/categories');
   if (!res.ok) return [];
   const data = await parseJsonResponse<{ categories?: CategoryRecord[] }>(
     res,
@@ -624,7 +632,7 @@ export async function fetchPublicCatalog(params?: {
   if (params?.page) qs.set('page', String(params.page));
   if (params?.limit) qs.set('limit', String(params.limit));
 
-  const res = await fetchWithAuth(`/api/public/catalog?${qs.toString()}`, {
+  const res = await fetchPublic(`/api/public/catalog?${qs.toString()}`, {
     signal: params?.signal,
   });
   const data = await parseJsonResponse<{
@@ -696,7 +704,7 @@ export async function fetchExploreStats(params?: {
   if (params?.scope) qs.set('scope', params.scope);
   if (params?.provinceId) qs.set('provinceId', params.provinceId);
   if (params?.regencyId) qs.set('regencyId', params.regencyId);
-  const res = await fetchWithAuth(`/api/public/explore-stats?${qs.toString()}`, {
+  const res = await fetchPublic(`/api/public/explore-stats?${qs.toString()}`, {
     signal: params?.signal,
   });
   return parseJsonResponse<ExploreStatsResponse>(res, 'Gagal memuat statistik ekosistem.');
@@ -724,7 +732,7 @@ export async function fetchPublicNeeds(params?: {
   if (params?.regencyId) qs.set('regencyId', params.regencyId);
   if (params?.districtId) qs.set('districtId', params.districtId);
   if (params?.minQty && params.minQty > 0) qs.set('minQty', String(params.minQty));
-  const res = await fetchWithAuth(`/api/public/needs?${qs.toString()}`, {
+  const res = await fetchPublic(`/api/public/needs?${qs.toString()}`, {
     signal: params?.signal,
   });
   const data = await parseJsonResponse<{
@@ -903,6 +911,7 @@ export interface AgentProviderStatus {
   modelName: string | null;
   isLlmActive: boolean;
   isVisionConfigured: boolean;
+  fallbackReason?: 'no_api_key' | 'llm_error' | null;
   disclaimer: string;
 }
 
@@ -937,6 +946,7 @@ export interface AgentChatResponse {
   toolCallCount?: number;
   approvalActionId?: string | null;
   usedLlm?: boolean;
+  createdProposalId?: number;
   compatibilityMatches?: CompatibilityMatchResult[];
   multiSupplierSuggestion?: MultiSupplierSuggestion | null;
 }
@@ -959,7 +969,7 @@ export async function runCompatibilityMatch(
   payload: CompatibilityRequirement & { sortBy?: CompatibilitySortMode },
   signal?: AbortSignal,
 ): Promise<CompatibilityMatchApiResponse> {
-  const res = await fetchWithAuth('/api/public/compatibility/match', {
+  const res = await fetchPublic('/api/public/compatibility/match', {
     method: 'POST',
     body: JSON.stringify(payload),
     signal,
@@ -1145,16 +1155,49 @@ export async function sendAgentMessage(
   });
 }
 
+export async function queueAgentApproval(
+  session: SessionConfig,
+  payload: {
+    sessionId: string;
+    action: {
+      actionType: 'create_request' | 'create_inquiry';
+      materialId?: number;
+      requiredMaterial?: string;
+      category?: string;
+      materialType?: string;
+      quantity: number;
+      unit?: string;
+      location: string;
+      notes?: string;
+    };
+  },
+): Promise<{ ok: boolean; action: AgentPendingConfirmation }> {
+  return apiRequest<{ ok: boolean; action: AgentPendingConfirmation }>(
+    session,
+    '/api/agent/approvals/queue',
+    {
+      method: 'POST',
+      body: payload,
+    },
+  );
+}
+
 export async function confirmAgentAction(
   session: SessionConfig,
   payload: {
     sessionId: string;
     confirmed: boolean;
-    action: AgentPendingConfirmation;
+    actionId: string;
+    overrides?: {
+      quantity?: number;
+      location?: string;
+      notes?: string;
+    };
   },
 ): Promise<{
   ok: boolean;
   cancelled?: boolean;
+  statusCode?: number;
   reply: string;
   executedSteps: AgentExecutedStep[];
   createdId?: number;
