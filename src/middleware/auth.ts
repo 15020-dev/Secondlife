@@ -35,6 +35,7 @@ export interface AppPreferences {
   preferredProvinceId?: string;
   preferredRegencyId?: string;
   preferredDistrictId?: string;
+  autoLocationEnabled?: boolean;
   profilePrivacy: 'public' | 'community' | 'private';
   accessibility?: AccessibilityPreferences;
 }
@@ -59,6 +60,7 @@ export const DEFAULT_APP_PREFS: AppPreferences = {
   interfaceDensity: 'comfortable',
   preferredCategories: ['ITEMS', 'FOOD', 'SERVICE'],
   preferredLocation: 'semua',
+  autoLocationEnabled: false,
   profilePrivacy: 'public',
   accessibility: {
     reducedMotion: false,
@@ -100,14 +102,6 @@ export interface AuthRequest extends Request {
   isPasswordUnverified?: boolean;
 }
 
-function getAdminEmailAllowlist(): Set<string> {
-  const fromEnv = (process.env['ADMIN_EMAILS'] || '')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return new Set(fromEnv);
-}
-
 export async function resolveUserContext(
   req: AuthRequest,
   res: Response,
@@ -140,8 +134,6 @@ export async function resolveUserContext(
         ? String((decoded.firebase as { sign_in_provider?: unknown }).sign_in_provider || '')
         : '';
     const isPasswordUnverified = signInProvider === 'password' && !tokenVerified;
-    const adminAllowlist = getAdminEmailAllowlist();
-    const isAllowlistedAdmin = email !== '' && adminAllowlist.has(email);
 
     const [existing] = await db
       .select()
@@ -153,6 +145,27 @@ export async function resolveUserContext(
     const now = new Date();
     const isLoginStale =
       !existing?.lastLoginAt || now.getTime() - new Date(existing.lastLoginAt).getTime() > 15 * 60_000;
+
+    if (!dbUser && tokenVerified && email) {
+      const [placeholder] = await db
+        .select()
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1);
+      if (placeholder && placeholder.uid.startsWith('simulasi-')) {
+        const [linked] = await db
+          .update(users)
+          .set({
+            uid: decoded.uid,
+            emailVerified: true,
+            lastLoginAt: now,
+            updatedAt: now,
+          })
+          .where(eq(users.id, placeholder.id))
+          .returning();
+        dbUser = linked;
+      }
+    }
 
     if (!dbUser) {
       const [created] = await db
@@ -166,7 +179,7 @@ export async function resolveUserContext(
           location: 'indonesia',
           contactPhone: '',
           isActive: true,
-          isAdmin: isAllowlistedAdmin,
+          isAdmin: false,
           emailVerified: tokenVerified,
           lastLoginAt: now,
           isDemo: false,
@@ -184,14 +197,12 @@ export async function resolveUserContext(
       dbUser = created;
     } else if (
       dbUser.emailVerified !== tokenVerified ||
-      (isAllowlistedAdmin && !dbUser.isAdmin) ||
       isLoginStale
     ) {
       const [updated] = await db
         .update(users)
         .set({
           emailVerified: tokenVerified,
-          ...(isAllowlistedAdmin ? { isAdmin: true } : {}),
           ...(isLoginStale ? { lastLoginAt: now } : {}),
           updatedAt: now,
         })
@@ -202,7 +213,7 @@ export async function resolveUserContext(
 
     if (!dbUser.isActive) {
       res.status(403).json({
-        error: 'Akun ini sedang dinonaktifkan oleh admin. Hubungi pengelola SECOND LIFE untuk bantuan.',
+        error: 'Akun ini sedang dinonaktifkan. Hubungi tim pengelola SECOND LIFE untuk bantuan.',
       });
       return;
     }
@@ -243,7 +254,7 @@ export async function resolveUserContext(
       appPrefs: safeAppPrefs,
       lastLoginAt: dbUser.lastLoginAt ? new Date(dbUser.lastLoginAt).toISOString() : null,
       isActive: dbUser.isActive,
-      isAdmin: Boolean(dbUser.isAdmin || isAllowlistedAdmin),
+      isAdmin: false,
       emailVerified: Boolean(dbUser.emailVerified),
       isDemo: false,
       demoPersona: null,
@@ -259,24 +270,6 @@ export async function resolveUserContext(
       error: 'Sesi masukmu sudah berakhir atau tidak valid. Silakan masuk kembali.',
     });
   }
-}
-
-export function requireAdmin(
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction,
-): void {
-  if (!req.appUser) {
-    res.status(401).json({ error: 'Silakan masuk terlebih dahulu.' });
-    return;
-  }
-  if (!req.appUser.isAdmin) {
-    res.status(403).json({
-      error: 'Akses ini khusus administrator SECOND LIFE.',
-    });
-    return;
-  }
-  next();
 }
 
 export function requireVerifiedEmail(

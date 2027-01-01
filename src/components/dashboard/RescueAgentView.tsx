@@ -126,7 +126,7 @@ function hasMemoryContext(state: AgentConversationState | null): boolean {
   );
 }
 
-function ConfirmationCard({
+export function ConfirmationCard({
   confirmation,
   status,
   busy,
@@ -175,7 +175,7 @@ function ConfirmationCard({
       <div className="rounded-xl border border-[#064E3B]/16 bg-[#ECFDF5] p-3.5 text-xs font-semibold text-[#064E3B] dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#A7F3D0]">
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
-          <span>Sudah dikonfirmasi dan dikirim: {confirmation.title}</span>
+          <span>Sudah disetujui dan dijalankan: {confirmation.title}</span>
         </div>
       </div>
     );
@@ -186,11 +186,19 @@ function ConfirmationCard({
       <div className="rounded-xl border border-[#064E3B]/15 bg-[#F8FAF8] p-3.5 text-xs font-semibold text-[#3F5951] dark:border-[#A7F3D0]/14 dark:bg-[#092019] dark:text-[#A7D3C5]">
         <div className="flex items-center gap-2">
           <XCircle className="h-4 w-4 shrink-0" />
-          <span>Tindakan dibatalkan. Tidak ada data yang disimpan.</span>
+          <span>Ditolak. Tidak ada data yang diubah.</span>
         </div>
       </div>
     );
   }
+
+  const isStatusChange = confirmation.actionType === 'update_listing';
+  const ownerDisplay =
+    confirmation.owners && confirmation.owners.length > 0
+      ? confirmation.owners
+          .map((o) => `${o.ownerName} (${formatWeight(o.quantity, o.unit)})`)
+          .join(' · ')
+      : confirmation.ownerName || 'Akun kamu sendiri';
 
   return (
     <div className="sl-bento-card space-y-3 rounded-2xl border border-[#064E3B]/14 bg-[#FAF8F2] p-4 text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#122921] dark:text-[#ECFDF5]">
@@ -199,7 +207,7 @@ function ConfirmationCard({
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
           <div>
             <p className="font-heading text-base font-bold leading-snug text-[#064E3B] dark:text-[#6EE7B7]">
-              {confirmation.title || 'Konfirmasi Sebelum Lanjut'}
+              {confirmation.title || 'Rencana Menunggu Persetujuan'}
             </p>
             <p className="mt-0.5 text-xs font-medium text-[#3F5951] dark:text-[#A7D3C5]">
               {confirmation.summary}
@@ -216,7 +224,7 @@ function ConfirmationCard({
         <div className="grid gap-2.5 rounded-xl border border-[#064E3B]/12 bg-white p-3 text-xs font-semibold sm:grid-cols-2 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
           <div>
             <span className="block text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
-              {confirmation.actionType === 'create_inquiry' ? 'Barang Dipilih' : 'Barang / Bahan'}
+              Bahan
             </span>
             <span>{confirmation.materialName || confirmation.requiredMaterial}</span>
           </div>
@@ -230,11 +238,21 @@ function ConfirmationCard({
           </div>
           <div>
             <span className="block text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
-              Lokasi
+              Pemilik
             </span>
-            <span>{formatLocationLabel(location)}</span>
+            <span className="break-words">{ownerDisplay}</span>
           </div>
           <div>
+            <span className="block text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
+              {isStatusChange ? 'Status diusulkan' : 'Lokasi'}
+            </span>
+            <span>
+              {isStatusChange
+                ? confirmation.proposedStatus || '—'
+                : formatLocationLabel(location)}
+            </span>
+          </div>
+          <div className="sm:col-span-2">
             <span className="block text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
               Catatan
             </span>
@@ -291,7 +309,7 @@ function ConfirmationCard({
       )}
 
       <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
-        LLM tidak dapat menyetujui atau menyimpan sendiri. Belum ada data yang dikirim sebelum kamu menekan Setujui &amp; Kirim.
+        Agen tidak dapat menyetujui atau menyimpan sendiri. Belum ada data yang berubah sebelum kamu menekan Setuju.
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -305,18 +323,20 @@ function ConfirmationCard({
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-60"
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
-          {busy ? 'Menyimpan...' : 'Setujui & Kirim'}
+          {busy ? 'Memproses...' : 'Setuju'}
         </button>
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => setEditing((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#064E3B]/15 bg-white px-4 py-2 text-xs font-semibold text-[#172B25] transition-colors hover:bg-[#ECFDF5] disabled:opacity-60 dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#ECFDF5] dark:hover:bg-[#123128]"
-        >
-          <Edit3 className="h-3.5 w-3.5" />
-          {editing ? 'Tutup Ubah' : 'Ubah'}
-        </button>
+        {!isStatusChange && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setEditing((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#064E3B]/15 bg-white px-4 py-2 text-xs font-semibold text-[#172B25] transition-colors hover:bg-[#ECFDF5] disabled:opacity-60 dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#ECFDF5] dark:hover:bg-[#123128]"
+          >
+            <Edit3 className="h-3.5 w-3.5" />
+            {editing ? 'Tutup Ubah' : 'Ubah'}
+          </button>
+        )}
 
         <button
           type="button"
@@ -737,12 +757,13 @@ export function RescueAgentView({
         },
       });
 
+      const wasApproved = confirmed && res.ok && !res.cancelled;
       setMessages((prev) => [
         ...prev.map((m) =>
           m.id === msgId
             ? {
                 ...m,
-                confirmationStatus: confirmed
+                confirmationStatus: wasApproved
                   ? ('approved' as const)
                   : ('cancelled' as const),
               }
@@ -754,7 +775,7 @@ export function RescueAgentView({
           text: res.reply,
           timestamp: new Date().toISOString(),
           executedSteps: res.executedSteps,
-          quickActions: confirmed
+          quickActions: wasApproved
             ? [
                 {
                   label: 'Lihat Permintaan & Tracking',
@@ -770,11 +791,11 @@ export function RescueAgentView({
         prev ? { ...prev, pendingConfirmation: null } : prev,
       );
 
-      if (confirmed) {
+      if (wasApproved) {
         onProposalCreated();
-        onNotify('Permintaanmu sudah tersimpan.', 'success');
+        onNotify('Keputusan disetujui dan dijalankan.', 'success');
       } else {
-        onNotify('Tindakan dibatalkan.', 'success');
+        onNotify('Ditolak. Tidak ada data yang diubah.', 'success');
       }
     } catch (err) {
       const friendly = toFriendlyErrorMessage(

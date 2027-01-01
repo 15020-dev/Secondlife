@@ -308,7 +308,7 @@ export function ItemDetailModal({
       });
       setFeedback({
         type: 'ok',
-        text: 'Laporan sudah diterima dan akan ditinjau oleh admin.',
+        text: 'Laporan sudah diterima dan akan ditinjau oleh tim pengelola SECOND LIFE.',
       });
       setMode('none');
       setReportDetails('');

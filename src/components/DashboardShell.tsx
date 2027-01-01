@@ -22,7 +22,6 @@ import {
   Recycle,
   Repeat,
   Settings,
-  Shield,
   Shirt,
   Sparkles,
   User,
@@ -58,7 +57,6 @@ export type NavTab =
   | 'settings'
   | 'map'
   | 'supplier'
-  | 'admin'
   | 'about'
   | 'faq';
 
@@ -580,7 +578,6 @@ export function DashboardShell({
                     </p>
                     <p className="mt-1 text-[11px] font-semibold text-[#047857] dark:text-[#6EE7B7]">
                       {user.emailVerified ? 'Akun terverifikasi' : 'Anggota terdaftar'}
-                      {user.isAdmin ? ' · Admin' : ''}
                     </p>
                   </div>
 
@@ -659,18 +656,6 @@ export function DashboardShell({
                     >
                       <History className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" /> Aktivitas
                     </button>
-                    {user.isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleNav('admin');
-                          setProfileOpen(false);
-                        }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-[#064E3B] hover:bg-[#FAF8F2] dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
-                      >
-                        <Shield className="h-4 w-4" /> Dasbor Admin
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -815,21 +800,6 @@ export function DashboardShell({
                     </button>
                   );
                 })}
-
-                {user?.isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => handleNav('admin')}
-                    className={`mt-1 flex min-h-[40px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-xs font-bold ${
-                      activeTab === 'admin'
-                        ? 'bg-[#064E3B] text-white'
-                        : 'bg-[#FAF8F2] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]'
-                    }`}
-                  >
-                    <Shield className="h-4 w-4 shrink-0" />
-                    Dasbor Admin
-                  </button>
-                )}
               </div>
             </nav>
 

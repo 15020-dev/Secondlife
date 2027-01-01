@@ -45,7 +45,6 @@ Aplikasi menggunakan **Express (`server.ts`) + React Vite SPA** dengan **Postgre
    - `SQL_HOST` (`/cloudsql/<PROJECT>:<REGION>:<INSTANCE>`)
    - `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`
    - `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL` (opsional, untuk mode LLM penuh)
-   - `ADMIN_EMAILS` (daftar email admin dipisah koma)
    - `APP_URL` (URL publik Cloud Run)
 6. Jalankan sinkronisasi skema & seed referensi wilayah Indonesia (38 provinsi, 514 kab/kota, 7.285 kecamatan, 83.762 desa/kelurahan; `seedKalimantan.ts` merupakan alias ke script yang sama):
    ```bash
@@ -60,7 +59,7 @@ Aplikasi menggunakan **Express (`server.ts`) + React Vite SPA** dengan **Postgre
    - **Runtime**: Node 20+
    - **Build Command**: `npm install && npm run build`
    - **Start Command**: `npm start`
-3. Isi Environment Variables (`SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`, `DEEPSEEK_API_KEY`, `ADMIN_EMAILS`, `APP_URL`).
+3. Isi Environment Variables (`SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`, `DEEPSEEK_API_KEY`, `APP_URL`).
 4. Pastikan memakai paket aktif atau memantau masa berlaku database gratis agar tidak terhapus sebelum **19 Januari 2027**.
 
 ### Opsi 3: Railway (App Service + PostgreSQL Plugin)

@@ -16,6 +16,7 @@ import {
 import {
   cleanRegionName,
   formatPublicAreaLabel,
+  haversineDistanceKm,
   INDONESIA_PROVINCES,
   normalizeRegionSearchTerm,
 } from '../shared/locationUtils.ts';
@@ -1340,3 +1341,244 @@ export async function searchAdministrativeRegions(params: {
 
   return results.slice(0, limit);
 }
+
+export async function deleteUserLocationRecord(userId: number): Promise<void> {
+  await Promise.all([
+    db.delete(userLocations).where(eq(userLocations.userId, userId)),
+    db
+      .delete(locationCoordinates)
+      .where(
+        and(
+          eq(locationCoordinates.entityType, 'user'),
+          eq(locationCoordinates.entityId, String(userId)),
+        ),
+      ),
+  ]);
+}
+
+export interface ReverseGeocodedRegion {
+  provinceId: string;
+  provinceName: string;
+  regencyId: string;
+  regencyName: string;
+  districtId: string;
+  districtName: string;
+  publicLabel: string;
+  matchSource: 'nominatim' | 'nearest_centroid';
+}
+
+const PROVINCE_ENGLISH_ALIASES: Record<string, string> = {
+  'special capital region of jakarta': '31',
+  'jakarta': '31',
+  'west java': '32',
+  'central java': '33',
+  'special region of yogyakarta': '34',
+  'yogyakarta': '34',
+  'east java': '35',
+  'banten': '36',
+  'bali': '51',
+  'west nusa tenggara': '52',
+  'east nusa tenggara': '53',
+  'west kalimantan': '61',
+  'central kalimantan': '62',
+  'south kalimantan': '63',
+  'east kalimantan': '64',
+  'north kalimantan': '65',
+  'north sulawesi': '71',
+  'central sulawesi': '72',
+  'south sulawesi': '73',
+  'southeast sulawesi': '74',
+  'gorontalo': '75',
+  'west sulawesi': '76',
+  'north sumatra': '12',
+  'west sumatra': '13',
+  'south sumatra': '16',
+  'aceh': '11',
+  'riau': '14',
+  'jambi': '15',
+  'bengkulu': '17',
+  'lampung': '18',
+  'bangka belitung islands': '19',
+  'riau islands': '21',
+  'maluku': '81',
+  'north maluku': '82',
+  'west papua': '92',
+  'papua': '91',
+  'south papua': '93',
+  'central papua': '94',
+  'highland papua': '95',
+  'southwest papua': '96',
+};
+
+function stripAdminPrefixes(input: string): string {
+  return normalizeRegionSearchTerm(input)
+    .replace(/^(provinsi|province|daerah istimewa|daerah khusus ibukota|kota administrasi|kota|city of|kabupaten|kab\.?|kecamatan|kec\.?|subdistrict|district)\s+/i, '')
+    .replace(/\s+(city|regency|province|district)$/i, '')
+    .trim();
+}
+
+export async function reverseGeocodeCoordinates(
+  latitude: number,
+  longitude: number,
+): Promise<ReverseGeocodedRegion | null> {
+  const cache = await getRegionDirectoryCache();
+  if (cache.provinces.length === 0 || cache.regencies.length === 0) {
+    return null;
+  }
+
+  let matchedProv: CachedProvince | undefined;
+  let matchedReg: CachedRegency | undefined;
+  let matchedDist: CachedDistrict | undefined;
+  let matchSource: 'nominatim' | 'nearest_centroid' = 'nearest_centroid';
+
+  // Step 1: Try OpenStreetMap Nominatim (stateless, discard exact address immediately)
+  try {
+    const url = new URL('https://nominatim.openstreetmap.org/reverse');
+    url.searchParams.set('format', 'jsonv2');
+    url.searchParams.set('lat', latitude.toFixed(5));
+    url.searchParams.set('lon', longitude.toFixed(5));
+    url.searchParams.set('zoom', '14');
+    url.searchParams.set('addressdetails', '1');
+    url.searchParams.set('accept-language', 'id');
+
+    const res = await fetch(url.toString(), {
+      headers: {
+        'User-Agent': 'SecondLifeIndonesia/1.0 (https://www.secondlife.web.id)',
+        Accept: 'application/json',
+      },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (res.ok) {
+      const json = (await res.json().catch(() => null)) as {
+        address?: Record<string, string | undefined>;
+      } | null;
+      const addr = json?.address;
+      if (addr) {
+        const stateCandidates = [addr.state, addr.region, addr.archipelago]
+          .filter((v): v is string => Boolean(v && v.trim()));
+        for (const raw of stateCandidates) {
+          const aliasId = PROVINCE_ENGLISH_ALIASES[raw.trim().toLowerCase()];
+          if (aliasId) {
+            matchedProv = cache.provinces.find((p) => p.id === aliasId);
+            if (matchedProv) break;
+          }
+          const norm = stripAdminPrefixes(raw);
+          matchedProv = cache.provinces.find(
+            (p) => stripAdminPrefixes(p.name) === norm || stripAdminPrefixes(p.name).includes(norm),
+          );
+          if (matchedProv) break;
+        }
+
+        const regCandidates = [
+          addr.city,
+          addr.municipality,
+          addr.county,
+          addr.regency,
+          addr.state_district,
+          addr.town,
+        ].filter((v): v is string => Boolean(v && v.trim()));
+        const regPool = matchedProv
+          ? cache.regencies.filter((r) => r.provinceId === matchedProv!.id)
+          : cache.regencies;
+        for (const raw of regCandidates) {
+          const rawLower = raw.trim().toLowerCase();
+          const norm = stripAdminPrefixes(raw);
+          if (!norm) continue;
+          const prefersCity = /\b(kota|city)\b/i.test(rawLower);
+          const prefersKab = /\b(kab|kabupaten|regency)\b/i.test(rawLower);
+          const exactMatches = regPool.filter((r) => stripAdminPrefixes(r.name) === norm);
+          if (exactMatches.length > 0) {
+            matchedReg =
+              (prefersCity && exactMatches.find((r) => r.type === 'kota' || /^kota\b/i.test(r.name))) ||
+              (prefersKab && exactMatches.find((r) => r.type === 'kabupaten' || /^kabupaten\b/i.test(r.name))) ||
+              exactMatches[0];
+          } else {
+            matchedReg = regPool.find((r) => {
+              const rNorm = stripAdminPrefixes(r.name);
+              return rNorm.length >= 3 && (rNorm.includes(norm) || norm.includes(rNorm));
+            });
+          }
+          if (matchedReg) {
+            if (!matchedProv) {
+              matchedProv = cache.provinces.find((p) => p.id === matchedReg!.provinceId);
+            }
+            break;
+          }
+        }
+
+        if (matchedReg) {
+          const distCandidates = [
+            addr.city_district,
+            addr.suburb,
+            addr.district,
+            addr.municipality,
+            addr.town,
+            addr.village,
+            addr.neighbourhood,
+          ].filter((v): v is string => Boolean(v && v.trim()));
+          const { districts: distRows } = await getDistrictsByRegencyCached(matchedReg.id);
+          for (const raw of distCandidates) {
+            const norm = stripAdminPrefixes(raw);
+            if (!norm || norm.length < 3) continue;
+            matchedDist =
+              distRows.find((d) => stripAdminPrefixes(d.name) === norm) ||
+              distRows.find((d) => {
+                const dNorm = stripAdminPrefixes(d.name);
+                return dNorm.includes(norm) || norm.includes(dNorm);
+              });
+            if (matchedDist) break;
+          }
+          matchSource = 'nominatim';
+        }
+      }
+    }
+  } catch {
+    // Silent fallback to nearest official regency centroid (do NOT log user coordinates)
+  }
+
+  // Step 2: Nearest official Indonesian regency centroid fallback
+  if (!matchedReg) {
+    let bestReg: CachedRegency | undefined;
+    let bestKm = Infinity;
+    for (const r of cache.regencies) {
+      if (r.latitude === null || r.longitude === null) continue;
+      const km = haversineDistanceKm(latitude, longitude, r.latitude, r.longitude);
+      if (km < bestKm) {
+        bestKm = km;
+        bestReg = r;
+      }
+    }
+    if (!bestReg || bestKm > 500) {
+      return null;
+    }
+    matchedReg = bestReg;
+    matchedProv = cache.provinces.find((p) => p.id === bestReg!.provinceId);
+    matchSource = 'nearest_centroid';
+  }
+
+  if (!matchedProv) {
+    matchedProv = cache.provinces.find((p) => p.id === matchedReg!.provinceId);
+  }
+  if (!matchedProv) return null;
+
+  const provName = cleanRegionName(matchedProv.name);
+  const regName = cleanRegionName(matchedReg.name);
+  const distName = matchedDist ? cleanRegionName(matchedDist.name) : '';
+
+  return {
+    provinceId: matchedProv.id,
+    provinceName: provName,
+    regencyId: matchedReg.id,
+    regencyName: regName,
+    districtId: matchedDist?.id || '',
+    districtName: distName,
+    publicLabel: formatPublicAreaLabel({
+      districtName: distName || null,
+      regencyName: regName,
+      provinceName: provName,
+      includeVillage: false,
+    }),
+    matchSource,
+  };
+}
+

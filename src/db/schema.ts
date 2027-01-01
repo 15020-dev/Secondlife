@@ -68,6 +68,7 @@ export const users = pgTable('users', {
       preferredProvinceId?: string;
       preferredRegencyId?: string;
       preferredDistrictId?: string;
+      autoLocationEnabled?: boolean;
       profilePrivacy: 'public' | 'community' | 'private';
       accessibility?: {
         reducedMotion?: boolean;

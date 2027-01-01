@@ -934,6 +934,7 @@ export function MaterialsView({
                     showDistrict
                     showVillage
                     allowAutocomplete
+                    allowGeolocation
                     required
                     helperText="Publik hanya melihat provinsi, kabupaten/kota, dan kecamatan/kelurahan umum."
                   />

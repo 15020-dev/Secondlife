@@ -17,6 +17,7 @@ import {
 } from '../db/schema.ts';
 import { cleanRegionName, haversineDistanceKm } from '../shared/locationUtils.ts';
 import {
+  deleteUserLocationRecord,
   getDistrictsByRegencyCached,
   getLocationSystemStatus,
   getOfficialRegionSummary,
@@ -25,6 +26,7 @@ import {
   getUserPrivateCoordinates,
   getVillagesByDistrictCached,
   resolveAndValidateHierarchy,
+  reverseGeocodeCoordinates,
   searchAdministrativeRegions,
 } from './locationService.ts';
 
@@ -80,6 +82,25 @@ const coordsSchema = z.object({
   accuracyMeters: z.number().finite().min(0).max(100000).optional().nullable(),
   consentGranted: z.literal(true),
 });
+
+const reverseGeocodeSchema = z.object({
+  latitude: z.number().finite().min(-11).max(7),
+  longitude: z.number().finite().min(95).max(142),
+});
+
+const reverseGeocodeHits = new Map<string, { count: number; resetAt: number }>();
+
+function checkReverseGeocodeRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = reverseGeocodeHits.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    reverseGeocodeHits.set(ip, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (entry.count >= 20) return false;
+  entry.count += 1;
+  return true;
+}
 
 export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
   const router = express.Router();
@@ -765,6 +786,93 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
     }
   });
 
+  // 7b. Stateless reverse geocoding: coordinates -> province/regency/district only (no DB write, no history, no raw coords returned)
+  router.post('/locations/reverse-geocode', async (req: Request, res: Response) => {
+    try {
+      const ip = String(req.ip || req.socket.remoteAddress || 'unknown');
+      if (!checkReverseGeocodeRateLimit(ip)) {
+        return res.status(429).json({
+          error: 'Terlalu banyak permintaan deteksi lokasi. Tunggu sebentar atau pilih manual.',
+        });
+      }
+      const parsed = reverseGeocodeSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: 'Koordinat berada di luar wilayah Indonesia atau tidak valid. Silakan pilih manual.',
+        });
+      }
+      const resolved = await reverseGeocodeCoordinates(
+        parsed.data.latitude,
+        parsed.data.longitude,
+      );
+      if (!resolved) {
+        return res.status(404).json({
+          error: 'Belum dapat mengenali wilayah Indonesia dari lokasi ini. Silakan pilih manual.',
+        });
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(resolved);
+    } catch {
+      res.status(500).json({
+        error: 'Gagal mendeteksi wilayah otomatis. Silakan pilih manual.',
+      });
+    }
+  });
+
+  // 7c. Clear user's saved location hierarchy & private coordinates without deleting account or materials
+  router.delete('/locations/my-location', async (req: Request, res: Response) => {
+    try {
+      const authUser = await resolveAuthUser(req);
+      if (!authUser) return res.status(401).json({ error: 'Silakan masuk terlebih dahulu.' });
+      await deleteUserLocationRecord(authUser.id);
+      const [updated] = await db
+        .update(users)
+        .set({
+          location: 'indonesia',
+          provinceId: null,
+          regencyId: null,
+          districtId: null,
+          villageId: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, authUser.id))
+        .returning();
+      res.json({
+        cleared: true,
+        user: updated
+          ? {
+              id: updated.id,
+              uid: updated.uid,
+              name: updated.name,
+              email: updated.email,
+              username: updated.username ?? null,
+              avatarUrl: updated.avatarUrl ?? '',
+              bio: updated.bio ?? '',
+              role: updated.role,
+              organization: updated.organization,
+              location: updated.location,
+              provinceId: null,
+              regencyId: null,
+              districtId: null,
+              villageId: null,
+              contactPhone: updated.contactPhone,
+              notificationPrefs: updated.notificationPrefs,
+              appPrefs: updated.appPrefs,
+              lastLoginAt: updated.lastLoginAt ? new Date(updated.lastLoginAt).toISOString() : null,
+              isActive: updated.isActive,
+              isAdmin: false,
+              emailVerified: Boolean(updated.emailVerified),
+              isDemo: false,
+              demoPersona: null,
+            }
+          : undefined,
+      });
+    } catch (err) {
+      console.error('[locations/my-location DELETE] error:', err);
+      res.status(500).json({ error: 'Gagal menghapus lokasi tersimpan.' });
+    }
+  });
+
   // 8. Processing & Recycling Services Directory (REAL verified entries only for public!)
   router.get('/services/directory', async (req: Request, res: Response) => {
     try {
@@ -782,12 +890,8 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
       const conds = [eq(serviceLocations.isActive, true)];
       if (verificationStatus === 'pending_verification' || verificationStatus === 'all' || verificationStatus === 'rejected') {
         const authUser = await resolveAuthUser(req);
-        if (authUser?.isAdmin) {
-          if (verificationStatus !== 'all') {
-            conds.push(eq(serviceLocations.verificationStatus, verificationStatus));
-          }
-        } else if (authUser && verificationStatus === 'pending_verification') {
-          // Authenticated non-admin sees only their OWN submitted proposals awaiting review
+        if (authUser && verificationStatus === 'pending_verification') {
+          // Authenticated user sees only their OWN submitted proposals awaiting review
           conds.push(eq(serviceLocations.verificationStatus, 'pending_verification'));
           conds.push(eq(serviceLocations.submittedByUserId, authUser.id));
         } else if (authUser && verificationStatus === 'all') {
@@ -863,7 +967,7 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
         })),
         total: rows.length,
         dataNotice:
-          'Direktori ini hanya memuat fasilitas/jasa nyata yang telah diverifikasi admin. Belum ada data mitra fiktif yang dimasukkan.',
+          'Direktori ini hanya memuat fasilitas/jasa nyata yang telah diverifikasi tim pengelola SECOND LIFE. Belum ada data mitra fiktif yang dimasukkan.',
       });
     } catch (err) {
       console.error('[services/directory GET] error:', err);
@@ -996,18 +1100,16 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
           sourceNote: parsed.data.sourceNote,
           latitude: parsed.data.latitude ?? null,
           longitude: parsed.data.longitude ?? null,
-          verificationStatus: authUser.isAdmin ? 'verified' : 'pending_verification',
+          verificationStatus: 'pending_verification',
           submittedByUserId: authUser.id,
-          verifiedByUserId: authUser.isAdmin ? authUser.id : null,
+          verifiedByUserId: null,
           isActive: true,
         })
         .returning();
 
       res.status(201).json({
         service: created,
-        message: authUser.isAdmin
-          ? 'Lokasi fasilitas berhasil ditambahkan dan terverifikasi.'
-          : 'Usulan lokasi fasilitas berhasil dikirim dan menunggu verifikasi admin sebelum tampil publik.',
+        message: 'Usulan lokasi fasilitas berhasil dikirim dan menunggu peninjauan tim pengelola sebelum tampil publik.',
       });
     } catch (err) {
       console.error('[services/directory POST] error:', err);
@@ -1018,29 +1120,6 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
         error: isValidation ? raw : 'Gagal menyimpan usulan lokasi fasilitas.',
       });
     }
-  });
-
-  router.patch('/services/directory/:id/verify', async (req: Request, res: Response) => {
-    const authUser = await resolveAuthUser(req);
-    if (!authUser?.isAdmin) {
-      return res.status(403).json({ error: 'Hanya admin yang dapat memverifikasi lokasi fasilitas.' });
-    }
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'ID tidak valid.' });
-    const status = req.body?.status === 'verified' ? 'verified' : req.body?.status === 'rejected' ? 'rejected' : null;
-    if (!status) return res.status(400).json({ error: 'Status verifikasi tidak valid.' });
-
-    const [updated] = await db
-      .update(serviceLocations)
-      .set({
-        verificationStatus: status,
-        verifiedByUserId: authUser.id,
-        updatedAt: new Date(),
-      })
-      .where(eq(serviceLocations.id, id))
-      .returning();
-    if (!updated) return res.status(404).json({ error: 'Data fasilitas tidak ditemukan.' });
-    res.json({ service: updated });
   });
 
   // 10. Public Explore Ecosystem Stats (strictly real DB, separated lifecycle statuses, zero PII)

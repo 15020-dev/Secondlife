@@ -119,13 +119,24 @@ export interface AgentRequestStatusItem {
   updatedAt: string;
 }
 
+export interface AgentPendingConfirmationOwner {
+  materialId?: number;
+  materialName?: string;
+  ownerName: string;
+  quantity: number;
+  unit: string;
+}
+
 export interface AgentPendingConfirmation {
   actionId: string;
-  actionType: 'create_request' | 'create_inquiry';
+  actionType: 'create_request' | 'create_inquiry' | 'update_listing';
   title: string;
   summary: string;
   materialId?: number;
   materialName?: string;
+  ownerName?: string;
+  owners?: AgentPendingConfirmationOwner[];
+  proposedStatus?: string;
   requiredMaterial: string;
   category: string;
   materialType: string;
@@ -1249,15 +1260,23 @@ export async function executeApprovedAgentAction(params: {
 
   if (action.actionType === 'create_inquiry' && action.materialId) {
     const [mat] = await db
-      .select({ id: materials.id, name: materials.name, quantity: materials.quantity, unit: materials.unit })
+      .select({
+        id: materials.id,
+        ownerId: materials.ownerId,
+        name: materials.name,
+        quantity: materials.quantity,
+        unit: materials.unit,
+        availabilityStatus: materials.availabilityStatus,
+        isDraft: materials.isDraft,
+      })
       .from(materials)
       .where(and(eq(materials.id, action.materialId), eq(materials.isDemo, user.isDemo)))
       .limit(1);
 
-    if (!mat) {
+    if (!mat || mat.isDraft || mat.availabilityStatus !== 'available') {
       return {
         ok: false,
-        reply: 'Maaf, barang itu sepertinya sudah tidak ada atau sudah diambil. Coba cari pilihan lain, ya.',
+        reply: 'Maaf, barang itu sepertinya sudah tidak tersedia atau masih berupa draf. Tidak ada permintaan yang dikirim.',
         executedSteps: [
           {
             stepNumber: 1,
@@ -1265,6 +1284,23 @@ export async function executeApprovedAgentAction(params: {
             toolName: 'get_listing_details',
             status: 'warning',
             detail: 'Barang sudah tidak tersedia di daftar saat ini.',
+            durationMs: Date.now() - tStart,
+          },
+        ],
+      };
+    }
+
+    if (mat.ownerId === user.id) {
+      return {
+        ok: false,
+        reply: 'Kamu tidak bisa mengirim permintaan untuk listing milikmu sendiri.',
+        executedSteps: [
+          {
+            stepNumber: 1,
+            label: 'Memeriksa kepemilikan barang',
+            toolName: 'get_listing_details',
+            status: 'warning',
+            detail: 'Ditolak karena barang milik akun sendiri.',
             durationMs: Date.now() - tStart,
           },
         ],
@@ -1566,9 +1602,10 @@ export async function runRuleBasedAgent(params: {
           actionId: `inq-${crypto.randomUUID()}`,
           actionType: 'create_inquiry',
           title: 'Ajukan Permintaan Barang Ini?',
-          summary: `Kirim permintaan untuk "${detail.name}" di ${detail.locationLabel}.`,
+          summary: `Usulan kirim permintaan untuk "${detail.name}" milik ${detail.ownerOrg || detail.ownerName} di ${detail.locationLabel}. Belum dikirim sebelum kamu menekan Setuju.`,
           materialId: detail.id,
           materialName: detail.name,
+          ownerName: detail.ownerOrg || detail.ownerName,
           requiredMaterial: detail.name,
           category: detail.category,
           materialType: detail.materialType,
@@ -1901,7 +1938,7 @@ export async function runRuleBasedAgent(params: {
     return {
       sessionId,
       intent,
-      reply: 'Aku sudah siapkan ringkasan permintaanmu. Coba cek dulu di bawah — tekan Lanjutkan kalau sudah sesuai, Ubah kalau mau disesuaikan, atau Batalkan.',
+      reply: 'Aku sudah siapkan usulan rencana permintaanmu (BELUM disimpan). Cek dulu rinciannya di bawah — tekan Setuju untuk menyimpan atau Tolak untuk membatalkan.',
       state: nextState,
       executedSteps: steps,
       items: [],
@@ -2191,15 +2228,28 @@ export async function runRuleBasedAgent(params: {
           .map((i) => `${i.ownerName} (${formatWeight(i.quantity, i.unit)})`)
           .join(' + ')
       : '';
+    const ownerPlans = isMultiOwnerMatch
+      ? availability.availableItems.map((i) => ({
+          materialId: i.id,
+          materialName: i.name,
+          ownerName: i.ownerOrg || i.ownerName,
+          quantity: i.quantity,
+          unit: i.unit,
+        }))
+      : undefined;
     pendingConfirmation = {
       actionId: `req-suggest-${crypto.randomUUID()}`,
       actionType: 'create_request',
       title: isMultiOwnerMatch
-        ? 'Setujui rencana gabungan stok dari beberapa pemilik?'
-        : 'Mau simpan sebagai permintaan kebutuhan?',
+        ? 'Usulan gabungan stok dari beberapa pemilik'
+        : 'Usulan simpan sebagai permintaan kebutuhan',
       summary: isMultiOwnerMatch
-        ? `${ownerSummary}. Catat kebutuhan ${itemPhrase} (${formatWeight(effectiveQty, effectiveUnit || 'kg')}) di ${formatLocationLabel(resolvedConfirmLocation)} agar setiap pemilik dapat mengonfirmasi alokasinya.`
-        : `Catat kebutuhan ${itemPhrase} (${formatWeight(effectiveQty, effectiveUnit || 'kg')}) di ${formatLocationLabel(resolvedConfirmLocation)} agar mudah dicocokkan nanti.`,
+        ? `${ownerSummary}. Usulan catat kebutuhan ${itemPhrase} (${formatWeight(effectiveQty, effectiveUnit || 'kg')}) di ${formatLocationLabel(resolvedConfirmLocation)}. Belum ada data yang diubah sebelum kamu menekan Setuju.`
+        : `Usulan catat kebutuhan ${itemPhrase} (${formatWeight(effectiveQty, effectiveUnit || 'kg')}) di ${formatLocationLabel(resolvedConfirmLocation)}. Belum ada data yang diubah sebelum kamu menekan Setuju.`,
+      ownerName: isMultiOwnerMatch
+        ? `${availability.availableItems.length} pemilik`
+        : params.user.name,
+      owners: ownerPlans,
       requiredMaterial: `Kebutuhan ${itemPhrase}`,
       category: effectiveSynonym?.categoryHint || 'Tekstil',
       materialType: effectiveSynonym?.materialTypeHint || 'Belum Diketahui',
@@ -2207,8 +2257,8 @@ export async function runRuleBasedAgent(params: {
       unit: effectiveUnit || 'kg',
       location: resolvedConfirmLocation,
       notes: isMultiOwnerMatch
-        ? `Rencana gabungan lintas pemilik (read-only sampai disetujui): ${ownerSummary}.`
-        : 'Disimpan lewat SECOND LIFE Agent menunggu persetujuan pengguna.',
+        ? `Rencana gabungan lintas pemilik (menunggu persetujuan sebelum disimpan): ${ownerSummary}.`
+        : 'Usulan permintaan lewat SECOND LIFE Agent (belum disimpan sampai disetujui).',
     };
     nextState.pendingConfirmation = pendingConfirmation;
   }

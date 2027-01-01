@@ -88,7 +88,8 @@ function isFirebaseCredentialError(err: unknown): boolean {
     err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
   return (
     code === 'app/invalid-credential' ||
-    /Could not load the default credentials|Unable to detect a Project Id|credential|ENOENT/i.test(
+    code === 'auth/internal-error' ||
+    /Could not load the default credentials|Unable to detect a Project Id|credential|ENOENT|identitytoolkit\.googleapis\.com|PERMISSION_DENIED|insufficient authentication scopes/i.test(
       msg,
     )
   );
@@ -345,7 +346,7 @@ async function main() {
 
   if (!prov || !reg) {
     console.warn(
-      '[seed:judge] Peringatan: Kode wilayah 64 / 64.72 (Kota Samarinda) belum ada di tabel provinces/regencies. Jalankan npx tsx src/db/seedKalimantan.ts terlebih dahulu agar label wilayah lengkap.',
+      '[seed:judge] Peringatan: Kode wilayah 64 / 64.72 (Kota Samarinda) belum ada di tabel provinces/regencies. Jalankan npx tsx src/db/seedIndonesia.ts terlebih dahulu agar label wilayah lengkap.',
     );
   }
 
@@ -381,12 +382,13 @@ async function main() {
         uid = await ensureFirebaseVerifiedUser(spec, email, password);
       } catch (err) {
         if (isFirebaseCredentialError(err)) {
+          const rawMsg = err instanceof Error ? err.message : String(err);
           console.error(
-            '\n[seed:judge] Kredensial Firebase Admin SDK belum tersedia di environment ini.\n' +
-              '  Solusi:\n' +
-              '  - Atur GOOGLE_APPLICATION_CREDENTIALS mengarah ke service account JSON Firebase (jangan di-commit), lalu jalankan ulang npm run seed:judge.\n' +
-              '  - Atau buat & verifikasi ketiga akun secara manual di Firebase Console → Authentication → Users, lalu set DEMO_SEED_DB_ONLY=1 untuk mengisi data PostgreSQL saja.\n' +
-              '    (Saat user login pertama kali via Firebase, pastikan UID/email disinkronkan oleh backend /api/me.)\n',
+            `\n[seed:judge] Gagal mengakses Firebase Admin Auth: ${rawMsg}\n` +
+              '  Penyebab umum: service account runtime belum memiliki peran IAM roles/firebaseauth.admin pada proyek Firebase target, atau Identity Toolkit API belum aktif pada proyek runtime.\n' +
+              '  Solusi aman (tanpa menyimpan service account key di repo):\n' +
+              '  1. Jika Anda pemilik proyek Firebase standar (bukan Starter Tier): beri peran IAM roles/firebaseauth.admin pada service account runtime, lalu jalankan ulang npm run seed:judge.\n' +
+              '  2. Atau buat ketiga akun di Firebase Console → Authentication → Users, verifikasi emailnya, lalu jalankan DEMO_SEED_DB_ONLY=1 npm run seed:judge (dengan DEMO_OWNER_UID, DEMO_OWNER2_UID, DEMO_UMKM_UID opsional — saat login pertama dengan email terverifikasi, backend akan menautkan UID otomatis).\n',
           );
           process.exitCode = 1;
           return;

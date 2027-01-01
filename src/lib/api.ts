@@ -44,6 +44,7 @@ export interface AppPreferences {
   preferredProvinceId?: string;
   preferredRegencyId?: string;
   preferredDistrictId?: string;
+  autoLocationEnabled?: boolean;
   profilePrivacy: 'public' | 'community' | 'private';
   accessibility?: AccessibilityPreferences;
 }
@@ -900,13 +901,24 @@ export interface AgentRequestStatusItem {
   updatedAt: string;
 }
 
+export interface AgentPendingConfirmationOwner {
+  materialId?: number;
+  materialName?: string;
+  ownerName: string;
+  quantity: number;
+  unit: string;
+}
+
 export interface AgentPendingConfirmation {
   actionId: string;
-  actionType: 'create_request' | 'create_inquiry';
+  actionType: 'create_request' | 'create_inquiry' | 'update_listing';
   title: string;
   summary: string;
   materialId?: number;
   materialName?: string;
+  ownerName?: string;
+  owners?: AgentPendingConfirmationOwner[];
+  proposedStatus?: string;
   requiredMaterial: string;
   category: string;
   materialType: string;
@@ -924,6 +936,7 @@ export interface AgentProviderStatus {
   isLlmActive: boolean;
   isVisionConfigured: boolean;
   fallbackReason?: 'no_api_key' | 'llm_error' | null;
+  fallbackError?: string | null;
   disclaimer: string;
 }
 
@@ -1142,6 +1155,72 @@ export async function deleteMyPrivateCoordinates(
   });
 }
 
+export interface ReverseGeocodeResult {
+  provinceId: string;
+  provinceName: string;
+  regencyId: string;
+  regencyName: string;
+  districtId: string;
+  districtName: string;
+  publicLabel: string;
+  matchSource: 'nominatim' | 'nearest_centroid';
+}
+
+export async function reverseGeocodeLocation(
+  latitude: number,
+  longitude: number,
+  signal?: AbortSignal,
+): Promise<ReverseGeocodeResult> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 12_000);
+  const onAbort = () => controller.abort();
+  signal?.addEventListener('abort', onAbort);
+  try {
+    const res = await fetch(resolveApiUrl('/api/locations/reverse-geocode'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ latitude, longitude }),
+      signal: controller.signal,
+    });
+    const data = (await res.json().catch(() => ({}))) as Partial<ReverseGeocodeResult> & {
+      error?: string;
+    };
+    if (!res.ok || !data.provinceId || !data.regencyId) {
+      throw new Error(
+        data.error || 'Gagal mengenali provinsi, kabupaten/kota, dan kecamatan dari koordinat.',
+      );
+    }
+    return {
+      provinceId: String(data.provinceId),
+      provinceName: String(data.provinceName || ''),
+      regencyId: String(data.regencyId),
+      regencyName: String(data.regencyName || ''),
+      districtId: String(data.districtId || ''),
+      districtName: String(data.districtName || ''),
+      publicLabel: String(data.publicLabel || ''),
+      matchSource: data.matchSource === 'nominatim' ? 'nominatim' : 'nearest_centroid',
+    };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Deteksi wilayah otomatis melewati batas waktu. Silakan pilih manual.');
+    }
+    throw err instanceof Error
+      ? err
+      : new Error('Deteksi wilayah otomatis gagal. Silakan pilih manual.');
+  } finally {
+    window.clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+export async function clearMySavedLocation(
+  session: SessionConfig,
+): Promise<{ cleared: boolean; user?: ApiUser }> {
+  return apiRequest(session, '/api/locations/my-location', {
+    method: 'DELETE',
+  });
+}
+
 export async function confirmItemUtilization(
   session: SessionConfig,
   requestId: number,
@@ -1166,6 +1245,7 @@ export async function sendAgentMessage(
     method: 'POST',
     body: payload,
     signal,
+    timeoutMs: 90_000,
   });
 }
 

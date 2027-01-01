@@ -41,7 +41,6 @@ const ROUTE_TO_TARGET: Record<string, AppRouteTarget> = {
   '/activity': { tab: 'activity' },
   '/map': { tab: 'map' },
   '/supplier': { tab: 'supplier' },
-  '/admin': { tab: 'admin' },
   '/about': { tab: 'about' },
   '/faq': { tab: 'faq' },
 };
@@ -149,8 +148,6 @@ export function getPathForTab(tab: NavTab, group?: ListingGroup): string {
       return '/map';
     case 'supplier':
       return '/supplier';
-    case 'admin':
-      return '/admin';
     case 'about':
       return '/about';
     case 'faq':

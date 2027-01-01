@@ -9,6 +9,7 @@ export interface AgentProviderStatus {
   isLlmActive: boolean;
   isVisionConfigured: boolean;
   fallbackReason?: AgentFallbackReason;
+  fallbackError?: string | null;
   disclaimer: string;
 }
 
@@ -78,7 +79,11 @@ function sleep(ms: number): Promise<void> {
 async function runSerialized<T>(
   fn: () => Promise<T>,
   maxQueueWaitMs?: number,
+  externalSignal?: AbortSignal,
 ): Promise<T> {
+  if (externalSignal?.aborted) {
+    throw new Error('TIMEOUT: Batas total waktu agen tercapai sebelum permintaan dikirim ke LLM.');
+  }
   const enqueuedAt = Date.now();
   const prev = deepSeekQueue;
   let release!: () => void;
@@ -87,6 +92,10 @@ async function runSerialized<T>(
   });
 
   await prev;
+  if (externalSignal?.aborted) {
+    release();
+    throw new Error('TIMEOUT: Batas total waktu agen tercapai saat menunggu antrean layanan AI.');
+  }
   const waitedMs = Date.now() - enqueuedAt;
   if (typeof maxQueueWaitMs === 'number' && maxQueueWaitMs > 0 && waitedMs >= maxQueueWaitMs) {
     release();
@@ -97,6 +106,10 @@ async function runSerialized<T>(
   const elapsed = Date.now() - lastDeepSeekFinishedAt;
   if (lastDeepSeekFinishedAt > 0 && elapsed < MIN_GAP_MS) {
     await sleep(MIN_GAP_MS - elapsed);
+  }
+  if (externalSignal?.aborted) {
+    release();
+    throw new Error('TIMEOUT: Batas total waktu agen tercapai sebelum permintaan dikirim ke LLM.');
   }
   try {
     return await fn();
@@ -136,10 +149,12 @@ export async function callDeepSeekChat(params: {
   }>;
   temperature?: number;
   responseFormatJson?: boolean;
+  maxTokens?: number;
   timeoutMs?: number;
   maxRetries?: number;
   maxQueueWaitMs?: number;
   modelOverride?: string;
+  signal?: AbortSignal;
 }): Promise<DeepSeekChatResult> {
   const cfg = getDeepSeekConfig();
   if (!cfg) {
@@ -163,6 +178,9 @@ export async function callDeepSeekChat(params: {
   if (!model.toLowerCase().includes('reasoner') && typeof params.temperature === 'number') {
     body['temperature'] = params.temperature;
   }
+  if (typeof params.maxTokens === 'number' && params.maxTokens > 0) {
+    body['max_tokens'] = Math.round(params.maxTokens);
+  }
   if (params.tools && params.tools.length > 0) {
     body['tools'] = params.tools;
   }
@@ -174,7 +192,16 @@ export async function callDeepSeekChat(params: {
     let lastError: Error | null = null;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      if (params.signal?.aborted) {
+        throw new Error(
+          `TIMEOUT: Batas total waktu agen tercapai sebelum menerima balasan AI.`,
+        );
+      }
       const controller = new AbortController();
+      const onExternalAbort = () => controller.abort();
+      if (params.signal) {
+        params.signal.addEventListener('abort', onExternalAbort, { once: true });
+      }
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
@@ -187,7 +214,7 @@ export async function callDeepSeekChat(params: {
           signal: controller.signal,
         });
 
-        if (res.status === 429 && attempt < maxRetries) {
+        if (res.status === 429 && attempt < maxRetries && !params.signal?.aborted) {
           const retryAfterRaw = res.headers.get('retry-after');
           const retryAfterSec = retryAfterRaw ? Number(retryAfterRaw) : NaN;
           const waitMs =
@@ -227,6 +254,12 @@ export async function callDeepSeekChat(params: {
         };
       } catch (err) {
         const rawErr = err instanceof Error ? err : new Error(String(err));
+        if (params.signal?.aborted) {
+          lastError = new Error(
+            `TIMEOUT: Batas total waktu agen tercapai sebelum menerima balasan AI.`,
+          );
+          throw lastError;
+        }
         if (rawErr.name === 'AbortError' || controller.signal.aborted) {
           lastError = new Error(
             `TIMEOUT: Layanan analisis melebihi batas waktu ${Math.round(timeoutMs / 1000)} detik.`,
@@ -240,15 +273,28 @@ export async function callDeepSeekChat(params: {
         await sleep(1_200 * (attempt + 1));
       } finally {
         clearTimeout(timer);
+        if (params.signal) {
+          params.signal.removeEventListener('abort', onExternalAbort);
+        }
       }
     }
 
     throw lastError || new Error('Layanan SECOND LIFE AI sedang sibuk. Silakan coba lagi sebentar.');
-  }, params.maxQueueWaitMs);
+  }, params.maxQueueWaitMs, params.signal);
+}
+
+function sanitizeLlmError(raw?: string | null): string | null {
+  if (!raw) return null;
+  const cleaned = raw
+    .replace(/Bearer\s+[A-Za-z0-9._\-]+/gi, 'Bearer [REDACTED]')
+    .replace(/(sk-|AIza|key=)[A-Za-z0-9._\-]+/gi, '[REDACTED]')
+    .trim();
+  return cleaned ? cleaned.slice(0, 260) : null;
 }
 
 export function buildFallbackProviderStatus(
   reason: 'no_api_key' | 'llm_error',
+  rawError?: string | null,
 ): AgentProviderStatus {
   if (reason === 'llm_error') {
     return {
@@ -259,6 +305,7 @@ export function buildFallbackProviderStatus(
       isLlmActive: false,
       isVisionConfigured: false,
       fallbackReason: 'llm_error',
+      fallbackError: sanitizeLlmError(rawError),
       disclaimer:
         'Panggilan ke LLM gagal atau sedang tidak tersedia, sehingga jawaban ini disusun oleh mode aturan lokal. Setiap perubahan data tetap menunggu persetujuanmu.',
     };
@@ -271,6 +318,7 @@ export function buildFallbackProviderStatus(
     isLlmActive: false,
     isVisionConfigured: false,
     fallbackReason: 'no_api_key',
+    fallbackError: null,
     disclaimer:
       'API key LLM belum dikonfigurasi pada server, sehingga jawaban ini disusun oleh mode aturan lokal (bukan tool calling LLM). Setiap perubahan data tetap menunggu persetujuanmu.',
   };

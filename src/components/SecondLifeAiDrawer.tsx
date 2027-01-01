@@ -14,13 +14,16 @@ import {
   X,
 } from 'lucide-react';
 import {
+  confirmAgentAction,
   fetchPublic,
   sendAgentMessage,
   type AgentItemResult,
+  type AgentPendingConfirmation,
   type ApiUser,
   type MaterialRecord,
   type SessionConfig,
 } from '../lib/api.ts';
+import { ConfirmationCard } from './dashboard/RescueAgentView.tsx';
 import {
   formatLocationLabel,
   formatPrice,
@@ -70,6 +73,8 @@ interface DrawerMessage {
   items?: Array<PublicAgentItem | AgentItemResult>;
   compatibilityMatches?: CompatibilityMatchResult[];
   multiSupplierSuggestion?: MultiSupplierSuggestion | null;
+  pendingConfirmation?: AgentPendingConfirmation | null;
+  confirmationStatus?: 'pending' | 'approved' | 'cancelled';
   actions?: AgentActionLink[];
   followUps?: string[];
   isError?: boolean;
@@ -160,6 +165,7 @@ export function SecondLifeAiDrawer({
   const [messages, setMessages] = useState<DrawerMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [confirmingMsgId, setConfirmingMsgId] = useState<string | null>(null);
   const [processingIdx, setProcessingIdx] = useState(0);
   const [agentSessionId, setAgentSessionId] = useState(
     () => `sl-quick-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -261,8 +267,10 @@ export function SecondLifeAiDrawer({
             items: res.items ?? [],
             compatibilityMatches: res.compatibilityMatches ?? [],
             multiSupplierSuggestion: res.multiSupplierSuggestion ?? null,
+            pendingConfirmation: res.pendingConfirmation ?? null,
+            confirmationStatus: res.pendingConfirmation ? 'pending' : undefined,
             actions: res.pendingConfirmation
-              ? [{ label: 'Tinjau & Konfirmasi di Ruang Kerja', target: 'agent_full' }]
+              ? [{ label: 'Buka Ruang Kerja Agen', target: 'agent_full' }]
               : [
                   ...(res.compatibilityMatches && res.compatibilityMatches.length > 0
                     ? [{ label: 'Buka Find Your Material Match', target: 'compatibility' as const }]
@@ -344,10 +352,66 @@ export function SecondLifeAiDrawer({
     onConsumePreset?.();
   }, [open, presetPrompt, onConsumePreset, sendMessage]);
 
+  const handleDrawerConfirmDecision = useCallback(
+    async (msgId: string, action: AgentPendingConfirmation, confirmed: boolean) => {
+      if (!session || confirmingMsgId) return;
+      setConfirmingMsgId(msgId);
+      try {
+        const res = await confirmAgentAction(session, {
+          sessionId: agentSessionId,
+          confirmed,
+          actionId: action.actionId,
+          overrides: {
+            quantity: action.quantity,
+            location: action.location,
+            notes: action.notes,
+          },
+        });
+        const wasApproved = confirmed && res.ok && !res.cancelled;
+        setMessages((prev) => [
+          ...prev.map((m) =>
+            m.id === msgId
+              ? {
+                  ...m,
+                  confirmationStatus: wasApproved
+                    ? ('approved' as const)
+                    : ('cancelled' as const),
+                }
+              : m,
+          ),
+          {
+            id: `a-dec-${Date.now()}`,
+            role: 'assistant',
+            text: res.reply,
+            timestamp: new Date().toISOString(),
+          },
+        ]);
+      } catch (err) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `e-dec-${Date.now()}`,
+            role: 'assistant',
+            text:
+              err instanceof Error
+                ? err.message
+                : 'Belum bisa memproses keputusan persetujuan saat ini.',
+            timestamp: new Date().toISOString(),
+            isError: true,
+          },
+        ]);
+      } finally {
+        setConfirmingMsgId(null);
+      }
+    },
+    [agentSessionId, confirmingMsgId, session],
+  );
+
   const handleReset = () => {
     requestAbortRef.current?.abort();
     requestAbortRef.current = null;
     setSending(false);
+    setConfirmingMsgId(null);
     setMessages([]);
     setInput('');
     sentPresetRef.current = null;
@@ -703,6 +767,23 @@ export function SecondLifeAiDrawer({
                             </button>
                           );
                         })}
+                      </div>
+                    )}
+
+                    {/* Human-in-the-loop Approval Card */}
+                    {msg.pendingConfirmation && session && (
+                      <div className="w-full max-w-[96%]">
+                        <ConfirmationCard
+                          confirmation={msg.pendingConfirmation}
+                          status={msg.confirmationStatus || 'pending'}
+                          busy={confirmingMsgId === msg.id}
+                          onConfirm={(edited) =>
+                            handleDrawerConfirmDecision(msg.id, edited, true)
+                          }
+                          onCancel={(edited) =>
+                            handleDrawerConfirmDecision(msg.id, edited, false)
+                          }
+                        />
                       </div>
                     )}
 

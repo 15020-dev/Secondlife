@@ -13,7 +13,7 @@ Sisa kain dari UMKM tenun dan kerajinan sering tidak termanfaatkan karena pemili
 
 ## 2. Solusi: SECOND LIFE
 
-SECOND LIFE memadukan katalog publik terbuka (**Home**, **Explore Opportunities**, dan **FAQ** tanpa login) dengan workspace terautentikasi untuk pemilik kain, UMKM penerima, mitra jasa pendukung, dan admin:
+SECOND LIFE memadukan katalog publik terbuka (**Home**, **Explore Opportunities**, dan **FAQ** tanpa login) dengan workspace terautentikasi untuk pemilik kain, UMKM penerima, dan pengusul mitra jasa pendukung:
 
 - **Antarmuka *scrapbook* responsif** untuk desktop, tablet, dan smartphone.
 - **Pencatatan nyata berbasis Cloud SQL PostgreSQL** untuk material (termasuk *draft*), kebutuhan UMKM (CRUD lengkap), rencana matching, persetujuan, riwayat status, konfirmasi penerimaan & pemanfaatan terpisah, serta direktori mitra jasa.
@@ -25,10 +25,10 @@ SECOND LIFE memadukan katalog publik terbuka (**Home**, **Explore Opportunities*
 
 ```mermaid
 flowchart LR
-    U[Pengguna / Juri / Admin] -->|HTTPS| API[Express API Server]
+    U[Pengguna / Juri] -->|HTTPS| API[Express API Server]
     API --> PUB[Endpoint Publik: Home, Explore, Stats, Map]
-    API --> AUTH[Firebase Auth Middleware + RBAC]
-    AUTH --> ROUTES[REST APIs: Material, Needs CRUD, Tracking, Admin]
+    API --> AUTH[Firebase Auth Middleware]
+    AUTH --> ROUTES[REST APIs: Material, Needs CRUD, Tracking]
     AUTH --> ORCH[AI Rescue Agent Orchestrator]
     ORCH --> ADAPTER[DeepSeek / OpenAI-Compatible Adapter + Queue]
     ADAPTER -->|Fallback Jujur| LOCAL[rule-based-local]
@@ -44,8 +44,8 @@ flowchart LR
 
 ## 4. Keamanan & Perlindungan Data
 
-- Autentikasi Firebase ID token diverifikasi di backend (`src/middleware/auth.ts`) dengan RBAC admin (`ADMIN_EMAILS`/flag `isAdmin`).
-- Route privat, AI Agent, dan admin mengembalikan `401`/`403` tanpa token/peran sah.
+- Autentikasi Firebase ID token diverifikasi di backend (`src/middleware/auth.ts`).
+- Route privat dan AI Agent mengembalikan `401`/`403` tanpa token sah.
 - Header keamanan HTTP dasar aktif: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, dan `Permissions-Policy: camera=(), microphone=(), geolocation=(self)`.
 - Data pribadi pengguna (email, nomor HP, alamat privat) tidak pernah dikembalikan pada endpoint publik (`/api/public/needs`, `/api/public/catalog`, `/api/public/explore-stats`).
 - Data simulasi (`is_demo = true`) dipisahkan ketat dari data nyata (`is_demo = false`), dan *draft* (`is_draft = true`) tidak pernah muncul di katalog maupun metrik publik.

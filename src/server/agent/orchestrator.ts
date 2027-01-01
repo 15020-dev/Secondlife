@@ -22,6 +22,7 @@ import {
   type AgentProviderStatus,
 } from './adapter.ts';
 import {
+  isSimpleGreeting,
   runRescueAgentLoop,
   type AgentStreamEvent,
 } from '../agentTools.ts';
@@ -89,6 +90,17 @@ function buildPlanFromResponse(
   return plan;
 }
 
+export const AGENT_TOTAL_TIMEOUT_MS = 75_000;
+
+export class AgentTimeoutError extends Error {
+  constructor(
+    message = 'Agen melewati batas waktu total 75 detik sebelum selesai memproses permintaan. Silakan coba lagi atau persingkat pesanmu.',
+  ) {
+    super(message);
+    this.name = 'AgentTimeoutError';
+  }
+}
+
 export async function runOrchestratedAgent(params: {
   user: AppUser;
   message: string;
@@ -99,103 +111,160 @@ export async function runOrchestratedAgent(params: {
 }): Promise<OrchestratedAgentResponse> {
   const emit = params.onEvent ?? (() => undefined);
   const initialStatus = getAgentProviderStatus();
+  const deadlineAt = Date.now() + AGENT_TOTAL_TIMEOUT_MS;
+  const abortController = new AbortController();
+  const totalTimer = setTimeout(() => abortController.abort(), AGENT_TOTAL_TIMEOUT_MS);
+
   let fallbackReason: 'no_api_key' | 'llm_error' = 'no_api_key';
+  let fallbackError: string | null = null;
 
-  // 1. Jalur Utama: LLM Tool Calling via runRescueAgentLoop
-  if (getDeepSeekConfig() && initialStatus.isLlmActive) {
-    try {
-      emit({
-        type: 'provider_status',
-        data: { ...initialStatus },
-      });
+  try {
+    // 1. Jalur Utama: LLM Tool Calling via runRescueAgentLoop
+    if (getDeepSeekConfig() && initialStatus.isLlmActive) {
+      try {
+        emit({
+          type: 'provider_status',
+          data: { ...initialStatus },
+        });
 
-      const loopResult = await runRescueAgentLoop({
-        user: params.user,
-        isDemo: Boolean(params.user.isDemo),
-        goal: params.message,
-        sessionId: params.sessionId,
-        providerMode: initialStatus.mode,
-        requestId: params.requestId,
-        emit,
-      });
+        const loopResult = await runRescueAgentLoop({
+          user: params.user,
+          isDemo: Boolean(params.user.isDemo),
+          goal: params.message,
+          sessionId: params.sessionId,
+          providerMode: initialStatus.mode,
+          requestId: params.requestId,
+          deadlineAt,
+          signal: abortController.signal,
+          emit,
+        });
 
-      const hasApproval = Boolean(loopResult.pendingConfirmation || loopResult.createdProposalId);
-      const intent: AgentChatResponse['intent'] = loopResult.pendingConfirmation
-        ? 'create_request'
-        : loopResult.createdProposalId
+        const hasApproval = Boolean(loopResult.pendingConfirmation || loopResult.createdProposalId);
+        const intent: AgentChatResponse['intent'] = loopResult.pendingConfirmation
           ? 'create_request'
-          : 'search_item';
-      const plan = buildPlanFromResponse(intent, loopResult.executedSteps, hasApproval);
+          : loopResult.createdProposalId
+            ? 'create_request'
+            : 'search_item';
+        const plan = buildPlanFromResponse(intent, loopResult.executedSteps, hasApproval);
 
+        emit({ type: 'plan', data: { plan } });
+        emit({
+          type: 'message',
+          data: {
+            text: loopResult.finalText,
+            createdProposalId: loopResult.createdProposalId,
+            pendingConfirmation: loopResult.pendingConfirmation,
+            providerStatus: initialStatus,
+            usedLlm: true,
+          },
+        });
+        emit({
+          type: 'done',
+          data: {
+            sessionId: loopResult.sessionId,
+            createdProposalId: loopResult.createdProposalId,
+            approvalActionId: loopResult.pendingConfirmation?.actionId ?? null,
+            mode: initialStatus.mode,
+            usedLlm: true,
+          },
+        });
+
+        return {
+          sessionId: loopResult.sessionId,
+          intent,
+          reply: loopResult.finalText,
+          state: {
+            sessionId: loopResult.sessionId,
+            ...(params.clientState ?? {}),
+            pendingConfirmation: loopResult.pendingConfirmation,
+          },
+          executedSteps: loopResult.executedSteps,
+          items: loopResult.items,
+          alternatives: [],
+          recommendations: [],
+          requestStatuses: [],
+          pendingConfirmation: loopResult.pendingConfirmation,
+          followUpSuggestions: [],
+          providerStatus: initialStatus,
+          plan,
+          toolCallCount: loopResult.executedSteps.length,
+          approvalActionId: loopResult.pendingConfirmation?.actionId ?? null,
+          usedLlm: true,
+          createdProposalId: loopResult.createdProposalId,
+        };
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        if (
+          abortController.signal.aborted ||
+          Date.now() >= deadlineAt - 2_500 ||
+          /Batas total waktu agen/i.test(errMsg)
+        ) {
+          throw new AgentTimeoutError();
+        }
+        fallbackReason = 'llm_error';
+        fallbackError = errMsg;
+        console.warn(
+          'runRescueAgentLoop gagal, beralih ke mode aturan lokal:',
+          fallbackError,
+        );
+      }
+    }
+
+    if (abortController.signal.aborted || Date.now() >= deadlineAt - 2_000) {
+      throw new AgentTimeoutError();
+    }
+
+    // 2. Fallback Terbuka: Mode Aturan Lokal (tanpa API key atau saat LLM gagal)
+    const providerStatus = buildFallbackProviderStatus(fallbackReason, fallbackError);
+    emit({
+      type: 'provider_status',
+      data: { ...providerStatus },
+    });
+
+    const baseResult = await runRuleBasedAgent(params);
+    const loggedSteps = new Set<AgentExecutedStep>();
+
+    // Untuk sapaan sederhana, jangan menjalankan lookup DB/regional/kompatibilitas yang tidak perlu
+    if (!params.requestId && isSimpleGreeting(params.message)) {
+      const plan = buildPlanFromResponse(baseResult.intent, baseResult.executedSteps, false);
       emit({ type: 'plan', data: { plan } });
       emit({
         type: 'message',
         data: {
-          text: loopResult.finalText,
-          createdProposalId: loopResult.createdProposalId,
-          pendingConfirmation: loopResult.pendingConfirmation,
-          providerStatus: initialStatus,
-          usedLlm: true,
+          text: baseResult.reply,
+          pendingConfirmation: null,
+          providerStatus,
+          usedLlm: false,
         },
       });
       emit({
         type: 'done',
         data: {
-          sessionId: loopResult.sessionId,
-          createdProposalId: loopResult.createdProposalId,
-          approvalActionId: loopResult.pendingConfirmation?.actionId ?? null,
-          mode: initialStatus.mode,
-          usedLlm: true,
+          sessionId: baseResult.sessionId,
+          approvalActionId: null,
+          mode: providerStatus.mode,
+          fallbackReason,
+          usedLlm: false,
         },
       });
-
       return {
-        sessionId: loopResult.sessionId,
-        intent,
-        reply: loopResult.finalText,
-        state: {
-          sessionId: loopResult.sessionId,
-          ...(params.clientState ?? {}),
-          pendingConfirmation: loopResult.pendingConfirmation,
-        },
-        executedSteps: loopResult.executedSteps,
-        items: loopResult.items,
-        alternatives: [],
-        recommendations: [],
-        requestStatuses: [],
-        pendingConfirmation: loopResult.pendingConfirmation,
-        followUpSuggestions: [],
-        providerStatus: initialStatus,
+        ...baseResult,
+        notice: providerStatus.disclaimer,
+        providerStatus,
         plan,
-        toolCallCount: loopResult.executedSteps.length,
-        approvalActionId: loopResult.pendingConfirmation?.actionId ?? null,
-        usedLlm: true,
-        createdProposalId: loopResult.createdProposalId,
+        toolCallCount: baseResult.executedSteps.length,
+        approvalActionId: null,
+        usedLlm: false,
+        compatibilityMatches: [],
+        multiSupplierSuggestion: null,
       };
-    } catch (err) {
-      fallbackReason = 'llm_error';
-      console.warn(
-        'runRescueAgentLoop gagal, beralih ke mode aturan lokal:',
-        err instanceof Error ? err.message : String(err),
-      );
     }
-  }
 
-  // 2. Fallback Terbuka: Mode Aturan Lokal (tanpa API key atau saat LLM gagal)
-  const providerStatus = buildFallbackProviderStatus(fallbackReason);
-  emit({
-    type: 'provider_status',
-    data: { ...providerStatus },
-  });
-
-  const baseResult = await runRuleBasedAgent(params);
-  const loggedSteps = new Set<AgentExecutedStep>();
-
-  let usedMatchTool = false;
-  if (
-    ['search_item', 'search_items', 'check_availability', 'create_request'].includes(baseResult.intent) &&
-    baseResult.state.keyword
-  ) {
+    let usedMatchTool = false;
+    if (
+      ['search_item', 'search_items', 'check_availability', 'create_request'].includes(baseResult.intent) &&
+      baseResult.state.keyword
+    ) {
     const start = Date.now();
     try {
       const matchRes = await match_materials({
@@ -496,7 +565,6 @@ export async function runOrchestratedAgent(params: {
   let approvalActionId: string | null = null;
   if (baseResult.pendingConfirmation) {
     const pending = baseResult.pendingConfirmation;
-    approvalActionId = pending.actionId;
     try {
       await db
         .insert(approvalRequests)
@@ -511,8 +579,11 @@ export async function runOrchestratedAgent(params: {
           status: 'pending',
         })
         .onConflictDoNothing({ target: approvalRequests.actionId });
+      approvalActionId = pending.actionId;
     } catch (err) {
       console.error('Gagal menyimpan permintaan persetujuan agen:', err);
+      baseResult.pendingConfirmation = null;
+      baseResult.reply += '\n\n(Catatan: Antrean persetujuan gagal disimpan ke database, jadi belum ada tombol persetujuan aktif.)';
     }
   }
 
@@ -706,18 +777,21 @@ export async function runOrchestratedAgent(params: {
     ? `${providerStatus.disclaimer} ${baseResult.notice}`
     : providerStatus.disclaimer;
 
-  return {
-    ...baseResult,
-    reply: finalReply,
-    notice: explicitNotice,
-    providerStatus,
-    plan,
-    toolCallCount: baseResult.executedSteps.length,
-    approvalActionId,
-    usedLlm: false,
-    compatibilityMatches: compatMatchesOut,
-    multiSupplierSuggestion: compatMultiOut,
-  };
+    return {
+      ...baseResult,
+      reply: finalReply,
+      notice: explicitNotice,
+      providerStatus,
+      plan,
+      toolCallCount: baseResult.executedSteps.length,
+      approvalActionId,
+      usedLlm: false,
+      compatibilityMatches: compatMatchesOut,
+      multiSupplierSuggestion: compatMultiOut,
+    };
+  } finally {
+    clearTimeout(totalTimer);
+  }
 }
 
 export async function queuePendingApprovalAction(params: {
@@ -811,7 +885,7 @@ export async function decideAgentApproval(params: {
     return {
       ok: true,
       cancelled: true,
-      reply: 'Oke, tindakan dibatalkan. Tidak ada data yang diubah atau dikirim.',
+      reply: 'Ditolak. Tidak ada data yang diubah atau dikirim.',
       executedSteps: [],
     };
   }
@@ -863,15 +937,21 @@ export async function decideAgentApproval(params: {
 
   const start = Date.now();
   const basePayload = claimed.payload as unknown as AgentPendingConfirmation & {
-    availabilityStatus?: 'available' | 'unavailable';
+    availabilityStatus?: 'available' | 'unavailable' | 'matched' | 'pending_approval';
     isDraft?: boolean;
   };
   const payload = {
     ...basePayload,
     actionId: claimed.actionId,
-    ...(params.overrides?.quantity !== undefined ? { quantity: params.overrides.quantity } : {}),
-    ...(params.overrides?.location !== undefined ? { location: params.overrides.location } : {}),
-    ...(params.overrides?.notes !== undefined ? { notes: params.overrides.notes } : {}),
+    ...(claimed.actionType !== 'update_listing' && params.overrides?.quantity !== undefined
+      ? { quantity: params.overrides.quantity }
+      : {}),
+    ...(claimed.actionType !== 'update_listing' && params.overrides?.location !== undefined
+      ? { location: params.overrides.location }
+      : {}),
+    ...(claimed.actionType !== 'update_listing' && params.overrides?.notes !== undefined
+      ? { notes: params.overrides.notes }
+      : {}),
   };
 
   let result: {
@@ -883,12 +963,17 @@ export async function decideAgentApproval(params: {
 
   try {
     if (claimed.actionType === 'update_listing' && payload.materialId) {
+      const targetStatus = (payload.proposedStatus || payload.availabilityStatus) as
+        | 'available'
+        | 'unavailable'
+        | 'matched'
+        | 'pending_approval'
+        | undefined;
       const upd = await update_listing_safe({
         user: params.user,
         materialId: payload.materialId,
-        availabilityStatus: payload.availabilityStatus,
+        availabilityStatus: targetStatus,
         isDraft: payload.isDraft,
-        quantity: payload.quantity,
       });
       result = {
         ok: upd.ok,
@@ -896,7 +981,7 @@ export async function decideAgentApproval(params: {
         executedSteps: [
           {
             stepNumber: 1,
-            label: 'Memperbarui listing setelah persetujuan pengguna',
+            label: 'Memperbarui status material setelah persetujuan pengguna',
             toolName: 'update_listing',
             status: upd.ok ? 'done' : 'warning',
             detail: upd.message,

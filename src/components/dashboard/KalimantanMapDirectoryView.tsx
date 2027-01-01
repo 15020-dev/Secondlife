@@ -427,7 +427,6 @@ export function KalimantanMapDirectoryView({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedMarker, setSelectedMarker] = useState<MapClusterMarker | ServiceMarker | null>(null);
   const [selectedFacility, setSelectedFacility] = useState<DirectoryEntry | null>(null);
-  const [verifyingId, setVerifyingId] = useState<number | null>(null);
   const loadAbortRef = useRef<AbortController | null>(null);
 
   // Private device location
@@ -878,7 +877,7 @@ export function KalimantanMapDirectoryView({
           sourceNote: formSource.trim(),
         },
       });
-      onNotify(res.message || 'Usulan fasilitas dikirim untuk verifikasi admin.', 'success');
+      onNotify(res.message || 'Usulan fasilitas dikirim untuk peninjauan tim pengelola.', 'success');
       setShowSubmitModal(false);
       setFormName('');
       setFormDescription('');
@@ -893,28 +892,6 @@ export function KalimantanMapDirectoryView({
       onNotify(err instanceof Error ? err.message : 'Gagal mengirim usulan fasilitas.', 'error');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleAdminVerify = async (id: number, status: 'verified' | 'rejected') => {
-    setVerifyingId(id);
-    try {
-      await apiRequest(session, `/api/services/directory/${id}/verify`, {
-        method: 'PATCH',
-        body: { status },
-      });
-      onNotify(
-        status === 'verified'
-          ? 'Fasilitas berhasil diverifikasi dan tampil di direktori publik.'
-          : 'Usulan fasilitas telah ditolak.',
-        'success',
-      );
-      setSelectedFacility(null);
-      loadData();
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal memperbarui status verifikasi.', 'error');
-    } finally {
-      setVerifyingId(null);
     }
   };
 
@@ -1898,13 +1875,8 @@ export function KalimantanMapDirectoryView({
                 className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-semibold text-[#172B25] focus:border-[#047857] focus:outline-none dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
               >
                 <option value="verified">Terverifikasi (Publik)</option>
-                <option value="pending_verification">
-                  {user.isAdmin ? 'Menunggu Verifikasi (Semua Usulan)' : 'Usulan Saya (Menunggu Review)'}
-                </option>
-                {user.isAdmin && <option value="rejected">Ditolak</option>}
-                <option value="all">
-                  {user.isAdmin ? 'Semua Status' : 'Terverifikasi + Usulan Saya'}
-                </option>
+                <option value="pending_verification">Usulan Saya (Menunggu Review)</option>
+                <option value="all">Terverifikasi + Usulan Saya</option>
               </select>
             </div>
           </div>
@@ -2180,26 +2152,6 @@ export function KalimantanMapDirectoryView({
                 </div>
               )}
 
-              {user.isAdmin && selectedFacility.verificationStatus === 'pending_verification' && (
-                <div className="flex flex-wrap gap-2 border-t border-[#064E3B]/10 pt-3 dark:border-[#A7F3D0]/12">
-                  <button
-                    type="button"
-                    disabled={verifyingId === selectedFacility.id}
-                    onClick={() => handleAdminVerify(selectedFacility.id, 'verified')}
-                    className="sl-btn-primary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D1FAE5] px-4 py-2 text-xs font-bold text-[#064E3B] dark:bg-[#047857] dark:text-white"
-                  >
-                    <CheckCircle2 className="h-4 w-4" /> Verifikasi &amp; Terbitkan
-                  </button>
-                  <button
-                    type="button"
-                    disabled={verifyingId === selectedFacility.id}
-                    onClick={() => handleAdminVerify(selectedFacility.id, 'rejected')}
-                    className="sl-btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#FDE8EC] px-4 py-2 text-xs font-bold text-[#A11D38] dark:bg-[#3A1620] dark:text-[#FDA4AF]"
-                  >
-                    <XCircle className="h-4 w-4" /> Tolak
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </div>
@@ -2225,7 +2177,7 @@ export function KalimantanMapDirectoryView({
                   Usulkan Fasilitas Pengolahan
                 </h2>
                 <p className="text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-                  Usulan akan ditinjau admin sebelum tampil publik di direktori.
+                  Usulan akan ditinjau tim pengelola SECOND LIFE sebelum tampil publik di direktori.
                 </p>
               </div>
               <button

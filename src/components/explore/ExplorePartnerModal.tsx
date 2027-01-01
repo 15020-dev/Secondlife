@@ -112,9 +112,7 @@ export function ExplorePartnerModal({
       setSourceNote('');
       onSubmitted(
         res.message ||
-          (user.isAdmin
-            ? 'Mitra jasa berhasil ditambahkan dan diverifikasi.'
-            : 'Usulan mitra berhasil dikirim dan menunggu verifikasi admin.'),
+          'Usulan mitra berhasil dikirim dan menunggu peninjauan tim pengelola SECOND LIFE.',
       );
       onClose();
     } catch (err) {
@@ -144,9 +142,7 @@ export function ExplorePartnerModal({
               Usulkan Mitra Jasa Pendukung
             </h2>
             <p className="mt-1 text-xs font-medium text-[#3F5951] dark:text-[#A7D3C5]">
-              {user.isAdmin
-                ? 'Sebagai admin, mitra ini akan langsung berstatus terverifikasi.'
-                : 'Usulan akan masuk antrean verifikasi admin sebelum tampil publik. Kami tidak menampilkan klaim kemitraan tanpa persetujuan.'}
+              Usulan akan masuk antrean peninjauan tim pengelola SECOND LIFE sebelum tampil publik. Kami tidak menampilkan klaim kemitraan tanpa persetujuan.
             </p>
           </div>
           <button
@@ -310,7 +306,7 @@ export function ExplorePartnerModal({
               className="sl-btn-primary inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 text-sm font-bold disabled:opacity-60"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {user.isAdmin ? 'Simpan & Verifikasi' : 'Kirim Usulan Mitra'}
+              Kirim Usulan Mitra
             </button>
           </div>
         </form>

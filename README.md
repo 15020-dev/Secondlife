@@ -6,7 +6,8 @@ Platform berbasis **AI Rescue Agent** untuk membantu material tidak terpakai men
 
 Proyek ini disiapkan untuk **Preliminary Tech League 2026 — Cabang Software Development** (*Tema: Agentic Era: Human-AI Collaboration in the Digital Economy*).
 
-- **Fokus MVP Saat Ini**: Sirkulasi sisa kain pada ekosistem UMKM tenun dan kerajinan di **Kota Samarinda, Kalimantan Timur** (pemilik kain, UMKM penerima, mitra jasa pendukung seperti penjahit/pengrajin pengolah/pengangkutan, dan admin).
+- **Live App**: [https://secondlife.web.id](https://secondlife.web.id)
+- **Fokus MVP Saat Ini**: Sirkulasi sisa kain pada ekosistem UMKM tenun dan kerajinan di **Kota Samarinda, Kalimantan Timur** (pemilik kain, UMKM penerima, dan pengusul mitra jasa pendukung seperti penjahit/pengrajin pengolah/pengangkutan).
 - **Visi Skalabilitas**: Basis data referensi wilayah sudah memuat **38 provinsi, 514 kabupaten/kota, 7.285 kecamatan, dan 83.762 desa/kelurahan** di seluruh Indonesia (siap diperluas), tanpa mengklaim seluruh wilayah sudah aktif digunakan.
 - **Lisensi**: MIT License (lihat file [`LICENSE`](./LICENSE)).
 
@@ -29,7 +30,7 @@ Sisa kain dari usaha tenun dan kerajinan di Samarinda sering tercecer atau berak
 
 - **Akses Publik Home, Explore & FAQ (Tanpa Login)**
   - Pengunjung maupun dewan juri dapat langsung menjelajahi **Home**, **Explore Opportunities** (tab *Material Tersedia*, *Kebutuhan UMKM*, *Mitra Jasa*, peta ekosistem, serta statistik nyata terpisah per tahap siklus hidup), dan **FAQ** tanpa wajib login.
-  - Seluruh aksi tulis, dashboard pribadi, AI Agent, dan panel Admin tetap terlindungi autentikasi Firebase dan otorisasi server-side.
+  - Seluruh aksi tulis, dashboard pribadi, dan AI Rescue Agent tetap terlindungi autentikasi Firebase dan otorisasi server-side.
 - **Manajemen Material & Draft**
   - Tambah, ubah, hapus, dan simpan *draft* stok material (`ITEMS`, `FOOD`, `SERVICE`). *Draft* tidak pernah bocor ke katalog maupun statistik publik.
 - **Kebutuhan UMKM & Reverse Need Matching**
@@ -42,9 +43,9 @@ Sisa kain dari usaha tenun dan kerajinan di Samarinda sering tercecer atau berak
 - **Pelacakan Siklus Hidup Terpisah**
   - Status dipisahkan tegas: *Material Terdaftar → Matching Berhasil → Penyaluran Selesai → Penerimaan Dikonfirmasi → Pemanfaatan Dikonfirmasi*. Pengiriman tidak otomatis dihitung sebagai pemanfaatan ulang.
 - **Peta Ekosistem & Direktori Mitra Jasa**
-  - Fokus operasional MVP di Samarinda dengan referensi wilayah administratif seluruh Indonesia (38 provinsi) menggunakan Google Maps Platform (`@vis.gl/react-google-maps`) dan pengajuan mitra jasa berstatus `pending_verification` sampai diverifikasi admin.
-- **Dashboard Admin & Privasi**
-  - Audit log tool call agen, pemantauan persetujuan HITL, verifikasi mitra jasa, peninjauan pengajuan penghapusan akun, serta pemisahan data simulasi (`is_demo = true`) dari data nyata.
+  - Fokus operasional MVP di Samarinda dengan referensi wilayah administratif seluruh Indonesia (38 provinsi) menggunakan Google Maps Platform (`@vis.gl/react-google-maps`) dan pengajuan mitra jasa berstatus `pending_verification` sampai ditinjau tim pengelola SECOND LIFE.
+- **Privasi & Pemisahan Data**
+  - Pemisahan ketat data simulasi (`is_demo = true`) dari data nyata, penyimpanan catatan pengajuan hapus akun serta laporan pengguna, dan tidak ada data pribadi yang diekspos di endpoint publik.
 
 ---
 
@@ -92,7 +93,6 @@ Salin `.env.example` menjadi `.env` pada mesin lokal atau atur melalui panel sec
 | `LLM_API_KEY` | Kunci alternatif endpoint OpenAI-kompatibel | Tidak | `your_llm_api_key` |
 | `LLM_BASE_URL` | Base URL alternatif endpoint OpenAI-kompatibel | Tidak | `https://api.example.com/v1` |
 | `LLM_MODEL` | Nama model alternatif endpoint OpenAI-kompatibel | Tidak | `deepseek-chat` |
-| `ADMIN_EMAILS` | Daftar email admin (dipisah koma) untuk akses Admin Dashboard | Tidak | `admin@example.org` |
 | `APP_URL` | URL publik deployment aplikasi | Tidak | `https://secondlife.example.app` |
 | `PORT` | Port HTTP server Express (default `3000`) | Tidak | `3000` |
 | `SQL_SSL` | Aktifkan SSL koneksi PostgreSQL/drizzle-kit (`true`/`false`, opsional) | Tidak | `false` |
@@ -178,21 +178,20 @@ npm start
 
 ---
 
-## 8. Demo Credentials & Pengujian oleh Dewan Juri
+## 8. Akun Demo & Pengujian oleh Dewan Juri
 
-Untuk menjaga keamanan repository publik, **tidak ada password, kredensial akun admin, atau API key yang disimpan di dalam kode maupun dokumentasi ini**.
+Untuk menjaga keamanan repository publik, **tidak ada email akun demo, password, maupun API key yang ditulis di kode atau README ini**.
 
-Dewan juri dapat menguji aplikasi melalui:
-1. **Akses Publik Tanpa Login**: Langsung buka **Home** (`/`), **Explore** (`/explore`, `/textile`, `/organic`, `/service`), dan **FAQ** (`/faq`). API publik tidak mengirim email, nomor telepon, alamat privat, maupun *draft*.
-2. **Aksi Terlindungi Wajib Login**: Dashboard pribadi, tambah/ubah/hapus material & kebutuhan, **AI Rescue Agent**, serta **Admin Dashboard** tetap mewajibkan login Firebase dan email terverifikasi.
-3. **Daftar Akun Mandiri**: Klik **Masuk → Daftar** menggunakan email pribadi atau Google Sign-In.
-4. **Akun Demo Khusus Juri (Berlabel `SIMULASI`)**: Isi nilai berikut secara privat pada dokumen/form pengumpulan lomba (jangan commit password asli ke repository publik):
+Dewan juri dapat menguji aplikasi melalui salah satu cara berikut:
+1. **Akses Publik Tanpa Login**: Langsung buka [https://secondlife.web.id](https://secondlife.web.id) — halaman **Home** (`/`), **Explore** (`/explore`, `/textile`, `/organic`, `/service`), dan **FAQ** (`/faq`). Endpoint publik di kode terbaru tidak mengirim email, nomor telepon, alamat privat, maupun *draft*.
+2. **Daftar Akun Mandiri**: Klik **Masuk → Daftar** menggunakan email pribadi atau Google Sign-In untuk mencoba seluruh fitur terautentikasi (dashboard pribadi, tambah/ubah/hapus material & kebutuhan, serta **AI Rescue Agent**).
+3. **Akun Demo Khusus Juri (Berlabel `SIMULASI`)**: Kredensial akun demo disampaikan secara **privat** melalui dokumen/form pengumpulan lomba (tidak disimpan di repository publik). Peran yang disiapkan oleh `npm run seed:judge`:
 
-| Peran | Organisasi (Data `SIMULASI`) | Stok / Kebutuhan Awal | Email | Password |
-|---|---|---|---|---|
-| **Pemilik Kain 1** | Konveksi Berkah Samarinda `[SIMULASI]` | `7 meter` Katun Biru (Lot A) + `4 meter` Denim Biru Tua | `[ISI]` | `[ISI]` |
-| **Pemilik Kain 2** | Studio Jahit Nusantara `[SIMULASI]` | `6 meter` Katun Biru (Lot B) + `8 kg` Perca Poliester Merah | `[ISI]` | `[ISI]` |
-| **UMKM Penerima** | UMKM Jahit Kreatif Samarinda `[SIMULASI]` | Kebutuhan `12 meter` Katun Biru Baik di Samarinda (terpenuhi gabungan `7 m + 6 m = 13 m`) | `[ISI]` | `[ISI]` |
+| Peran | Organisasi (Data `SIMULASI`) | Stok / Kebutuhan Awal | Kredensial |
+|---|---|---|---|
+| **Pemilik Kain 1** | Konveksi Berkah Samarinda `[SIMULASI]` | `7 meter` Katun Biru (Lot A) + `4 meter` Denim Biru Tua | Disampaikan secara privat saat pengumpulan |
+| **Pemilik Kain 2** | Studio Jahit Nusantara `[SIMULASI]` | `6 meter` Katun Biru (Lot B) + `8 kg` Perca Poliester Merah | Disampaikan secara privat saat pengumpulan |
+| **UMKM Penerima** | UMKM Jahit Kreatif Samarinda `[SIMULASI]` | Kebutuhan `12 meter` Katun Biru Baik di Samarinda (terpenuhi gabungan `7 m + 6 m = 13 m`) | Disampaikan secara privat saat pengumpulan |
 
 > **Verifikasi Email di Firebase Authentication**: `npm run seed:judge` otomatis mengatur `emailVerified: true` melalui Firebase Admin SDK (`GOOGLE_APPLICATION_CREDENTIALS`). Untuk akun yang dibuat manual via Firebase Console, klik tautan verifikasi yang dikirim ke inbox email atau perbarui flag `emailVerified` melalui Firebase Admin SDK agar pengguna tidak tertahan di halaman `/verify-email`.
 >

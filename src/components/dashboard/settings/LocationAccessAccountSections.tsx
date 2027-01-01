@@ -58,6 +58,10 @@ interface LocationChapterProps {
   onNotify: (msg: string, tone?: 'success' | 'error') => void;
   dateFormat: DateFormatPreference;
   language: 'id' | 'en';
+  autoLocationEnabled: boolean;
+  savingPrefs: boolean;
+  onToggleAutoLocation: (enabled: boolean) => void;
+  onClearSavedLocation: () => Promise<void>;
 }
 
 export function LocationChapterSection({
@@ -69,11 +73,17 @@ export function LocationChapterSection({
   onNotify,
   dateFormat,
   language,
+  autoLocationEnabled,
+  savingPrefs,
+  onToggleAutoLocation,
+  onClearSavedLocation,
 }: LocationChapterProps) {
   const chapter = SETTINGS_CHAPTERS[5];
   const [coords, setCoords] = useState<PrivateCoordinatesRecord | null>(null);
   const [loadingCoords, setLoadingCoords] = useState(true);
   const [savingCoords, setSavingCoords] = useState(false);
+  const [pendingConfirmSave, setPendingConfirmSave] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -120,9 +130,17 @@ export function LocationChapterSection({
           setSavingCoords(false);
         }
       },
-      () => {
+      (err) => {
         setSavingCoords(false);
-        onNotify('Izin lokasi browser ditolak atau tidak tersedia. Pilih wilayah manual di samping.', 'error');
+        if (err.code === 1) {
+          onNotify('Izin lokasi ditolak. Aktifkan izin di browser atau pilih wilayah manual di samping.', 'error');
+        } else if (err.code === 2) {
+          onNotify('GPS atau sinyal lokasi sedang mati/tidak tersedia. Silakan pilih wilayah manual.', 'error');
+        } else if (err.code === 3) {
+          onNotify('Pencarian lokasi melewati batas waktu. Coba lagi atau pilih wilayah manual.', 'error');
+        } else {
+          onNotify('Lokasi tidak dapat dideteksi. Pilih wilayah manual di samping.', 'error');
+        }
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
     );
@@ -144,6 +162,20 @@ export function LocationChapterSection({
     }
   };
 
+  const hasSavedLocation = Boolean(
+    profileForm.provinceId ||
+      profileForm.regencyId ||
+      profileForm.districtId ||
+      (profileForm.location && profileForm.location !== 'indonesia' && profileForm.location !== 'semua'),
+  );
+
+  const handleConfirmClearAll = async () => {
+    await onClearSavedLocation();
+    setCoords(null);
+    setPendingConfirmSave(false);
+    setConfirmClearOpen(false);
+  };
+
   return (
     <section className="space-y-8">
       <ChapterHeader chapter={chapter} />
@@ -151,11 +183,26 @@ export function LocationChapterSection({
       <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
         {/* Left: Official Indonesia Hierarchy Form (7 cols) */}
         <form
-          onSubmit={onSaveLocationProfile}
+          onSubmit={(e) => {
+            setPendingConfirmSave(false);
+            onSaveLocationProfile(e);
+          }}
           className="space-y-5 rounded-[26px] border border-[#064E3B]/14 bg-white p-6 lg:col-span-7 dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]"
         >
+          {/* Toggle Lokasi Otomatis (Default Mati) */}
+          <div className="rounded-2xl border border-[#064E3B]/12 bg-[#F8FAF8] p-4 dark:border-[#A7F3D0]/14 dark:bg-[#123128]">
+            <EditorialSwitch
+              checked={autoLocationEnabled}
+              disabled={savingPrefs}
+              compact
+              onChange={onToggleAutoLocation}
+              label="Lokasi otomatis"
+              description="Aktifkan tombol 'Gunakan Lokasi Saya' untuk mendeteksi provinsi, kota/kabupaten, dan kecamatan. Hanya berjalan saat ditekan, tidak melacak di latar belakang, dan tidak menyimpan riwayat."
+            />
+          </div>
+
           <LocationPicker
-            label="Hierarki Wilayah Resmi Indonesia"
+            label="Pilih Lokasi Manual atau Deteksi Otomatis"
             value={{
               provinceId: profileForm.provinceId,
               regencyId: profileForm.regencyId,
@@ -174,31 +221,93 @@ export function LocationChapterSection({
                 regencyId: next.regencyId || '',
                 districtId: next.districtId || '',
                 villageId: next.villageId || '',
-                location: next.regencyId || next.provinceId || slug || next.provinceName || prev.location,
+                location:
+                  next.regencyId || next.provinceId || slug || next.provinceName || 'indonesia',
               }));
+            }}
+            onLocationConfirmed={() => {
+              setPendingConfirmSave(true);
             }}
             showDistrict
             showVillage
             allowAutocomplete
-            helperText="Mencakup seluruh 38 provinsi & 514 kabupaten/kota resmi Indonesia. Publik hanya melihat hingga level kota/kabupaten."
+            allowGeolocation={autoLocationEnabled}
+            helperText={
+              autoLocationEnabled
+                ? 'Tekan "Gunakan Lokasi Saya" atau pilih manual (Provinsi → Kab/Kota → Kecamatan). Publik hanya melihat kota/kecamatan.'
+                : 'Mode pilih manual aktif. Nyalakan sakelar "Lokasi otomatis" di atas bila ingin mendeteksi lokasi dari GPS.'
+            }
           />
+
+          {pendingConfirmSave && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#047857]/30 bg-[#ECFDF5] px-3.5 py-2.5 text-xs font-semibold text-[#064E3B] dark:border-[#6EE7B7]/30 dark:bg-[#123128] dark:text-[#A7F3D0]">
+              <span>Lokasi terdeteksi sudah diisi. Periksa lalu simpan untuk menerapkan ke profil.</span>
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#064E3B] px-3.5 py-1 text-xs font-bold text-white hover:bg-[#047857] disabled:opacity-60"
+              >
+                <Save className="h-3.5 w-3.5" />
+                Simpan Sekarang
+              </button>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#064E3B]/12 pt-4 dark:border-[#A7F3D0]/12">
             <span className="text-xs text-[#3F5951] dark:text-[#9BBDB3]">
-              Wilayah publik saat ini: <strong className="text-[#064E3B] dark:text-[#A7F3D0]">{formatLocationLabel(profileForm.location, true)}</strong>
+              Wilayah publik saat ini:{' '}
+              <strong className="text-[#064E3B] dark:text-[#A7F3D0]">
+                {hasSavedLocation ? formatLocationLabel(profileForm.location, true) : 'Belum diatur'}
+              </strong>
             </span>
-            <button
-              type="submit"
-              disabled={savingProfile}
-              className="inline-flex items-center gap-2 rounded-full bg-[#064E3B] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857]"
-            >
-              <Save className="h-3.5 w-3.5" />
-              {savingProfile ? 'Menyimpan...' : 'Simpan Wilayah Utama'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {(hasSavedLocation || coords) && !confirmClearOpen && (
+                <button
+                  type="button"
+                  disabled={savingProfile || savingCoords}
+                  onClick={() => setConfirmClearOpen(true)}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#D12C4A]/30 bg-[#FDE8EC] px-4 py-2 text-xs font-semibold text-[#A11D38] transition-colors hover:brightness-95 disabled:opacity-60"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Hapus Lokasi Tersimpan
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#064E3B] px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857]"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {savingProfile ? 'Menyimpan...' : 'Simpan Wilayah Utama'}
+              </button>
+            </div>
           </div>
+
+          {confirmClearOpen && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D12C4A]/30 bg-[#FDE8EC] px-3.5 py-2.5 text-xs font-semibold text-[#A11D38]">
+              <span>Hapus wilayah utama & data lokasi perangkat yang tersimpan?</span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={savingProfile}
+                  onClick={() => void handleConfirmClearAll()}
+                  className="rounded-lg bg-[#A11D38] px-3 py-1.5 text-xs font-bold text-white hover:brightness-95 disabled:opacity-60"
+                >
+                  {savingProfile ? 'Menghapus...' : 'Ya, Hapus'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearOpen(false)}
+                  className="rounded-lg border border-[#A11D38]/25 bg-white px-3 py-1.5 text-xs font-bold text-[#A11D38]"
+                >
+                  Batal
+                </button>
+              </div>
+            </div>
+          )}
         </form>
 
-        {/* Right: Private Device Geolocation Vault (5 cols) */}
+        {/* Right: Privacy-Safe Distance Geolocation Vault (5 cols) */}
         <div className="space-y-5 rounded-[26px] bg-[#FAF8F2] p-6 lg:col-span-5 dark:bg-[#102B23]">
           <div className="flex items-start justify-between gap-3 border-b border-[#064E3B]/14 pb-4 dark:border-[#A7F3D0]/14">
             <div>
@@ -206,34 +315,36 @@ export function LocationChapterSection({
                 Opsional · Terisolasi Privat
               </span>
               <h3 className="font-serif-editorial mt-1 text-2xl font-semibold text-[#064E3B] dark:text-white">
-                Koordinat Perangkat
+                Privasi Lokasi Perangkat
               </h3>
             </div>
             <Compass className="h-5 w-5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
           </div>
 
           <p className="text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
-            Aktifkan geolokasi hanya jika kamu ingin perhitungan jarak otomatis saat mencari barang terdekat. Koordinat ditandai <span className="font-mono">isPublic: false</span> dan tidak pernah dibagikan ke halaman publik atau pengguna lain.
+            Lokasi hanya dipakai sesaat untuk perhitungan jarak atau mengisi kota/kecamatan setelah Anda menekan tombol dan memberi izin. Tidak ada pelacakan latar belakang, tidak ada riwayat perjalanan, dan koordinat maupun alamat persis tidak pernah ditampilkan ke publik.
           </p>
 
           {loadingCoords ? (
-            <p className="text-xs text-[#3F5951] dark:text-[#9BBDB3]">Memeriksa status koordinat...</p>
+            <p className="text-xs text-[#3F5951] dark:text-[#9BBDB3]">Memeriksa status lokasi perangkat...</p>
           ) : coords ? (
             <div className="space-y-3 rounded-2xl border border-[#064E3B]/15 bg-white p-4 dark:border-[#A7F3D0]/15 dark:bg-[#0E2720]">
               <div className="flex items-center gap-2 text-xs font-semibold text-[#064E3B] dark:text-[#6EE7B7]">
                 <MapPin className="h-4 w-4" />
-                Koordinat Privat Tersimpan
+                Lokasi Jarak Privat Aktif
               </div>
-              <dl className="grid grid-cols-2 gap-2 text-xs">
+              <dl className="space-y-1.5 text-xs">
                 <div>
-                  <dt className="text-[#3F5951] dark:text-[#9BBDB3]">Latitude / Longitude</dt>
-                  <dd className="mt-0.5 font-mono font-semibold tabular-nums">
-                    {coords.latitude.toFixed(3)}, {coords.longitude.toFixed(3)}
+                  <dt className="text-[#3F5951] dark:text-[#9BBDB3]">Tampilan Publik</dt>
+                  <dd className="mt-0.5 font-semibold text-[#172B25] dark:text-[#EAF4F1]">
+                    {hasSavedLocation
+                      ? formatLocationLabel(profileForm.location, true)
+                      : 'Hanya kota/kecamatan (koordinat disembunyikan)'}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-[#3F5951] dark:text-[#9BBDB3]">Diperbarui</dt>
-                  <dd className="mt-0.5 font-mono tabular-nums">
+                  <dd className="mt-0.5 font-mono tabular-nums text-[#172B25] dark:text-[#EAF4F1]">
                     {coords.updatedAt
                       ? formatDateByPreference(coords.updatedAt, dateFormat, language)
                       : 'Baru saja'}
@@ -243,11 +354,11 @@ export function LocationChapterSection({
               <div className="flex flex-wrap gap-2 pt-1">
                 <button
                   type="button"
-                  disabled={savingCoords}
+                  disabled={savingCoords || !autoLocationEnabled}
                   onClick={handleDetectCoordinates}
                   className="rounded-full border border-[#064E3B]/20 px-3.5 py-1.5 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#ECFDF5] disabled:opacity-50 dark:border-[#A7F3D0]/20 dark:text-[#A7F3D0]"
                 >
-                  Perbarui GPS
+                  Perbarui Saat Ini
                 </button>
                 <button
                   type="button"
@@ -255,23 +366,27 @@ export function LocationChapterSection({
                   onClick={handleDeleteCoordinates}
                   className="inline-flex items-center gap-1 rounded-full bg-[#FDE8EC] px-3.5 py-1.5 text-xs font-semibold text-[#A11D38] transition-colors hover:brightness-95 disabled:opacity-50"
                 >
-                  <Trash2 className="h-3.5 w-3.5" /> Hapus Koordinat
+                  <Trash2 className="h-3.5 w-3.5" /> Hapus Data Jarak
                 </button>
               </div>
             </div>
           ) : (
             <div className="space-y-3 rounded-2xl border border-dashed border-[#064E3B]/25 p-4 dark:border-[#A7F3D0]/25">
               <p className="text-xs text-[#3F5951] dark:text-[#B4CDC6]">
-                Belum ada koordinat perangkat yang tersimpan.
+                Belum ada data jarak perangkat yang disimpan.
               </p>
               <button
                 type="button"
-                disabled={savingCoords}
+                disabled={savingCoords || !autoLocationEnabled}
                 onClick={handleDetectCoordinates}
                 className="inline-flex items-center gap-2 rounded-full bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857]"
               >
                 <MapPin className="h-3.5 w-3.5" />
-                {savingCoords ? 'Mengambil lokasi...' : 'Izinkan & Simpan Lokasi Perangkat'}
+                {savingCoords
+                  ? 'Mengambil lokasi...'
+                  : autoLocationEnabled
+                    ? 'Simpan Titik Jarak Privat'
+                    : 'Aktifkan "Lokasi otomatis" dulu'}
               </button>
             </div>
           )}
@@ -550,13 +665,13 @@ export function AccountManagementSection({
         <div className="flex flex-col justify-between gap-5 rounded-[26px] border border-[#D12C4A]/25 bg-[#FDE8EC]/55 p-6 sm:p-7 lg:col-span-6 dark:border-[#D12C4A]/35 dark:bg-[#2A1219]">
           <div className="space-y-2">
             <span className="font-mono text-[11px] font-semibold text-[#A11D38] uppercase dark:text-[#FDA4AF]">
-              Tindakan Permanen · Peninjauan Admin
+              Tindakan Permanen · Peninjauan Tim Pengelola
             </span>
             <h3 className="font-serif-editorial text-2xl font-semibold text-[#A11D38] dark:text-[#FECDD3]">
               Pengajuan Penghapusan Akun
             </h3>
             <p className="text-xs leading-relaxed text-[#7F1D32] dark:text-[#FDA4AF]/90">
-              Jika pengajuan disetujui admin, akun akan dinonaktifkan dan seluruh listing aktifmu ditarik dari katalog. Kamu tetap dapat membatalkan selama statusnya masih Menunggu.
+              Jika pengajuan disetujui tim pengelola, akun akan dinonaktifkan dan seluruh listing aktifmu ditarik dari katalog. Kamu tetap dapat membatalkan selama statusnya masih Menunggu.
             </p>
           </div>
 
@@ -564,7 +679,7 @@ export function AccountManagementSection({
             <div className="space-y-3 rounded-2xl border border-[#D12C4A]/20 bg-white p-4 dark:bg-[#190B0F]">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-bold text-[#A11D38] dark:text-[#FECDD3]">
-                  Status: Menunggu Peninjauan Admin
+                  Status: Menunggu Peninjauan Tim Pengelola
                 </span>
                 <span className="font-mono text-[11px] text-[#3F5951] tabular-nums dark:text-[#B4CDC6]">
                   {formatDateByPreference(deletionRequest.createdAt, dateFormat, language)}

@@ -650,7 +650,7 @@ export function translateFirebaseAuthCode(code: string): string | null {
     case 'auth/weak-password':
       return 'Kata sandi minimal 6 karakter agar akunmu lebih aman.';
     case 'auth/user-disabled':
-      return 'Akun ini sedang dinonaktifkan oleh administrator. Hubungi tim Second Life untuk bantuan.';
+      return 'Akun ini sedang dinonaktifkan oleh tim pengelola. Hubungi tim SECOND LIFE untuk bantuan.';
     case 'auth/too-many-requests':
       return 'Terlalu banyak percobaan login dalam waktu singkat. Tunggu beberapa menit lalu coba lagi ya.';
     case 'auth/network-request-failed':

@@ -182,12 +182,12 @@ const AGENT_TOOLS_DECLARATIONS = [
     type: 'function' as const,
     name: 'update_material_status',
     description:
-      'Memperbarui status ketersediaan material sesuai peristiwa nyata yang tervalidasi di basis data (bukan spekulasi).',
+      'Mengusulkan perubahan status ketersediaan material milik pengguna ke antrean persetujuan manusia (approval_requests). Tidak langsung mengubah basis data sebelum pengguna menekan tombol Setuju.',
     parameters: {
       type: 'object',
       properties: {
-        material_id: { type: 'number', description: 'ID material.' },
-        status: { type: 'string', description: 'available, matched, pending_approval, allocated, in_transit, rescued.' },
+        material_id: { type: 'number', description: 'ID material milik pengguna.' },
+        status: { type: 'string', description: 'available, matched, atau pending_approval.' },
       },
       required: ['material_id', 'status'],
     },
@@ -1054,7 +1054,7 @@ export async function executeAgentTool(
 
       case 'update_material_status': {
         const materialId = Number(args['material_id']);
-        const newStatus = String(args['status'] || '');
+        const newStatus = String(args['status'] || '').trim();
         const allowed = ['available', 'matched', 'pending_approval', 'allocated', 'in_transit', 'rescued'];
         if (!Number.isInteger(materialId) || materialId <= 0) {
           return {
@@ -1070,7 +1070,7 @@ export async function executeAgentTool(
             durationMs: Date.now() - startedAt,
           };
         }
-        // Jangan izinkan AI memindahkan langsung ke 'allocated' / 'rescued' tanpa proposal disetujui
+        // Jangan izinkan AI memindahkan langsung ke 'allocated' / 'rescued' / 'in_transit' tanpa proposal disetujui
         if (newStatus === 'allocated' || newStatus === 'rescued' || newStatus === 'in_transit') {
           return {
             output: {
@@ -1087,9 +1087,18 @@ export async function executeAgentTool(
           .select({
             id: materials.id,
             ownerId: materials.ownerId,
+            name: materials.name,
+            category: materials.category,
+            materialType: materials.materialType,
+            quantity: materials.quantity,
+            unit: materials.unit,
+            location: materials.location,
             availabilityStatus: materials.availabilityStatus,
+            ownerName: users.name,
+            ownerOrg: users.organization,
           })
           .from(materials)
+          .innerJoin(users, eq(users.id, materials.ownerId))
           .where(and(eq(materials.id, materialId), eq(materials.isDemo, ctx.isDemo)))
           .limit(1);
 
@@ -1105,7 +1114,7 @@ export async function executeAgentTool(
           const blockedOut = {
             blocked: true,
             material_id: materialId,
-            message: 'Hanya pemilik material yang berhak mengubah status material ini.',
+            message: 'Hanya pemilik material yang berhak mengusulkan perubahan status material ini.',
           };
           await logToolActivity({
             userId: ctx.user.id,
@@ -1120,29 +1129,67 @@ export async function executeAgentTool(
           return { output: blockedOut, status: 'blocked', durationMs: Date.now() - startedAt };
         }
 
-        await db
-          .update(materials)
-          .set({ availabilityStatus: newStatus, updatedAt: new Date() })
-          .where(
-            and(
-              eq(materials.id, materialId),
-              eq(materials.ownerId, ctx.user.id),
-              eq(materials.isDemo, ctx.isDemo),
-            ),
-          );
+        // Strict HITL: usulan perubahan status wajib masuk antrean approval_requests (TIDAK langsung mengubah DB)
+        const actionId = `upd-${crypto.randomUUID()}`;
+        const ownerLabel = mat.ownerOrg || mat.ownerName;
+        const pending: AgentPendingConfirmation = {
+          actionId,
+          actionType: 'update_listing',
+          title: 'Konfirmasi Perubahan Status Material',
+          summary: `Usulan ubah status "${mat.name}" dari "${mat.availabilityStatus}" menjadi "${newStatus}". Belum berubah sebelum kamu menekan Setuju.`,
+          materialId: mat.id,
+          materialName: mat.name,
+          ownerName: ownerLabel,
+          proposedStatus: newStatus,
+          requiredMaterial: mat.name,
+          category: mat.category,
+          materialType: mat.materialType,
+          quantity: mat.quantity,
+          unit: mat.unit,
+          location: mat.location || 'indonesia',
+          notes: `Perubahan status yang diusulkan: ${mat.availabilityStatus} → ${newStatus}.`,
+        };
 
-        const out = { updated: true, material_id: materialId, new_status: newStatus };
+        await db.insert(approvalRequests).values({
+          actionId,
+          userId: ctx.user.id,
+          sessionId: ctx.sessionId,
+          actionType: pending.actionType,
+          title: pending.title.slice(0, 200),
+          summary: pending.summary.slice(0, 500),
+          payload: pending as unknown as Record<string, unknown>,
+          status: 'pending',
+        });
+
+        const out = {
+          queued: true,
+          updated: false,
+          action_id: actionId,
+          material_id: materialId,
+          material_name: mat.name,
+          owner: ownerLabel,
+          current_status: mat.availabilityStatus,
+          proposed_status: newStatus,
+          status: 'waiting_approval',
+          label_status: 'Menunggu Persetujuan Manusia',
+          catatan_penting: 'Status BELUM diubah di database. Pengguna wajib menekan tombol Setuju atau Tolak.',
+        };
         await logToolActivity({
           userId: ctx.user.id,
           sessionId: ctx.sessionId,
           stepOrder: ctx.stepOrder,
           toolName,
-          action: `Memperbarui status material #${materialId} ke ${newStatus}`,
+          action: `Menyiapkan usulan perubahan status material #${materialId} ke ${newStatus} (pending)`,
           argsSummary: args,
           resultSummary: out,
           status: 'completed',
         });
-        return { output: out, status: 'completed', durationMs: Date.now() - startedAt };
+        return {
+          output: out,
+          status: 'completed',
+          pendingConfirmation: pending,
+          durationMs: Date.now() - startedAt,
+        };
       }
 
       case 'get_rescue_tracking': {
@@ -1235,14 +1282,15 @@ export async function executeAgentTool(
           actionId,
           actionType: 'create_request',
           title: 'Konfirmasi Permintaan Baru',
-          summary: `Simpan kebutuhan "${requiredMaterial}" (${quantity} ${unit}) di ${formatLocationLabel(location)}?`,
+          summary: `Usulan simpan kebutuhan "${requiredMaterial}" (${quantity} ${unit}) di ${formatLocationLabel(location)}. Belum disimpan sebelum kamu menekan Setuju.`,
+          ownerName: ctx.user.name,
           requiredMaterial,
           category,
           materialType,
           quantity,
           unit,
           location,
-          notes: notes || 'Disiapkan melalui SECOND LIFE AI Tool Calling (menunggu persetujuan pengguna).',
+          notes: notes || 'Usulan melalui SECOND LIFE AI Tool Calling (menunggu persetujuan pengguna).',
         };
 
         await db.insert(approvalRequests).values({
@@ -1310,6 +1358,7 @@ export async function executeAgentTool(
             availabilityStatus: materials.availabilityStatus,
             isDraft: materials.isDraft,
             ownerName: users.name,
+            ownerOrg: users.organization,
           })
           .from(materials)
           .innerJoin(users, eq(users.id, materials.ownerId))
@@ -1343,14 +1392,16 @@ export async function executeAgentTool(
         }
 
         const cappedQty = Math.min(requestedQty, matRow.quantity);
+        const ownerLabel = matRow.ownerOrg || matRow.ownerName;
         const actionId = `inq-${crypto.randomUUID()}`;
         const pending: AgentPendingConfirmation = {
           actionId,
           actionType: 'create_inquiry',
           title: 'Konfirmasi Permintaan Barang',
-          summary: `Kirim permintaan "${matRow.name}" (${cappedQty} ${matRow.unit}) kepada ${matRow.ownerName}?`,
+          summary: `Usulan kirim permintaan "${matRow.name}" (${cappedQty} ${matRow.unit}) kepada ${ownerLabel}. Belum dikirim sebelum kamu menekan Setuju.`,
           materialId: matRow.id,
           materialName: matRow.name,
+          ownerName: ownerLabel,
           requiredMaterial: matRow.name,
           category: matRow.category,
           materialType: matRow.materialType,
@@ -1465,10 +1516,35 @@ function summarizeToolOutput(toolName: string, status: 'completed' | 'blocked' |
     case 'get_rescue_tracking':
       return `${Number(output['total_proposal'] ?? 0)} proposal ditemukan.`;
     case 'update_material_status':
-      return `Status material #${String(output['material_id'] || '')} diubah ke ${String(output['new_status'] || '')}.`;
+      return output['queued']
+        ? `Usulan ubah status material #${String(output['material_id'] || '')} ke ${String(output['proposed_status'] || '')} (Menunggu Persetujuan Manusia).`
+        : String(output['message'] || 'Status material belum diubah.');
     default:
       return 'Langkah selesai dijalankan.';
   }
+}
+
+function ensureHonestPendingWording(
+  text: string,
+  hasPendingApproval: boolean,
+): string {
+  if (!hasPendingApproval) return text;
+  const trimmed = text.trim();
+  const prematureClaim =
+    /(?<!belum\s)(?<!tidak\s)\b(sudah|telah|berhasil)\s+(dilakukan|disimpan|dikirim|dikirimkan|diubah|direservasi|dieksekusi|dicatat|diproses)\b/i;
+  if (!prematureClaim.test(trimmed)) return trimmed;
+  return `Catatan penting: Usulan ini masih **Menunggu Persetujuan Manusia** — belum ada data yang disimpan, dikirim, direservasi, atau diubah.\n\n${trimmed}`;
+}
+
+export function isSimpleGreeting(text: string): boolean {
+  const normalized = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+  if (!normalized || normalized.length > 48) return false;
+  return /^(halo|hai|hi|hello|hey|assalamualaikum|assalamu'?alaikum|selamat pagi|selamat siang|selamat sore|selamat malam|pagi|siang|sore|malam|tes|test|permisi|apa kabar|halo kak|hai kak|halo min|hai min|halo admin|hai admin)[!.?,\s]*$/.test(
+    normalized,
+  );
 }
 
 export async function runRescueAgentLoop(params: {
@@ -1478,6 +1554,8 @@ export async function runRescueAgentLoop(params: {
   sessionId?: string;
   providerMode?: AgentProviderMode;
   requestId?: number;
+  deadlineAt?: number;
+  signal?: AbortSignal;
   emit: (event: AgentStreamEvent) => void;
 }): Promise<RescueAgentLoopResult> {
   const cfg = getDeepSeekConfig();
@@ -1488,6 +1566,7 @@ export async function runRescueAgentLoop(params: {
   }
   const model = cfg.model;
   const sessionId = params.sessionId?.trim() || `agent-${crypto.randomUUID()}`;
+  const deadlineAt = params.deadlineAt ?? Date.now() + 75_000;
   const providerMode: AgentProviderMode =
     params.providerMode ||
     (cfg.model.toLowerCase().includes('deepseek') || cfg.baseUrl.toLowerCase().includes('deepseek')
@@ -1501,6 +1580,42 @@ export async function runRescueAgentLoop(params: {
     status: 'active',
   });
 
+  // Fast-path untuk sapaan sederhana: 1 panggilan LLM ringan tanpa schema 11 tool
+  if (!params.requestId && isSimpleGreeting(params.goal)) {
+    const remainingMs = deadlineAt - Date.now();
+    if (params.signal?.aborted || remainingMs <= 1_500) {
+      throw new Error('TIMEOUT: Batas total waktu agen 75 detik tercapai.');
+    }
+    const greetingSystemPrompt =
+      `Kamu adalah Asisten Pencari & Penyelamat SECOND LIFE (platform sirkulasi sisa kain & material UMKM, fokus MVP di Kota Samarinda, Kalimantan Timur). ` +
+      `Balas sapaan "${params.user.name}" secara hangat, ringkas (2-3 kalimat), dan dalam Bahasa Indonesia santai. ` +
+      `Tawarkan bantuan singkat seperti mencari sisa kain/material, mengecek kecocokan stok, atau menyusun usulan rencana (yang selalu menunggu persetujuan pengguna). ` +
+      `Jangan memanggil alat, jangan mengarang stok, dan jangan menyebut nama model/provider AI.`;
+    const response = await callDeepSeekChat({
+      messages: [
+        { role: 'system', content: greetingSystemPrompt },
+        { role: 'user', content: params.goal },
+      ],
+      temperature: 0.4,
+      maxTokens: 160,
+      timeoutMs: Math.min(12_000, Math.max(2_500, remainingMs - 1_000)),
+      maxRetries: 0,
+      maxQueueWaitMs: Math.min(4_000, Math.max(1_000, remainingMs - 2_000)),
+      signal: params.signal,
+    });
+    const finalText =
+      response.content ||
+      `Halo ${params.user.name}! Ada sisa kain atau material yang sedang kamu cari hari ini? Aku bisa bantu cek stok, hitung kecocokan, atau menyiapkan usulan rencana yang menunggu persetujuanmu.`;
+    return {
+      sessionId,
+      finalText,
+      pendingConfirmation: null,
+      executedSteps: [],
+      items: [],
+      model: response.model || model,
+    };
+  }
+
   const systemInstruction = `Kamu adalah **Asisten Pencari & Penyelamat SECOND LIFE** — teman komunitas ramah yang membantu warga dan UMKM menemukan barang, sisa kain, makanan layak, sisa organik kompos, atau jasa pendukung. Gunakan Bahasa Indonesia sehari-hari yang santai, sopan, dan jelas.
 
 CAKUPAN WILAYAH & FOKUS MVP:
@@ -1510,14 +1625,14 @@ Fokus operasional MVP SECOND LIFE saat ini adalah sirkulasi sisa kain UMKM di Ko
 PRINSIP UTAMA:
 "AI membantu mencari dan menyusun rencana. Sistem mengecek kecocokan. Manusia yang memutuskan."
 
-ATURAN JUJUR & AMAN:
-1. Selalu panggil \`search_material_inventory\` sebelum menyebutkan barang apa pun. JANGAN pernah mengarang stok, harga, jarak, nama pemilik, atau hasil yang tidak ada di basis data.
-2. Kalau barang yang dicari tidak ketemu atau jumlahnya belum mencukupi, bilang terus terang.
-3. Jika pengguna menyatakan membutuhkan material dengan jumlah & lokasi (contoh: "Saya butuh 5 meter kain katun biru di Samarinda") dan stok belum mencukupi atau pengguna ingin mencatat kebutuhan, panggil \`queue_material_request_approval\` agar masuk ke antrean **Menunggu Persetujuan Manusia**. JANGAN mengklaim sudah tersimpan sebelum pengguna menekan tombol Setujui.
-4. Jika pengguna ingin meminta barang spesifik yang tersedia, panggil \`queue_item_inquiry_approval\`.
-5. Pisahkan dengan tegas makanan layak dikonsumsi dari sisa organik untuk kompos — jangan pernah menyatukan keduanya.
-6. Untuk skenario kebutuhan kain/material yang sudah tercatat, panggil \`search_recipient_requirements\`, lalu \`check_material_compatibility\` dan \`calculate_aggregation\`.
-7. Jangan pernah menyetujui, menolak, atau mengeksekusi alokasi sendiri. Semua aksi tulis penting wajib menunggu tombol Setujui/Tolak dari pengguna.
+ATURAN HUMAN-IN-THE-LOOP (WAJIB DIPATUHI):
+1. Tool baca & analisis BOLEH dijalankan otomatis: \`search_material_inventory\`, \`search_recipient_requirements\`, \`check_material_compatibility\`, \`calculate_aggregation\`, dan \`get_rescue_tracking\`. Selalu panggil \`search_material_inventory\` sebelum menyebutkan barang apa pun — JANGAN mengarang stok, harga, jarak, atau nama pemilik.
+2. Aksi yang mengubah data (reservasi, kirim permintaan, catat kebutuhan, ubah status material) HANYA boleh **diusulkan** lewat tool antrean persetujuan (\`queue_material_request_approval\`, \`queue_item_inquiry_approval\`, \`update_material_status\`, atau \`create_rescue_proposal\` berstatus \`pending_approval\`), lalu **BERHENTI menunggu persetujuan pengguna**.
+3. DILARANG mengatakan "sudah dilakukan", "sudah disimpan", "sudah dikirim", "sudah direservasi", "sudah diubah", atau "berhasil dicatat" untuk aksi yang belum dieksekusi setelah pengguna menekan tombol **Setuju**. Bila tool mengembalikan \`queued: true\` atau \`waiting_approval\`, jelaskan dengan tegas bahwa itu baru **usulan rencana** dan belum ada data yang berubah.
+4. Kalau barang yang dicari tidak ketemu atau jumlahnya belum mencukupi, bilang terus terang. Jika pengguna menyatakan membutuhkan material dengan jumlah & lokasi (contoh: "Butuh 12 meter kain katun biru di Samarinda"), cari stok nyata terlebih dahulu. Bila stok cukup lewat gabungan beberapa pemilik atau belum mencukupi, sebutkan rincian bahan, jumlah, dan pemilik lalu usulkan rencana melalui \`queue_material_request_approval\` (atau \`queue_item_inquiry_approval\` untuk 1 barang spesifik).
+5. Jangan pernah menyetujui, menolak, atau mengeksekusi alokasi sendiri. Semua aksi tulis penting wajib menunggu tombol **Setuju / Tolak** dari pengguna.
+6. Pisahkan dengan tegas makanan layak dikonsumsi dari sisa organik untuk kompos — jangan pernah menyatukan keduanya.
+7. Untuk skenario kebutuhan kain/material yang sudah tercatat, panggil \`search_recipient_requirements\`, lalu \`check_material_compatibility\` dan \`calculate_aggregation\`.
 8. Sebut harga hanya bila tercatat dan lebih dari Rp0 dengan format seperti "Rp25.000". Jangan menyebut nama provider/model AI eksternal.
 
 Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Pencari barang' : params.user.role === 'both' ? 'Menawarkan & mencari' : 'Menawarkan barang'}, lokasi: ${formatLocationLabel(params.user.location)}). Mode: ${params.isDemo ? 'DATA SIMULASI' : 'DATA AKUN NYATA'}.`;
@@ -1567,11 +1682,29 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
   };
 
   for (let turn = 0; turn < maxTurns; turn++) {
+    const remainingMs = deadlineAt - Date.now();
+    if (params.signal?.aborted || remainingMs <= 1_500) {
+      throw new Error('TIMEOUT: Batas total waktu agen 75 detik tercapai.');
+    }
+
+    const waitingForHuman = Boolean(pendingConfirmation);
     const response = await callDeepSeekChat({
-      messages,
-      tools: deepSeekTools,
+      messages: waitingForHuman
+        ? [
+            ...messages,
+            {
+              role: 'system',
+              content:
+                'Usulan perubahan data sudah berada di antrean Menunggu Persetujuan Manusia. Jangan memanggil tool lagi. Sampaikan ringkasan rencana (bahan, jumlah, pemilik/sumber) dengan jujur dan tegas bahwa belum ada data yang berubah sebelum pengguna menekan tombol Setuju atau Tolak.',
+            },
+          ]
+        : messages,
+      tools: waitingForHuman ? undefined : deepSeekTools,
       temperature: 0.2,
-      timeoutMs: 30_000,
+      timeoutMs: Math.min(28_000, Math.max(2_000, remainingMs - 1_000)),
+      maxRetries: remainingMs > 20_000 ? 1 : 0,
+      maxQueueWaitMs: Math.min(10_000, Math.max(1_500, remainingMs - 2_000)),
+      signal: params.signal,
     });
 
     if (response.reasoningContent) {
@@ -1581,9 +1714,10 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
       });
     }
 
-    const toolCalls = response.toolCalls;
+    const toolCalls = waitingForHuman ? [] : response.toolCalls;
     if (toolCalls.length === 0) {
-      const finalText = response.content || 'Proses analisis selesai.';
+      const rawFinal = response.content || 'Proses analisis selesai.';
+      const finalText = ensureHonestPendingWording(rawFinal, Boolean(pendingConfirmation || createdProposalId));
       return {
         sessionId,
         finalText,

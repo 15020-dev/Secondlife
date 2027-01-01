@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Bot,
   CalendarClock,
-  CheckCircle2,
   ClipboardList,
   Layers,
   Leaf,
@@ -20,7 +19,6 @@ import {
   Sparkles,
   Wrench,
   X,
-  XCircle,
 } from 'lucide-react';
 import {
   apiRequest,
@@ -40,11 +38,14 @@ import {
   type ListingGroup,
 } from '../shared/constants.ts';
 import {
+  cleanRegionName,
   getProvinceById,
   getServiceTypeLabel,
   INDONESIA_PROVINCES,
   SERVICE_DIRECTORY_TYPES,
+  type LocationHierarchyValue,
 } from '../shared/locationUtils.ts';
+import { LocationPicker } from './LocationPicker.tsx';
 import { SketchItemCard } from './SketchItemCard.tsx';
 import { ContextualSkeleton } from './SecondLifeLoader.tsx';
 import {
@@ -150,6 +151,45 @@ const NEED_STATUS_LABELS: Record<string, { label: string; badgeClass: string }> 
 const AGENT_EXAMPLE_PROMPT =
   'Saya membutuhkan kain perca sekitar 5 meter untuk membuat produk kerajinan.';
 
+const EXPLORE_LOCATION_STORAGE_KEY = 'sl_explore_location_v1';
+
+interface PersistedExploreLocation {
+  provinceId: string;
+  provinceName: string;
+  regencyId: string;
+  regencyName: string;
+  districtId: string;
+  districtName: string;
+}
+
+const EMPTY_EXPLORE_LOCATION: PersistedExploreLocation = {
+  provinceId: '',
+  provinceName: '',
+  regencyId: '',
+  regencyName: '',
+  districtId: '',
+  districtName: '',
+};
+
+function readPersistedExploreLocation(): PersistedExploreLocation {
+  if (typeof window === 'undefined') return EMPTY_EXPLORE_LOCATION;
+  try {
+    const raw = window.localStorage.getItem(EXPLORE_LOCATION_STORAGE_KEY);
+    if (!raw) return EMPTY_EXPLORE_LOCATION;
+    const parsed = JSON.parse(raw) as Partial<PersistedExploreLocation>;
+    return {
+      provinceId: typeof parsed.provinceId === 'string' ? parsed.provinceId.trim() : '',
+      provinceName: typeof parsed.provinceName === 'string' ? parsed.provinceName.trim() : '',
+      regencyId: typeof parsed.regencyId === 'string' ? parsed.regencyId.trim() : '',
+      regencyName: typeof parsed.regencyName === 'string' ? parsed.regencyName.trim() : '',
+      districtId: typeof parsed.districtId === 'string' ? parsed.districtId.trim() : '',
+      districtName: typeof parsed.districtName === 'string' ? parsed.districtName.trim() : '',
+    };
+  } catch {
+    return EMPTY_EXPLORE_LOCATION;
+  }
+}
+
 export function ExploreEcosystemView({
   session,
   user,
@@ -170,8 +210,16 @@ export function ExploreEcosystemView({
   const [activeTab, setActiveTab] = useState<DiscoveryTab>(
     initialGroup === 'SERVICE' ? 'services' : 'materials',
   );
-  const [scope, setScope] = useState<'indonesia' | 'province'>('indonesia');
-  const [provinceFilter, setProvinceFilter] = useState<string>('');
+  const [initialLocation] = useState<PersistedExploreLocation>(() => readPersistedExploreLocation());
+  const [scope, setScope] = useState<'indonesia' | 'province'>(
+    initialLocation.provinceId ? 'province' : 'indonesia',
+  );
+  const [provinceFilter, setProvinceFilter] = useState<string>(initialLocation.provinceId);
+  const [provinceName, setProvinceName] = useState<string>(initialLocation.provinceName);
+  const [regencyFilter, setRegencyFilter] = useState<string>(initialLocation.regencyId);
+  const [regencyName, setRegencyName] = useState<string>(initialLocation.regencyName);
+  const [districtFilter, setDistrictFilter] = useState<string>(initialLocation.districtId);
+  const [districtName, setDistrictName] = useState<string>(initialLocation.districtName);
   const [searchInput, setSearchInput] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -225,7 +273,6 @@ export function ExploreEcosystemView({
   const [partnerModalOpen, setPartnerModalOpen] = useState(false);
   const [selectedNeed, setSelectedNeed] = useState<PublicNeedRecord | null>(null);
   const [selectedPartner, setSelectedPartner] = useState<PartnerEntry | null>(null);
-  const [verifyingId, setVerifyingId] = useState<number | null>(null);
 
   const openPartnerModal = () => {
     if (!session || !user) {
@@ -258,9 +305,44 @@ export function ExploreEcosystemView({
     return () => window.clearTimeout(t);
   }, [searchInput]);
 
-  const effectiveRegencyId = undefined;
-  const effectiveProvinceId =
-    scope === 'province' && provinceFilter ? provinceFilter : undefined;
+  // Persist Explore location filter across page refreshes
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      if (!provinceFilter && !regencyFilter && !districtFilter) {
+        window.localStorage.removeItem(EXPLORE_LOCATION_STORAGE_KEY);
+      } else {
+        const payload: PersistedExploreLocation = {
+          provinceId: provinceFilter,
+          provinceName,
+          regencyId: regencyFilter,
+          regencyName,
+          districtId: districtFilter,
+          districtName,
+        };
+        window.localStorage.setItem(EXPLORE_LOCATION_STORAGE_KEY, JSON.stringify(payload));
+      }
+    } catch {
+      // Ignore storage quota/privacy mode errors
+    }
+  }, [provinceFilter, provinceName, regencyFilter, regencyName, districtFilter, districtName]);
+
+  const effectiveProvinceId = provinceFilter || undefined;
+  const effectiveRegencyId = regencyFilter || undefined;
+  const effectiveDistrictId = districtFilter || undefined;
+
+  const selectedLocationLabel = useMemo(() => {
+    const parts = [
+      districtName ? cleanRegionName(districtName) : '',
+      regencyName ? cleanRegionName(regencyName) : '',
+      provinceName
+        ? cleanRegionName(provinceName)
+        : provinceFilter
+          ? cleanRegionName(getProvinceById(provinceFilter)?.name || 'Provinsi Terpilih')
+          : '',
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(', ') : 'Semua lokasi (Seluruh Indonesia)';
+  }, [districtName, regencyName, provinceName, provinceFilter]);
 
   // Load real materials catalog
   const loadMaterials = useCallback(async () => {
@@ -283,6 +365,7 @@ export function ExploreEcosystemView({
         availability: availabilityFilter !== 'semua' ? availabilityFilter : undefined,
         provinceId: effectiveProvinceId,
         regencyId: effectiveRegencyId,
+        districtId: effectiveDistrictId,
         search: appliedSearch || undefined,
         limit: 24,
         signal: controller.signal,
@@ -309,6 +392,7 @@ export function ExploreEcosystemView({
     availabilityFilter,
     effectiveProvinceId,
     effectiveRegencyId,
+    effectiveDistrictId,
     appliedSearch,
   ]);
 
@@ -329,6 +413,7 @@ export function ExploreEcosystemView({
         status: needStatusFilter !== 'semua' ? needStatusFilter : undefined,
         provinceId: effectiveProvinceId,
         regencyId: effectiveRegencyId,
+        districtId: effectiveDistrictId,
         minQty: Number.isFinite(parsedMin) && parsedMin > 0 ? parsedMin : undefined,
         signal: controller.signal,
       });
@@ -348,10 +433,11 @@ export function ExploreEcosystemView({
     needStatusFilter,
     effectiveProvinceId,
     effectiveRegencyId,
+    effectiveDistrictId,
     minQty,
   ]);
 
-  // Load verified partner services directory (auth users see own pending; admin sees all)
+  // Load verified partner services directory (authenticated users also see their own pending proposals)
   const loadPartners = useCallback(async () => {
     partnersAbortRef.current?.abort();
     const controller = new AbortController();
@@ -491,7 +577,7 @@ export function ExploreEcosystemView({
     if (needStatusFilter !== 'semua') count++;
     if (serviceTypeFilter !== 'semua') count++;
     if (serviceMaterialFilter !== 'semua') count++;
-    if (scope === 'province' && provinceFilter) count++;
+    if (provinceFilter || regencyFilter || districtFilter) count++;
     return count;
   }, [
     activeTab,
@@ -506,8 +592,9 @@ export function ExploreEcosystemView({
     needStatusFilter,
     serviceTypeFilter,
     serviceMaterialFilter,
-    scope,
     provinceFilter,
+    regencyFilter,
+    districtFilter,
   ]);
 
   const handleResetFilters = () => {
@@ -524,28 +611,12 @@ export function ExploreEcosystemView({
     setServiceTypeFilter('semua');
     setServiceMaterialFilter('semua');
     setProvinceFilter('');
+    setProvinceName('');
+    setRegencyFilter('');
+    setRegencyName('');
+    setDistrictFilter('');
+    setDistrictName('');
     setScope('indonesia');
-  };
-
-  const handleVerifyPartner = async (id: number, status: 'verified' | 'rejected') => {
-    if (!session || !user?.isAdmin) return;
-    setVerifyingId(id);
-    try {
-      await apiRequest(session, `/api/services/directory/${id}/verify`, {
-        method: 'PATCH',
-        body: { status },
-      });
-      onNotify(
-        status === 'verified' ? 'Mitra jasa berhasil diverifikasi.' : 'Usulan mitra ditolak.',
-        'success',
-      );
-      void loadPartners();
-      void loadStatsAndMap();
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal memperbarui verifikasi.', 'error');
-    } finally {
-      setVerifyingId(null);
-    }
   };
 
   const s = statsData?.stats;
@@ -613,30 +684,6 @@ export function ExploreEcosystemView({
               Lihat Detail
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
-            {user?.isAdmin && isPending && (
-              <>
-                <button
-                  type="button"
-                  disabled={verifyingId === p.id}
-                  onClick={() => handleVerifyPartner(p.id, 'verified')}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#064E3B]/15 bg-[#D1FAE5] text-[#064E3B] disabled:opacity-50 dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#6EE7B7]"
-                  title="Verifikasi mitra"
-                  aria-label="Verifikasi mitra"
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={verifyingId === p.id}
-                  onClick={() => handleVerifyPartner(p.id, 'rejected')}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#D12C4A]/20 bg-[#FDE8EC] text-[#A11D38] disabled:opacity-50 dark:border-[#FDA4AF]/20 dark:bg-[#3A1620] dark:text-[#FDA4AF]"
-                  title="Tolak usulan"
-                  aria-label="Tolak usulan"
-                >
-                  <XCircle className="h-4 w-4" />
-                </button>
-              </>
-            )}
           </div>
         </div>
       </article>
@@ -658,11 +705,7 @@ export function ExploreEcosystemView({
 
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
           <MapPin className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
-          <span>
-            {scope === 'province' && provinceFilter
-              ? getProvinceById(provinceFilter)?.name || 'Provinsi Terpilih'
-              : 'Seluruh Indonesia (38 Provinsi)'}
-          </span>
+          <span>{selectedLocationLabel}</span>
         </div>
       </div>
 
@@ -729,9 +772,7 @@ export function ExploreEcosystemView({
                   <span aria-hidden="true" className="text-[#064E3B]/35 dark:text-[#A7F3D0]/35">·</span>
                   <span className="inline-flex items-center gap-1 text-[#3F5951]">
                     <MapPin className="h-3.5 w-3.5 text-[#047857] dark:text-[#6EE7B7]" />
-                    {scope === 'province' && provinceFilter
-                      ? getProvinceById(provinceFilter)?.name || 'Provinsi Terpilih'
-                      : 'Seluruh Indonesia'}
+                    {selectedLocationLabel}
                   </span>
                 </div>
 
@@ -959,20 +1000,31 @@ export function ExploreEcosystemView({
               {/* Selector Wilayah Nasional (38 Provinsi Indonesia) */}
               <select
                 aria-label="Filter wilayah provinsi Indonesia"
-                value={scope === 'province' ? provinceFilter : ''}
+                value={provinceFilter}
                 onChange={(e) => {
                   const val = e.target.value;
                   if (!val) {
                     setScope('indonesia');
                     setProvinceFilter('');
+                    setProvinceName('');
+                    setRegencyFilter('');
+                    setRegencyName('');
+                    setDistrictFilter('');
+                    setDistrictName('');
                   } else {
+                    const p = getProvinceById(val);
                     setScope('province');
                     setProvinceFilter(val);
+                    setProvinceName(p?.name || '');
+                    setRegencyFilter('');
+                    setRegencyName('');
+                    setDistrictFilter('');
+                    setDistrictName('');
                   }
                 }}
-                className="min-h-[40px] max-w-[220px] rounded-xl border border-[#064E3B]/15 bg-white px-3 text-xs font-bold text-[#064E3B] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
+                className="min-h-[40px] max-w-[230px] rounded-xl border border-[#064E3B]/15 bg-white px-3 text-xs font-bold text-[#064E3B] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
               >
-                <option value="">Seluruh Indonesia (38 Prov.)</option>
+                <option value="">Semua lokasi (Seluruh Indonesia)</option>
                 {INDONESIA_PROVINCES.map((prov) => (
                   <option key={prov.id} value={prov.id}>
                     {prov.name}
@@ -1252,28 +1304,35 @@ export function ExploreEcosystemView({
                 </div>
               )}
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
-                    Provinsi (Seluruh Indonesia)
-                  </span>
-                  <select
-                    value={provinceFilter}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setProvinceFilter(val);
-                      setScope(val ? 'province' : 'indonesia');
-                    }}
-                    className="w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-medium text-[#172B25] outline-none focus:border-[#047857] dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
-                  >
-                    <option value="">Seluruh 38 Provinsi Indonesia</option>
-                    {INDONESIA_PROVINCES.map((prov) => (
-                      <option key={prov.id} value={prov.id}>
-                        {prov.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              <div className="rounded-xl border border-[#064E3B]/12 bg-[#F8FAF8] p-3 dark:border-[#A7F3D0]/14 dark:bg-[#092019]">
+                <LocationPicker
+                  label="Filter Lokasi (Semua lokasi / Prov → Kab/Kota → Kec)"
+                  value={{
+                    provinceId: provinceFilter,
+                    provinceName,
+                    regencyId: regencyFilter,
+                    regencyName,
+                    districtId: districtFilter,
+                    districtName,
+                  }}
+                  onChange={(next: LocationHierarchyValue) => {
+                    const pId = next.provinceId || '';
+                    const rId = pId ? next.regencyId || '' : '';
+                    const dId = rId ? next.districtId || '' : '';
+                    setScope(pId ? 'province' : 'indonesia');
+                    setProvinceFilter(pId);
+                    setProvinceName(pId ? next.provinceName || '' : '');
+                    setRegencyFilter(rId);
+                    setRegencyName(rId ? next.regencyName || '' : '');
+                    setDistrictFilter(dId);
+                    setDistrictName(dId ? next.districtName || '' : '');
+                  }}
+                  showDistrict
+                  showVillage={false}
+                  allowAllIndonesia
+                  allowAutocomplete={false}
+                  compact
+                />
               </div>
             </div>
           )}
@@ -1310,7 +1369,7 @@ export function ExploreEcosystemView({
               <p className="text-xs font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
                 Menampilkan <strong className="font-mono text-[#064E3B] tabular-nums dark:text-[#6EE7B7]">{materialsList.length}</strong>{' '}
                 {materialGroupMode === 'FOOD' ? 'produk organik & pangan nyata' : 'material nyata'} di{' '}
-                {scope === 'province' && provinceFilter ? (getProvinceById(provinceFilter)?.name || 'Provinsi Terpilih') : 'Seluruh Indonesia'}.
+                {selectedLocationLabel}.
               </p>
               <button
                 type="button"
@@ -1606,7 +1665,7 @@ export function ExploreEcosystemView({
                   Belum ada mitra jasa terverifikasi di wilayah ini.
                 </h3>
                 <p className="max-w-md text-xs font-medium leading-relaxed text-[#3F5951] sm:text-sm dark:text-[#A7D3C5]">
-                  Kami tidak menampilkan klaim kemitraan sebelum ada persetujuan dan verifikasi admin. Usulkan penjahit, pengrajin pengolah kain, jasa perbaikan, atau pengangkutan yang bersedia bergabung.
+                  Kami tidak menampilkan klaim kemitraan sebelum ada persetujuan dan peninjauan tim pengelola SECOND LIFE. Usulkan penjahit, pengrajin pengolah kain, jasa perbaikan, atau pengangkutan yang bersedia bergabung.
                 </p>
                 <button
                   type="button"
@@ -1667,7 +1726,14 @@ export function ExploreEcosystemView({
         selectedProvinceId={provinceFilter || undefined}
         onChangeScope={(next) => {
           setScope(next);
-          if (next === 'indonesia') setProvinceFilter('');
+          if (next === 'indonesia') {
+            setProvinceFilter('');
+            setProvinceName('');
+            setRegencyFilter('');
+            setRegencyName('');
+            setDistrictFilter('');
+            setDistrictName('');
+          }
         }}
         clusters={mapClusters}
         services={mapServices}
@@ -1823,7 +1889,7 @@ export function ExploreEcosystemView({
                 Belum ada mitra jasa terverifikasi di wilayah ini.
               </p>
               <p className="max-w-lg text-xs font-medium text-[#3F5951] dark:text-[#A7D3C5]">
-                Kami menunggu persetujuan dan verifikasi admin sebelum menampilkan mitra layanan. Ajukan mitra penjahit, pengolah kain, atau pengangkutan yang kamu kenal.
+                Kami menunggu persetujuan dan peninjauan tim pengelola SECOND LIFE sebelum menampilkan mitra layanan. Ajukan mitra penjahit, pengolah kain, atau pengangkutan yang kamu kenal.
               </p>
             </div>
           ) : (

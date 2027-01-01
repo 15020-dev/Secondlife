@@ -5,6 +5,7 @@ import { SL_EASE } from '../MotionPrimitives.tsx';
 import {
   apiRequest,
   cancelDeletionRequest,
+  clearMySavedLocation,
   fetchDeletionRequest,
   resolveApiUrl,
   revokeOtherSessions,
@@ -83,6 +84,7 @@ const DEFAULT_APP: AppPreferences = {
   interfaceDensity: 'comfortable',
   preferredCategories: ['ITEMS', 'FOOD', 'SERVICE'],
   preferredLocation: 'indonesia',
+  autoLocationEnabled: false,
   profilePrivacy: 'public',
   accessibility: {
     reducedMotion: false,
@@ -326,6 +328,56 @@ export function ActivitySettingsView({
       onNotify(err instanceof Error ? err.message : 'Gagal menyimpan preferensi.', 'error');
     } finally {
       setSavingPrefs(false);
+    }
+  };
+
+  const handleToggleAutoLocation = async (enabled: boolean) => {
+    const nextApp: AppPreferences = {
+      ...appPrefs,
+      autoLocationEnabled: enabled,
+    };
+    setAppPrefs(nextApp);
+    await handleSavePreferences(
+      notifPrefs,
+      nextApp,
+      enabled
+        ? 'Deteksi lokasi otomatis diaktifkan (hanya saat Anda menekan tombol).'
+        : 'Deteksi lokasi otomatis dimatikan. Gunakan pilihan lokasi manual.',
+    );
+  };
+
+  const handleClearSavedLocation = async () => {
+    setSavingProfile(true);
+    try {
+      const res = await clearMySavedLocation(session);
+      setProfileForm((prev) => ({
+        ...prev,
+        location: 'indonesia',
+        provinceId: '',
+        regencyId: '',
+        districtId: '',
+        villageId: '',
+      }));
+      if (res.user) {
+        onUserUpdated(res.user);
+      } else {
+        onUserUpdated({
+          ...user,
+          location: 'indonesia',
+          provinceId: null,
+          regencyId: null,
+          districtId: null,
+          villageId: null,
+        });
+      }
+      onNotify('Lokasi tersimpan dan data lokasi perangkat berhasil dihapus.', 'success');
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Gagal menghapus lokasi tersimpan.',
+        'error',
+      );
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -719,6 +771,10 @@ export function ActivitySettingsView({
               onNotify={onNotify}
               dateFormat={dateFormat}
               language={appPrefs.language}
+              autoLocationEnabled={Boolean(appPrefs.autoLocationEnabled)}
+              savingPrefs={savingPrefs}
+              onToggleAutoLocation={(next) => void handleToggleAutoLocation(next)}
+              onClearSavedLocation={handleClearSavedLocation}
             />
           )}
 
@@ -815,7 +871,7 @@ export function ActivitySettingsView({
               Konfirmasi Pengajuan Hapus Akun
             </h3>
             <p className="text-xs leading-relaxed text-[#3F5951] dark:text-[#B4CDC6]">
-              Tindakan ini akan mengirim permintaan penonaktifan akun ke admin SECOND LIFE. Kamu masih dapat membatalkannya selama belum diproses.
+              Tindakan ini akan mengirim permintaan penonaktifan akun ke tim pengelola SECOND LIFE. Kamu masih dapat membatalkannya selama belum diproses.
             </p>
             <textarea
               rows={3}

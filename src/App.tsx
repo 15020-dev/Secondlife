@@ -69,11 +69,6 @@ const ActivitySettingsView = lazy(() =>
     default: m.ActivitySettingsView,
   })),
 );
-const AdminDashboardView = lazy(() =>
-  import('./components/dashboard/AdminDashboardView.tsx').then((m) => ({
-    default: m.AdminDashboardView,
-  })),
-);
 const ApprovalsTrackingView = lazy(() =>
   import('./components/dashboard/ApprovalsTrackingView.tsx').then((m) => ({
     default: m.ApprovalsTrackingView,
@@ -790,10 +785,6 @@ export default function App() {
       );
       return;
     }
-    if (tab === 'admin' && !user?.isAdmin) {
-      notify('Halaman ini khusus untuk administrator Second Life.', 'error');
-      return;
-    }
     setActiveTab(tab);
     navigateUrl(getPathForTab(tab, tab === 'category' ? selectedGroup : undefined));
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1345,15 +1336,6 @@ export default function App() {
               onOpenDetail={handleOpenDetail}
               onToggleSave={handleToggleSave}
               onStartChat={handleStartChat}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === 'admin' && session && user?.isAdmin && (
-          <Suspense fallback={<ContextualSkeleton variant="dashboard" label="Memuat konsol admin..." />}>
-            <AdminDashboardView
-              session={session}
-              onNotify={(m, t) => notify(m, t)}
             />
           </Suspense>
         )}

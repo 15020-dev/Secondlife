@@ -58,6 +58,7 @@ import {
 } from './src/server/matching.ts';
 import { analyzeMaterialWithAI } from './src/server/aiService.ts';
 import {
+  AgentTimeoutError,
   clearAgentSessionState,
   decideAgentApproval,
   listUserAgentApprovals,
@@ -190,7 +191,7 @@ async function resolveOptionalAuthUser(req: Request) {
       .where(eq(users.uid, decoded.uid))
       .limit(1);
     if (!row || !row.isActive) return null;
-    return { id: row.id, isAdmin: Boolean(row.isAdmin), name: row.name };
+    return { id: row.id, isAdmin: false, name: row.name };
   } catch {
     return null;
   }
@@ -1415,7 +1416,7 @@ app.patch('/api/me/profile', resolveUserContext, async (req: AuthRequest, res: R
         appPrefs: updated.appPrefs ?? u.appPrefs,
         lastLoginAt: updated.lastLoginAt ? new Date(updated.lastLoginAt).toISOString() : null,
         isActive: updated.isActive,
-        isAdmin: Boolean(updated.isAdmin || u.isAdmin),
+        isAdmin: false,
         emailVerified: Boolean(updated.emailVerified),
         isDemo: false,
         demoPersona: null,
@@ -3520,10 +3521,11 @@ app.post('/api/agent/approvals/queue', resolveUserContext, requireVerifiedEmail,
           availabilityStatus: materials.availabilityStatus,
           isDraft: materials.isDraft,
           ownerName: users.name,
+          ownerOrg: users.organization,
         })
         .from(materials)
         .innerJoin(users, eq(users.id, materials.ownerId))
-        .where(eq(materials.id, action.materialId))
+        .where(and(eq(materials.id, action.materialId), eq(materials.isDemo, u.isDemo)))
         .limit(1);
 
       if (!matRow || matRow.isDraft || matRow.availabilityStatus !== 'available') {
@@ -3535,15 +3537,17 @@ app.post('/api/agent/approvals/queue', resolveUserContext, requireVerifiedEmail,
         return;
       }
 
+      const ownerLabel = matRow.ownerOrg || matRow.ownerName;
       const pending = await queuePendingApprovalAction({
         user: u,
         sessionId,
         action: {
           actionType: 'create_inquiry',
           title: 'Konfirmasi Permintaan Barang',
-          summary: `Kirim permintaan untuk "${matRow.name}" dari ${matRow.ownerName}?`,
+          summary: `Usulan kirim permintaan "${matRow.name}" kepada ${ownerLabel}. Belum dikirim sebelum kamu menekan Setuju.`,
           materialId: matRow.id,
           materialName: matRow.name,
+          ownerName: ownerLabel,
           requiredMaterial: matRow.name,
           category: matRow.category,
           materialType: matRow.materialType,
@@ -3568,7 +3572,8 @@ app.post('/api/agent/approvals/queue', resolveUserContext, requireVerifiedEmail,
       action: {
         actionType: 'create_request',
         title: 'Konfirmasi Permintaan Kebutuhan',
-        summary: `Catat kebutuhan "${action.requiredMaterial}" (${action.quantity} ${action.unit})?`,
+        summary: `Usulan catat kebutuhan "${action.requiredMaterial}" (${action.quantity} ${action.unit}). Belum disimpan sebelum kamu menekan Setuju.`,
+        ownerName: u.name,
         requiredMaterial: action.requiredMaterial,
         category: action.category,
         materialType: action.materialType,
@@ -3634,6 +3639,14 @@ app.post('/api/agent/chat', resolveUserContext, requireVerifiedEmail, async (req
     });
     res.json(result);
   } catch (error) {
+    if (error instanceof AgentTimeoutError) {
+      console.warn('SECOND LIFE Agent timeout (75s):', error.message);
+      res.status(504).json({
+        error: error.message,
+        code: 'AGENT_TIMEOUT',
+      });
+      return;
+    }
     console.error('Gagal menjalankan SECOND LIFE Agent:', error);
     res.status(500).json({
       error: 'Maaf, pencariannya sedang bermasalah. Coba beberapa saat lagi, ya.',
@@ -3747,6 +3760,14 @@ app.post('/api/agent/run', resolveUserContext, requireVerifiedEmail, async (req:
       onEvent: sendEvent,
     });
   } catch (error) {
+    if (error instanceof AgentTimeoutError) {
+      console.warn('SECOND LIFE Agent SSE timeout (75s):', error.message);
+      sendEvent({
+        type: 'error',
+        data: { error: error.message, code: 'AGENT_TIMEOUT' },
+      });
+      return;
+    }
     console.error('Gagal menjalankan SECOND LIFE Agent:', error);
     sendEvent({
       type: 'error',

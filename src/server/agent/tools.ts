@@ -252,14 +252,14 @@ export async function match_materials(params: {
 export async function update_listing_safe(params: {
   user: AppUser;
   materialId: number;
-  availabilityStatus?: 'available' | 'unavailable';
+  availabilityStatus?: 'available' | 'unavailable' | 'matched' | 'pending_approval';
   isDraft?: boolean;
   quantity?: number;
 }): Promise<{ ok: boolean; message: string; updatedId?: number }> {
   const [existing] = await db
     .select()
     .from(materials)
-    .where(and(eq(materials.id, params.materialId), eq(materials.isDemo, false)))
+    .where(and(eq(materials.id, params.materialId), eq(materials.isDemo, Boolean(params.user.isDemo))))
     .limit(1);
 
   if (!existing) {
@@ -282,7 +282,7 @@ export async function update_listing_safe(params: {
       ...(typeof params.quantity === 'number' && params.quantity > 0 ? { quantity: params.quantity } : {}),
       updatedAt: new Date(),
     })
-    .where(eq(materials.id, existing.id))
+    .where(and(eq(materials.id, existing.id), eq(materials.ownerId, params.user.id)))
     .returning();
 
   return {
