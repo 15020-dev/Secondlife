@@ -88,11 +88,11 @@ Salin `.env.example` menjadi `.env` pada mesin lokal atau atur melalui panel sec
 | `SQL_ADMIN_USER` | Username admin DB untuk migrasi/seed skema (opsional) | Tidak | `postgres` |
 | `SQL_ADMIN_PASSWORD` | Password admin DB untuk migrasi/seed skema (opsional) | Tidak | `your_admin_password` |
 | `DEEPSEEK_API_KEY` | Kunci API DeepSeek di sisi server (jika kosong, agen memakai `rule-based-local`) | Tidak | `your_deepseek_api_key` |
-| `DEEPSEEK_MODEL` | Nama model DeepSeek | Tidak | `deepseek-chat` |
+| `DEEPSEEK_MODEL` | Nama model DeepSeek | Tidak | `deepseek-flash` |
 | `DEEPSEEK_BASE_URL` | Base URL DeepSeek API | Tidak | `https://api.deepseek.com` |
 | `LLM_API_KEY` | Kunci alternatif endpoint OpenAI-kompatibel | Tidak | `your_llm_api_key` |
 | `LLM_BASE_URL` | Base URL alternatif endpoint OpenAI-kompatibel | Tidak | `https://api.example.com/v1` |
-| `LLM_MODEL` | Nama model alternatif endpoint OpenAI-kompatibel | Tidak | `deepseek-chat` |
+| `LLM_MODEL` | Nama model alternatif endpoint OpenAI-kompatibel | Tidak | `deepseek-flash` |
 | `APP_URL` | URL publik deployment aplikasi | Tidak | `https://secondlife.example.app` |
 | `PORT` | Port HTTP server Express (default `3000`) | Tidak | `3000` |
 | `SQL_SSL` | Aktifkan SSL koneksi PostgreSQL/drizzle-kit (`true`/`false`, opsional) | Tidak | `false` |
@@ -101,12 +101,12 @@ Salin `.env.example` menjadi `.env` pada mesin lokal atau atur melalui panel sec
 | `VITE_API_BASE_URL` | Base URL API frontend bila frontend dan backend terpisah (opsional) | Tidak | `https://api.example.app` |
 | `VITE_GOOGLE_MAPS_API_KEY` | Kunci Google Maps JavaScript API sisi client (opsional) | Tidak | `your_maps_js_api_key` |
 | `FIREBASE_WEB_API_KEY` | Kunci web Firebase untuk operasi auth server-side (opsional) | Tidak | `your_firebase_web_api_key` |
-| `DEMO_OWNER_EMAIL` | Email akun demo Pemilik Kain 1 (hanya untuk `npm run seed:judge`) | Tidak | `[ISI]` |
-| `DEMO_OWNER_PASSWORD` | Password akun demo Pemilik Kain 1 (min. 6 karakter, jangan di-commit) | Tidak | `[ISI]` |
-| `DEMO_OWNER2_EMAIL` | Email akun demo Pemilik Kain 2 (hanya untuk `npm run seed:judge`) | Tidak | `[ISI]` |
-| `DEMO_OWNER2_PASSWORD` | Password akun demo Pemilik Kain 2 (min. 6 karakter, jangan di-commit) | Tidak | `[ISI]` |
-| `DEMO_UMKM_EMAIL` | Email akun demo UMKM Penerima (hanya untuk `npm run seed:judge`) | Tidak | `[ISI]` |
-| `DEMO_UMKM_PASSWORD` | Password akun demo UMKM Penerima (min. 6 karakter, jangan di-commit) | Tidak | `[ISI]` |
+| `DEMO_OWNER_EMAIL` | Email akun demo Pemilik Kain 1 (hanya untuk `npm run seed:judge`) | Tidak | `seclifedemojuri@gmail.com` |
+| `DEMO_OWNER_PASSWORD` | Password akun demo Pemilik Kain 1 (khusus simulasi juri) | Tidak | `DemoBahan2027` |
+| `DEMO_OWNER2_EMAIL` | Email akun demo Pemilik Kain 2 (hanya untuk `npm run seed:judge`) | Tidak | `seclifedemojuri2@gmail.com` |
+| `DEMO_OWNER2_PASSWORD` | Password akun demo Pemilik Kain 2 (khusus simulasi juri) | Tidak | `DemoBahan2027` |
+| `DEMO_UMKM_EMAIL` | Email akun demo UMKM Penerima (hanya untuk `npm run seed:judge`) | Tidak | `seclifedemoumkm@gmail.com` |
+| `DEMO_UMKM_PASSWORD` | Password akun demo UMKM Penerima (khusus simulasi juri) | Tidak | `DemoBahan2027` |
 
 > **Catatan Firebase & Google Maps**: Konfigurasi client Firebase saat ini berada pada `firebase-applet-config.json`. Jika Anda memindahkan proyek ke Firebase Console Anda sendiri, perbarui konfigurasi tersebut dan tambahkan domain deployment ke daftar *Authorized Domains*.
 
@@ -180,18 +180,20 @@ npm start
 
 ## 8. Akun Demo & Pengujian oleh Dewan Juri
 
-Untuk menjaga keamanan repository publik, **tidak ada email akun demo, password, maupun API key yang ditulis di kode atau README ini**.
+Untuk menjaga keamanan repository publik, **API key, secret server, kredensial database, maupun data pengguna pribadi tidak ditulis di kode atau README ini**. Untuk memudahkan pengujian dewan juri, 3 akun demo khusus simulasi lomba dicantumkan di bawah ini.
 
 Dewan juri dapat menguji aplikasi melalui salah satu cara berikut:
 1. **Akses Publik Tanpa Login**: Langsung buka [https://secondlife.web.id](https://secondlife.web.id) — halaman **Home** (`/`), **Explore** (`/explore`, `/textile`, `/organic`, `/service`), dan **FAQ** (`/faq`). Endpoint publik di kode terbaru tidak mengirim email, nomor telepon, alamat privat, maupun *draft*.
 2. **Daftar Akun Mandiri**: Klik **Masuk → Daftar** menggunakan email pribadi atau Google Sign-In untuk mencoba seluruh fitur terautentikasi (dashboard pribadi, tambah/ubah/hapus material & kebutuhan, serta **AI Rescue Agent**).
-3. **Akun Demo Khusus Juri (Berlabel `SIMULASI`)**: Kredensial akun demo disampaikan secara **privat** melalui dokumen/form pengumpulan lomba (tidak disimpan di repository publik). Peran yang disiapkan oleh `npm run seed:judge`:
+3. **Akun Demo Khusus Juri (Berlabel `SIMULASI`)**: Peran dan kredensial akun simulasi yang disiapkan oleh `npm run seed:judge`:
 
 | Peran | Organisasi (Data `SIMULASI`) | Stok / Kebutuhan Awal | Kredensial |
 |---|---|---|---|
-| **Pemilik Kain 1** | Konveksi Berkah Samarinda `[SIMULASI]` | `7 meter` Katun Biru (Lot A) + `4 meter` Denim Biru Tua | Disampaikan secara privat saat pengumpulan |
-| **Pemilik Kain 2** | Studio Jahit Nusantara `[SIMULASI]` | `6 meter` Katun Biru (Lot B) + `8 kg` Perca Poliester Merah | Disampaikan secara privat saat pengumpulan |
-| **UMKM Penerima** | UMKM Jahit Kreatif Samarinda `[SIMULASI]` | Kebutuhan `12 meter` Katun Biru Baik di Samarinda (terpenuhi gabungan `7 m + 6 m = 13 m`) | Disampaikan secara privat saat pengumpulan |
+| **Pemilik Kain 1** | Konveksi Berkah Samarinda `[SIMULASI]` | `7 meter` Katun Biru (Lot A) + `4 meter` Denim Biru Tua | Email: `seclifedemojuri@gmail.com`<br>Password: `DemoBahan2027` |
+| **Pemilik Kain 2** | Studio Jahit Nusantara `[SIMULASI]` | `6 meter` Katun Biru (Lot B) + `8 kg` Perca Poliester Merah | Email: `seclifedemojuri2@gmail.com`<br>Password: `DemoBahan2027` |
+| **UMKM Penerima** | UMKM Jahit Kreatif Samarinda `[SIMULASI]` | Kebutuhan `12 meter` Katun Biru Baik di Samarinda (terpenuhi gabungan `7 m + 6 m = 13 m`) | Email: `seclifedemoumkm@gmail.com`<br>Password: `DemoBahan2027` |
+
+Cara mencoba (akun simulasi). Pemilik 1 punya kain katun biru 7 meter, Pemilik 2 punya 6 meter, UMKM butuh 12 meter, di Samarinda. Masuk sebagai UMKM, buka chat, tulis: Butuh 12 meter kain katun biru di Samarinda. Periksa rencana, lalu tekan Setuju atau Tolak.
 
 > **Verifikasi Email di Firebase Authentication**: `npm run seed:judge` otomatis mengatur `emailVerified: true` melalui Firebase Admin SDK (`GOOGLE_APPLICATION_CREDENTIALS`). Untuk akun yang dibuat manual via Firebase Console, klik tautan verifikasi yang dikirim ke inbox email atau perbarui flag `emailVerified` melalui Firebase Admin SDK agar pengguna tidak tertahan di halaman `/verify-email`.
 >

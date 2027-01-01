@@ -80,7 +80,7 @@ function buildLocalMaterialAnalysisFallback(params: {
     recommendations = [
       'Cantumkan jenis keahlian, kapasitas slot, dan estimasi jadwal layanan.',
       'Pastikan wilayah operasional tertera jelas tanpa alamat privat.',
-      'Tunggu verifikasi admin sebelum status mitra tampil terverifikasi.',
+      'Tunggu peninjauan tim pengelola sebelum status mitra tampil terverifikasi.',
     ];
   }
 

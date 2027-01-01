@@ -184,7 +184,7 @@ export const materialAnalyses = pgTable('material_analyses', {
   userCorrection: text('user_correction').notNull().default(''),
   thinkingSummary: text('thinking_summary').notNull().default(''),
   accepted: boolean('accepted').notNull().default(false),
-  modelUsed: text('model_used').notNull().default('deepseek-chat'),
+  modelUsed: text('model_used').notNull().default('deepseek-flash'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 

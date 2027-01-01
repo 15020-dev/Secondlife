@@ -218,6 +218,11 @@ const AGENT_TOOLS_DECLARATIONS = [
         unit: { type: 'string', description: 'Satuan sesuai permintaan pengguna, misal: meter, kg, buah, pcs.' },
         location: { type: 'string', description: 'Kota/kabupaten atau provinsi di Indonesia, misal: Samarinda.' },
         notes: { type: 'string', description: 'Catatan tambahan seperti warna/kondisi yang diminta (opsional).' },
+        material_ids: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Daftar ID material nyata dari search_material_inventory yang diusulkan untuk digabung (opsional).',
+        },
       },
       required: ['required_material', 'category', 'material_type', 'quantity', 'unit', 'location'],
     },
@@ -760,7 +765,7 @@ export async function executeAgentTool(
         if (reqRow.seekerId !== ctx.user.id && !isAdmin) {
           const blockedOut = {
             blocked: true,
-            message: 'Hanya pemilik kebutuhan atau admin yang dapat membuat proposal penyelamatan untuk permintaan ini.',
+            message: 'Hanya pemilik kebutuhan yang dapat membuat proposal penyelamatan untuk permintaan ini.',
           };
           await logToolActivity({
             userId: ctx.user.id,
@@ -1277,20 +1282,70 @@ export async function executeAgentTool(
           };
         }
 
+        const requestedMatIds = Array.isArray(args['material_ids'])
+          ? Array.from(new Set(args['material_ids'].map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)))
+          : [];
+        const matchedSourceRows =
+          requestedMatIds.length > 0
+            ? await db
+                .select({
+                  id: materials.id,
+                  name: materials.name,
+                  quantity: materials.quantity,
+                  unit: materials.unit,
+                  ownerName: users.name,
+                  ownerOrg: users.organization,
+                })
+                .from(materials)
+                .innerJoin(users, eq(materials.ownerId, users.id))
+                .where(
+                  and(
+                    inArray(materials.id, requestedMatIds),
+                    eq(materials.isDemo, ctx.isDemo),
+                    eq(materials.isDraft, false),
+                    or(eq(materials.availabilityStatus, 'available'), eq(materials.availabilityStatus, 'matched')),
+                  ),
+                )
+            : [];
+        const ownerPlans =
+          matchedSourceRows.length > 0
+            ? matchedSourceRows.map((m) => ({
+                materialId: m.id,
+                materialName: m.name,
+                ownerName: m.ownerOrg || m.ownerName,
+                quantity: m.quantity,
+                unit: m.unit,
+              }))
+            : undefined;
+        const isMultiOwner = matchedSourceRows.length >= 2;
+        const totalMatchedQty = Number(matchedSourceRows.reduce((sum, m) => sum + Number(m.quantity), 0).toFixed(2));
+        const multiSummaryPrefix = isMultiOwner
+          ? `Gabungan ${matchedSourceRows.length} stok (${totalMatchedQty} ${unit}): ${matchedSourceRows
+              .map((m) => `${m.ownerOrg || m.ownerName} (${m.quantity} ${m.unit})`)
+              .join(' + ')}. `
+          : '';
+
         const actionId = `req-${crypto.randomUUID()}`;
         const pending: AgentPendingConfirmation = {
           actionId,
           actionType: 'create_request',
-          title: 'Konfirmasi Permintaan Baru',
-          summary: `Usulan simpan kebutuhan "${requiredMaterial}" (${quantity} ${unit}) di ${formatLocationLabel(location)}. Belum disimpan sebelum kamu menekan Setuju.`,
-          ownerName: ctx.user.name,
+          title: isMultiOwner ? 'Usulan gabungan stok dari beberapa pemilik' : 'Konfirmasi Permintaan Baru',
+          summary: `${multiSummaryPrefix}Usulan catat kebutuhan "${requiredMaterial}" (${quantity} ${unit}) di ${formatLocationLabel(location)}. Belum disimpan sebelum kamu menekan Setuju.`,
+          ownerName: isMultiOwner
+            ? `${matchedSourceRows.length} pemilik`
+            : ownerPlans?.[0]?.ownerName || ctx.user.name,
+          owners: ownerPlans,
           requiredMaterial,
           category,
           materialType,
           quantity,
           unit,
           location,
-          notes: notes || 'Usulan melalui SECOND LIFE AI Tool Calling (menunggu persetujuan pengguna).',
+          notes:
+            notes ||
+            (isMultiOwner
+              ? `Rencana gabungan lintas pemilik (menunggu persetujuan sebelum disimpan): ${multiSummaryPrefix.trim()}`
+              : 'Usulan melalui SECOND LIFE AI Tool Calling (menunggu persetujuan pengguna).'),
         };
 
         await db.insert(approvalRequests).values({
@@ -1629,7 +1684,7 @@ ATURAN HUMAN-IN-THE-LOOP (WAJIB DIPATUHI):
 1. Tool baca & analisis BOLEH dijalankan otomatis: \`search_material_inventory\`, \`search_recipient_requirements\`, \`check_material_compatibility\`, \`calculate_aggregation\`, dan \`get_rescue_tracking\`. Selalu panggil \`search_material_inventory\` sebelum menyebutkan barang apa pun — JANGAN mengarang stok, harga, jarak, atau nama pemilik.
 2. Aksi yang mengubah data (reservasi, kirim permintaan, catat kebutuhan, ubah status material) HANYA boleh **diusulkan** lewat tool antrean persetujuan (\`queue_material_request_approval\`, \`queue_item_inquiry_approval\`, \`update_material_status\`, atau \`create_rescue_proposal\` berstatus \`pending_approval\`), lalu **BERHENTI menunggu persetujuan pengguna**.
 3. DILARANG mengatakan "sudah dilakukan", "sudah disimpan", "sudah dikirim", "sudah direservasi", "sudah diubah", atau "berhasil dicatat" untuk aksi yang belum dieksekusi setelah pengguna menekan tombol **Setuju**. Bila tool mengembalikan \`queued: true\` atau \`waiting_approval\`, jelaskan dengan tegas bahwa itu baru **usulan rencana** dan belum ada data yang berubah.
-4. Kalau barang yang dicari tidak ketemu atau jumlahnya belum mencukupi, bilang terus terang. Jika pengguna menyatakan membutuhkan material dengan jumlah & lokasi (contoh: "Butuh 12 meter kain katun biru di Samarinda"), cari stok nyata terlebih dahulu. Bila stok cukup lewat gabungan beberapa pemilik atau belum mencukupi, sebutkan rincian bahan, jumlah, dan pemilik lalu usulkan rencana melalui \`queue_material_request_approval\` (atau \`queue_item_inquiry_approval\` untuk 1 barang spesifik).
+4. Kalau barang yang dicari tidak ketemu atau jumlahnya belum mencukupi, bilang terus terang. Jika pengguna menyatakan membutuhkan material dengan jumlah & lokasi (contoh: "Butuh 12 meter kain katun biru di Samarinda"), cari stok nyata terlebih dahulu. Bila stok cukup lewat gabungan beberapa pemilik atau belum mencukupi, sebutkan rincian bahan, jumlah, dan pemilik lalu usulkan rencana melalui \`queue_material_request_approval\` dengan menyertakan \`material_ids\` dari hasil pencarian (atau \`queue_item_inquiry_approval\` untuk 1 barang spesifik).
 5. Jangan pernah menyetujui, menolak, atau mengeksekusi alokasi sendiri. Semua aksi tulis penting wajib menunggu tombol **Setuju / Tolak** dari pengguna.
 6. Pisahkan dengan tegas makanan layak dikonsumsi dari sisa organik untuk kompos — jangan pernah menyatukan keduanya.
 7. Untuk skenario kebutuhan kain/material yang sudah tercatat, panggil \`search_recipient_requirements\`, lalu \`check_material_compatibility\` dan \`calculate_aggregation\`.

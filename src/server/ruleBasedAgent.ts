@@ -803,7 +803,7 @@ async function fetchRawListings(isDemo: boolean) {
     })
     .from(materials)
     .innerJoin(users, eq(materials.ownerId, users.id))
-    .where(eq(materials.isDemo, isDemo))
+    .where(and(eq(materials.isDemo, isDemo), eq(materials.isDraft, false)))
     .orderBy(desc(materials.createdAt));
 }
 
@@ -851,7 +851,7 @@ export async function search_items(
   const matched = rows.filter((r) => {
     if (freeOnly && !r.isFree) return false;
     if (tokens.length === 0) return true;
-    const hay = `${r.name} ${r.category} ${r.materialType} ${r.description} ${r.handlingRule}`.toLowerCase();
+    const hay = `${r.name} ${r.category} ${r.materialType} ${r.color} ${r.description} ${r.handlingRule}`.toLowerCase();
     return tokens.some((tok) => hay.includes(tok));
   });
 
@@ -2031,9 +2031,15 @@ export async function runRuleBasedAgent(params: {
     'filter_by_location',
   );
 
-  // Cek ketersediaan & kecukupan jumlah
+  // Cek ketersediaan & kecukupan jumlah (utamakan satuan yang sama jika disebutkan, mis. meter)
   const tAvail = Date.now();
-  const availability = check_availability(locFiltered, effectiveQty);
+  const unitMatchedLocFiltered = effectiveUnit
+    ? locFiltered.filter((i) => i.unit.toLowerCase() === effectiveUnit.toLowerCase())
+    : locFiltered;
+  const availability = check_availability(
+    unitMatchedLocFiltered.length > 0 ? unitMatchedLocFiltered : locFiltered,
+    effectiveQty,
+  );
   pushStep(
     'Memeriksa ketersediaan dan jumlah',
     effectiveQty

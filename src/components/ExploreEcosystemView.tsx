@@ -2033,7 +2033,7 @@ export function ExploreEcosystemView({
                   {selectedPartner.verificationStatus === 'verified'
                     ? 'Terverifikasi'
                     : selectedPartner.verificationStatus === 'pending_verification'
-                      ? 'Menunggu Verifikasi Admin'
+                      ? 'Menunggu Peninjauan'
                       : 'Ditolak'}
                 </strong>
               </p>
