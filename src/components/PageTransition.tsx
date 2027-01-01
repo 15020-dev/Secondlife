@@ -22,10 +22,10 @@ export function PageTransition({
   return (
     <motion.div
       key={pageKey}
-      initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 10 }}
+      initial={prefersReduced ? { opacity: 1, y: 0 } : { opacity: 0.99, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: prefersReduced ? 0 : 0.3,
+        duration: prefersReduced ? 0 : 0.28,
         ease: SL_EASE,
       }}
       className={className}
@@ -47,16 +47,5 @@ export function NavbarMountReveal({
   children: React.ReactNode;
   className?: string;
 }) {
-  const prefersReduced = useReducedMotion();
-
-  return (
-    <motion.div
-      initial={prefersReduced ? { opacity: 1 } : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: prefersReduced ? 0 : 0.35, ease: SL_EASE }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={className}>{children}</div>;
 }

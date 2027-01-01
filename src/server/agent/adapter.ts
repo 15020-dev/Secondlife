@@ -21,23 +21,34 @@ export interface DeepSeekConfig {
 
 export const DEFAULT_DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
 export const DEFAULT_DEEPSEEK_MODEL = 'deepseek-flash';
+export const DEFAULT_ENRAI_MODEL = 'DeepSeek V4.1 Flash';
+
+function resolveSafeModel(envModelRaw: string | undefined, baseUrl: string): string {
+  const envModel = envModelRaw?.trim();
+  const isEnrai = baseUrl.toLowerCase().includes('enrai.web.id');
+  if (!envModel || envModel.toLowerCase() === 'deepseek-chat') {
+    return isEnrai ? DEFAULT_ENRAI_MODEL : DEFAULT_DEEPSEEK_MODEL;
+  }
+  return envModel;
+}
 
 export function getDeepSeekConfig(): DeepSeekConfig | null {
   const apiKey = process.env['DEEPSEEK_API_KEY']?.trim();
   if (apiKey && apiKey !== 'MY_DEEPSEEK_API_KEY') {
     const rawBase = process.env['DEEPSEEK_BASE_URL']?.trim() || DEFAULT_DEEPSEEK_BASE_URL;
     const baseUrl = rawBase.replace(/\/+$/, '');
-    const model = process.env['DEEPSEEK_MODEL']?.trim() || DEFAULT_DEEPSEEK_MODEL;
+    const model = resolveSafeModel(process.env['DEEPSEEK_MODEL'], baseUrl);
     return { apiKey, baseUrl, model };
   }
 
   const llmKey = process.env['LLM_API_KEY']?.trim();
   const llmBase = process.env['LLM_BASE_URL']?.trim();
   if (llmKey && llmBase) {
+    const baseUrl = llmBase.replace(/\/+$/, '');
     return {
       apiKey: llmKey,
-      baseUrl: llmBase.replace(/\/+$/, ''),
-      model: process.env['LLM_MODEL']?.trim() || DEFAULT_DEEPSEEK_MODEL,
+      baseUrl,
+      model: resolveSafeModel(process.env['LLM_MODEL'], baseUrl),
     };
   }
   return null;

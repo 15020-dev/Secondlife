@@ -88,11 +88,11 @@ Salin `.env.example` menjadi `.env` pada mesin lokal atau atur melalui panel sec
 | `SQL_ADMIN_USER` | Username admin DB untuk migrasi/seed skema (opsional) | Tidak | `postgres` |
 | `SQL_ADMIN_PASSWORD` | Password admin DB untuk migrasi/seed skema (opsional) | Tidak | `your_admin_password` |
 | `DEEPSEEK_API_KEY` | Kunci API DeepSeek di sisi server (jika kosong, agen memakai `rule-based-local`) | Tidak | `your_deepseek_api_key` |
-| `DEEPSEEK_MODEL` | Nama model DeepSeek | Tidak | `deepseek-flash` |
-| `DEEPSEEK_BASE_URL` | Base URL DeepSeek API | Tidak | `https://api.deepseek.com` |
+| `DEEPSEEK_MODEL` | Nama model DeepSeek (sesuai `/v1/models`) | Tidak | `DeepSeek V4.1 Flash` (Enrai) / `deepseek-flash` |
+| `DEEPSEEK_BASE_URL` | Base URL Enrai / DeepSeek API | Tidak | `https://enrai.web.id/v1` atau `https://api.deepseek.com` |
 | `LLM_API_KEY` | Kunci alternatif endpoint OpenAI-kompatibel | Tidak | `your_llm_api_key` |
 | `LLM_BASE_URL` | Base URL alternatif endpoint OpenAI-kompatibel | Tidak | `https://api.example.com/v1` |
-| `LLM_MODEL` | Nama model alternatif endpoint OpenAI-kompatibel | Tidak | `deepseek-flash` |
+| `LLM_MODEL` | Nama model alternatif endpoint OpenAI-kompatibel | Tidak | `DeepSeek V4.1 Flash` |
 | `APP_URL` | URL publik deployment aplikasi | Tidak | `https://secondlife.example.app` |
 | `PORT` | Port HTTP server Express (default `3000`) | Tidak | `3000` |
 | `SQL_SSL` | Aktifkan SSL koneksi PostgreSQL/drizzle-kit (`true`/`false`, opsional) | Tidak | `false` |
@@ -211,7 +211,7 @@ Cara mencoba (akun simulasi). Pemilik 1 punya kain katun biru 7 meter, Pemilik 2
   - Google Maps Platform (`@vis.gl/react-google-maps`)
   - DeepSeek API (adapter LLM sisi server dengan antrean koncurrency-safe)
 - **Sumber Data Wilayah**: Basis data referensi administratif saat ini memuat **38 provinsi, 514 kabupaten/kota, 7.285 kecamatan, dan 83.762 desa/kelurahan** di Indonesia (`src/db/seedIndonesia.ts`) untuk mendukung fokus MVP di Kota Samarinda agar siap diperluas.
-- **Catatan Orisinalitas & Alat AI**: Desain antarmuka, arsitektur aplikasi, logika pencocokan, orchestrator AI Rescue Agent dengan HITL, serta alur pelacakan siklus hidup dikembangkan untuk proyek **SECOND LIFE — Material Rescue Agent** pada **Tech League 2026**. Penyusunan dan peninjauan kode turut dibantu oleh alat bantu pengembangan berbasis AI (`[ISI: daftar alat AI yang digunakan selama pengembangan]`).
+- **Catatan Orisinalitas & Alat AI**: Desain antarmuka, arsitektur aplikasi, logika pencocokan, orchestrator AI Rescue Agent dengan HITL, serta alur pelacakan siklus hidup dikembangkan untuk proyek **SECOND LIFE — Material Rescue Agent** pada **Tech League 2026**. Penyusunan dan peninjauan kode turut dibantu oleh alat bantu pengembangan berbasis AI (Google AI Studio (Gemini) untuk pengembangan, Claude untuk review dan penyusunan prompt, serta DeepSeek lewat Enrai sebagai model di aplikasi).
 
 ---
 

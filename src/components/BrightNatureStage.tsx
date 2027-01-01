@@ -48,7 +48,7 @@ export function BrightNatureStage({
       role={role}
       aria-live="polite"
       aria-label={ariaLabel}
-      initial={prefersReduced ? { opacity: 1 } : { opacity: 0 }}
+      initial={{ opacity: 1 }}
       animate={
         exiting
           ? { opacity: 0, scale: prefersReduced ? 1 : 1.016 }

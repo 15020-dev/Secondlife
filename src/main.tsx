@@ -18,12 +18,40 @@ console.error = (...args: unknown[]) => {
   }
 };
 
-createRoot(document.getElementById('root')!).render(
-  <ErrorBoundary fallbackTitle="Aplikasi Second Life Perlu Dimuat Ulang">
-    <MotionConfig reducedMotion="user">
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </MotionConfig>
-  </ErrorBoundary>,
-);
+const rootElement = document.getElementById('root');
+
+function renderPreMountFallback() {
+  if (!rootElement || rootElement.childElementCount > 0) return;
+  window.setTimeout(() => {
+    if (!rootElement || rootElement.childElementCount > 0) return;
+    rootElement.innerHTML =
+      '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#F8FAF8;color:#172B25;font-family:system-ui,sans-serif;"><div style="max-width:420px;width:100%;background:#FFFFFF;border:1px solid rgba(6,78,59,0.14);border-radius:24px;padding:28px;text-align:center;box-shadow:0 16px 40px rgba(2,44,34,0.08);"><h1 style="margin:0 0 8px;font-size:18px;font-weight:700;">Aplikasi Second Life Perlu Dimuat Ulang</h1><p style="margin:0 0 18px;font-size:13px;line-height:1.6;color:#3F5951;">Terjadi gangguan saat memuat halaman. Klik tombol di bawah untuk menyegarkan tampilan.</p><button type="button" onclick="window.location.reload()" style="border:0;border-radius:9999px;background:#064E3B;color:#FFFFFF;padding:10px 20px;font-size:13px;font-weight:600;cursor:pointer;">Muat Ulang Halaman</button></div></div>';
+  }, 150);
+}
+
+window.addEventListener('error', () => {
+  renderPreMountFallback();
+});
+
+window.addEventListener('unhandledrejection', (ev) => {
+  const msg = String(ev.reason || '');
+  if (
+    rootElement &&
+    rootElement.childElementCount === 0 &&
+    /module|chunk|import|syntax|reference|typeerror/i.test(msg)
+  ) {
+    renderPreMountFallback();
+  }
+});
+
+if (rootElement) {
+  createRoot(rootElement).render(
+    <ErrorBoundary fallbackTitle="Aplikasi Second Life Perlu Dimuat Ulang">
+      <MotionConfig reducedMotion="user">
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </MotionConfig>
+    </ErrorBoundary>,
+  );
+}
