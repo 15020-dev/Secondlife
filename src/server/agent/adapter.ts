@@ -75,7 +75,11 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function runSerialized<T>(fn: () => Promise<T>): Promise<T> {
+async function runSerialized<T>(
+  fn: () => Promise<T>,
+  maxQueueWaitMs?: number,
+): Promise<T> {
+  const enqueuedAt = Date.now();
   const prev = deepSeekQueue;
   let release!: () => void;
   deepSeekQueue = new Promise<void>((resolve) => {
@@ -83,6 +87,13 @@ async function runSerialized<T>(fn: () => Promise<T>): Promise<T> {
   });
 
   await prev;
+  const waitedMs = Date.now() - enqueuedAt;
+  if (typeof maxQueueWaitMs === 'number' && maxQueueWaitMs > 0 && waitedMs >= maxQueueWaitMs) {
+    release();
+    throw new Error(
+      `TIMEOUT: Antrean layanan AI sedang padat (${waitedMs} ms). Menggunakan hasil aturan lokal.`,
+    );
+  }
   const elapsed = Date.now() - lastDeepSeekFinishedAt;
   if (lastDeepSeekFinishedAt > 0 && elapsed < MIN_GAP_MS) {
     await sleep(MIN_GAP_MS - elapsed);
@@ -92,6 +103,24 @@ async function runSerialized<T>(fn: () => Promise<T>): Promise<T> {
   } finally {
     lastDeepSeekFinishedAt = Date.now();
     release();
+  }
+}
+
+export function extractJsonObject<T = Record<string, unknown>>(raw: string): T {
+  const trimmed = raw.trim();
+  const unfenced = trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  try {
+    return JSON.parse(unfenced) as T;
+  } catch {
+    const start = unfenced.indexOf('{');
+    const end = unfenced.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      return JSON.parse(unfenced.slice(start, end + 1)) as T;
+    }
+    throw new Error('Format JSON dari layanan AI tidak dapat dibaca.');
   }
 }
 
@@ -108,6 +137,8 @@ export async function callDeepSeekChat(params: {
   temperature?: number;
   responseFormatJson?: boolean;
   timeoutMs?: number;
+  maxRetries?: number;
+  maxQueueWaitMs?: number;
   modelOverride?: string;
 }): Promise<DeepSeekChatResult> {
   const cfg = getDeepSeekConfig();
@@ -118,6 +149,11 @@ export async function callDeepSeekChat(params: {
   }
 
   const model = params.modelOverride?.trim() || cfg.model;
+  const timeoutMs = params.timeoutMs ?? 25_000;
+  const maxRetries =
+    typeof params.maxRetries === 'number' && params.maxRetries >= 0
+      ? params.maxRetries
+      : MAX_429_RETRIES;
   const body: Record<string, unknown> = {
     model,
     messages: params.messages,
@@ -137,9 +173,9 @@ export async function callDeepSeekChat(params: {
   return runSerialized(async () => {
     let lastError: Error | null = null;
 
-    for (let attempt = 0; attempt <= MAX_429_RETRIES; attempt++) {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), params.timeoutMs ?? 25_000);
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
           method: 'POST',
@@ -151,7 +187,7 @@ export async function callDeepSeekChat(params: {
           signal: controller.signal,
         });
 
-        if (res.status === 429 && attempt < MAX_429_RETRIES) {
+        if (res.status === 429 && attempt < maxRetries) {
           const retryAfterRaw = res.headers.get('retry-after');
           const retryAfterSec = retryAfterRaw ? Number(retryAfterRaw) : NaN;
           const waitMs =
@@ -190,8 +226,15 @@ export async function callDeepSeekChat(params: {
           model: data.model || model,
         };
       } catch (err) {
-        lastError = err instanceof Error ? err : new Error(String(err));
-        if (attempt === MAX_429_RETRIES || !lastError.message.includes('429')) {
+        const rawErr = err instanceof Error ? err : new Error(String(err));
+        if (rawErr.name === 'AbortError' || controller.signal.aborted) {
+          lastError = new Error(
+            `TIMEOUT: Layanan analisis melebihi batas waktu ${Math.round(timeoutMs / 1000)} detik.`,
+          );
+          throw lastError;
+        }
+        lastError = rawErr;
+        if (attempt >= maxRetries || !lastError.message.includes('429')) {
           throw lastError;
         }
         await sleep(1_200 * (attempt + 1));
@@ -201,7 +244,7 @@ export async function callDeepSeekChat(params: {
     }
 
     throw lastError || new Error('Layanan SECOND LIFE AI sedang sibuk. Silakan coba lagi sebentar.');
-  });
+  }, params.maxQueueWaitMs);
 }
 
 export function buildFallbackProviderStatus(

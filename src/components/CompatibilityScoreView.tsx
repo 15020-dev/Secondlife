@@ -10,6 +10,7 @@ import {
   Loader2,
   MapPin,
   PlusCircle,
+  RotateCcw,
   Ruler,
   Search,
   ShieldCheck,
@@ -615,9 +616,23 @@ export function CompatibilityScoreView({
           </div>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-2xl border border-[#D12C4A]/25 bg-[#FDE8EC] px-4 py-3 text-xs font-semibold text-[#A11D38] dark:bg-[#3A1620] dark:text-[#FDA4AF]">
-              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {error}
+            <div
+              role="alert"
+              className="flex flex-col justify-between gap-3 rounded-2xl border border-[#D12C4A]/25 bg-[#FDE8EC] px-4 py-3 text-xs font-semibold text-[#A11D38] sm:flex-row sm:items-center dark:bg-[#3A1620] dark:text-[#FDA4AF]"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => runMatch(sortBy)}
+                disabled={loading}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#A11D38]/30 bg-white px-3.5 py-1.5 text-xs font-bold text-[#A11D38] transition-colors hover:bg-[#A11D38] hover:text-white disabled:opacity-60 dark:border-[#FDA4AF]/35 dark:bg-[#240D13] dark:text-[#FECDD3] dark:hover:bg-[#A11D38]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Coba Lagi
+              </button>
             </div>
           )}
 
@@ -782,7 +797,7 @@ export function CompatibilityScoreView({
                   Ringkasan Second Life AI
                 </p>
                 <span className="text-[11px] font-medium text-[#047857] dark:text-[#6EE7B7]">
-                  · Compatibility Analysis · {result.totalEvaluated} listing dievaluasi
+                  · {result.providerLabel} · {result.totalEvaluated} listing dievaluasi
                 </span>
               </div>
               <p className="text-sm leading-relaxed text-[#172B25] dark:text-[#D1FAE5]">

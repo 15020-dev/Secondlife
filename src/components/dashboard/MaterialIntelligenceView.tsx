@@ -117,6 +117,7 @@ export function MaterialIntelligenceView({
 
   // Active result & operations
   const [analyzing, setAnalyzing] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [activeResult, setActiveResult] = useState<SmartMaterialAnalysisData | null>(null);
   const [matchBusy, setMatchBusy] = useState(false);
   const [matchResult, setMatchResult] = useState<SmartMatchResponse | null>(null);
@@ -220,22 +221,22 @@ export function MaterialIntelligenceView({
     reader.readAsDataURL(file);
   };
 
-  const handleAnalyze = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const runAnalysis = async () => {
     setMatchResult(null);
     setPendingApproval(null);
     setEditOpen(false);
+    setAnalyzeError(null);
 
     if (
       (method === 'image' && !imageDataUrl) ||
       ((method === 'text' || method === 'mixed') && !inputText.trim() && !imageDataUrl)
     ) {
-      onNotify(
+      const msg =
         method === 'image'
           ? 'Unggah foto material terlebih dahulu.'
-          : 'Tuliskan deskripsi material terlebih dahulu.',
-        'error',
-      );
+          : 'Tuliskan deskripsi material terlebih dahulu.';
+      setAnalyzeError(msg);
+      onNotify(msg, 'error');
       return;
     }
 
@@ -271,10 +272,17 @@ export function MaterialIntelligenceView({
       onNotify('Analisis selesai dan tersimpan ke riwayatmu.', 'success');
       if (tab === 'dashboard') loadDashboard();
     } catch (err) {
-      onNotify(toFriendlyErrorMessage(err, 'Belum bisa menganalisis material saat ini.'), 'error');
+      const msg = toFriendlyErrorMessage(err, 'Belum bisa menganalisis material saat ini.');
+      setAnalyzeError(msg);
+      onNotify(msg, 'error');
     } finally {
       setAnalyzing(false);
     }
+  };
+
+  const handleAnalyze = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runAnalysis();
   };
 
   const handleRunMatch = async (target: SmartMaterialAnalysisData) => {
@@ -722,6 +730,23 @@ export function MaterialIntelligenceView({
                 className="sl-input-focus w-full rounded-xl border border-[#064E3B]/15 bg-white px-3 py-2 text-xs font-bold text-[#172B25] outline-none dark:border-[#A7F3D0]/18 dark:bg-[#092019] dark:text-[#ECFDF5]"
               />
             </div>
+
+            {analyzeError && (
+              <div
+                role="alert"
+                className="flex flex-col justify-between gap-2.5 rounded-xl border border-[#D12C4A]/25 bg-[#FDE8EC] px-3.5 py-2.5 text-xs font-bold text-[#A11D38] sm:flex-row sm:items-center dark:bg-[#3A1620] dark:text-[#FDA4AF]"
+              >
+                <span>{analyzeError}</span>
+                <button
+                  type="button"
+                  onClick={() => void runAnalysis()}
+                  disabled={analyzing}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#A11D38]/30 bg-white px-3 py-1 text-xs font-bold text-[#A11D38] transition-colors hover:bg-[#A11D38] hover:text-white disabled:opacity-60 dark:border-[#FDA4AF]/35 dark:bg-[#240D13] dark:text-[#FECDD3]"
+                >
+                  Coba Lagi
+                </button>
+              </div>
+            )}
 
             <button
               type="submit"

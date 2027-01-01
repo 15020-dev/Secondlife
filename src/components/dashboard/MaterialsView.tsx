@@ -67,6 +67,8 @@ interface AnalysisPreview {
   verificationNotes: string;
   thinkingSummary: string;
   modelUsed: string;
+  usedLlm?: boolean;
+  fallbackReason?: 'no_api_key' | 'timeout' | 'llm_error' | null;
 }
 
 const makeEmptyForm = (group: ListingGroup = 'ITEMS') => ({
@@ -302,17 +304,23 @@ export function MaterialsView({
           condition: form.condition,
           cleanliness: form.cleanliness,
           description: form.description,
-          imageDataUrl: form.imageUrl,
+          // Backend metadata analysis does not inspect raw image pixels; skip multi-MB base64 upload to prevent slow requests/timeouts.
+          hasImage: Boolean(form.imageUrl),
         },
       });
       setAiResult(res.analysis);
       setSavedAnalysis(res.savedRecord);
-      onNotify('Scan AI selesai! Kamu tetap bisa ubah hasilnya sebelum disimpan.', 'success');
+      onNotify(
+        res.analysis.usedLlm === false
+          ? 'Analisis awal memakai aturan lokal (AI sedang lambat/tidak aktif). Periksa kembali sebelum disimpan.'
+          : 'Scan AI selesai! Kamu tetap bisa ubah hasilnya sebelum disimpan.',
+        'success',
+      );
     } catch (err) {
       setAiError(
         err instanceof Error
           ? err.message
-          : 'Fitur Scan AI lagi tidak tersedia. Kamu tetap bisa simpan manual ya.',
+          : 'Fitur Scan AI sedang tidak tersedia. Klik Coba Lagi atau lanjutkan isi manual.',
       );
     } finally {
       setAnalyzing(false);
@@ -1073,8 +1081,19 @@ export function MaterialsView({
                 )}
 
                 {aiError && (
-                  <div className="rounded-lg border border-[#D12C4A]/20 bg-[#FDE8EC] p-2.5 text-xs font-bold text-[#A11D38] dark:bg-[#3A161F] dark:text-[#FECDD3]">
-                    {aiError}
+                  <div
+                    role="alert"
+                    className="flex flex-col justify-between gap-2.5 rounded-lg border border-[#D12C4A]/20 bg-[#FDE8EC] p-3 text-xs font-bold text-[#A11D38] sm:flex-row sm:items-center dark:bg-[#3A161F] dark:text-[#FECDD3]"
+                  >
+                    <span>{aiError}</span>
+                    <button
+                      type="button"
+                      onClick={handleScanWithAi}
+                      disabled={analyzing}
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#A11D38]/30 bg-white px-3 py-1 text-xs font-bold text-[#A11D38] transition-colors hover:bg-[#A11D38] hover:text-white disabled:opacity-60 dark:border-[#FECDD3]/30 dark:bg-[#240D13] dark:text-[#FECDD3]"
+                    >
+                      Coba Lagi
+                    </button>
                   </div>
                 )}
 
@@ -1084,6 +1103,11 @@ export function MaterialsView({
                       <span>Perkiraan: {aiResult.predictedType}</span>
                       <span className="text-[#047857] dark:text-[#6EE7B7]">Keyakinan: {aiResult.confidence}</span>
                     </div>
+                    {aiResult.usedLlm === false && (
+                      <p className="rounded-lg border border-[#D97706]/25 bg-[#FEF3C7]/70 px-2.5 py-1.5 text-[11px] font-semibold text-[#92400E] dark:border-[#FCD34D]/25 dark:bg-[#3B2A0C] dark:text-[#FDE68A]">
+                        {aiResult.verificationNotes}
+                      </p>
+                    )}
                     <p className="font-medium text-[#172B25] dark:text-[#ECFDF5]">{aiResult.visualCharacteristics}</p>
                     <p className="font-medium text-[#3F5951] dark:text-[#A7D3C5]">
                       Ide pemanfaatan: {aiResult.recommendations.join(' · ')}

@@ -131,6 +131,7 @@ smartMaterialRouter.post(
       const loc: SupportedLocation =
         d.location || user.regencyId || normalizeLocation(user.location) || 'semua';
 
+      const reqStartMs = Date.now();
       const result = await analyze_material({
         method: d.method as AnalysisMethod,
         title: d.title,
@@ -151,7 +152,7 @@ smartMaterialRouter.post(
       });
 
       const sessionId = `smart_sort_${user.id}_${Date.now()}`;
-      await Promise.all(
+      void Promise.all(
         result.trace.map((step) =>
           recordAgentToolCall({
             userId: user.id,
@@ -171,7 +172,9 @@ smartMaterialRouter.post(
             durationMs: step.durationMs,
           }),
         ),
-      );
+      ).catch((logErr) => {
+        console.warn('Gagal mencatat trace smart-material (non-blocking):', logErr);
+      });
 
       let savedRecord = null;
       if (d.saveImmediately) {
@@ -181,9 +184,15 @@ smartMaterialRouter.post(
         });
       }
 
+      const totalMs = Date.now() - reqStartMs;
+      if (totalMs > 2_000) {
+        console.warn(`[smart-material/analyze] total=${totalMs}ms provider=${result.providerUsed} method=${d.method}`);
+      }
+
       res.json({
         analysis: result,
         saved: savedRecord,
+        timingMs: totalMs,
       });
     } catch (error) {
       console.error('Gagal menganalisis material:', error);

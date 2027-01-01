@@ -24,7 +24,7 @@ import {
   type MaterialGroupKey,
   type SortingClassKey,
 } from '../shared/materialTaxonomy.ts';
-import { callDeepSeekChat, getAgentProviderStatus } from './agent/adapter.ts';
+import { callDeepSeekChat, extractJsonObject, getAgentProviderStatus } from './agent/adapter.ts';
 
 export interface DetectedComponent {
   name: string;
@@ -1283,12 +1283,14 @@ async function tryDeepSeekMaterialObserve(params: {
       ],
       responseFormatJson: true,
       temperature: 0.2,
-      timeoutMs: 15_000,
+      timeoutMs: 7_000,
+      maxRetries: 0,
+      maxQueueWaitMs: 1_500,
     });
 
     const raw = res.content.trim();
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as {
+    const parsed = extractJsonObject<{
       title?: string;
       materialGroup?: string;
       subcategory?: string;
@@ -1296,7 +1298,7 @@ async function tryDeepSeekMaterialObserve(params: {
       damageHint?: DamageLevel;
       safetyAlert?: string;
       components?: DetectedComponent[];
-    };
+    }>(raw);
     const validKey = MATERIAL_TAXONOMY_GROUPS.some((g) => g.key === parsed.materialGroup)
       ? (parsed.materialGroup as MaterialGroupKey)
       : 'UNKNOWN';

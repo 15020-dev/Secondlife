@@ -387,6 +387,22 @@ app.get('/api/public/agent/status', (_req: Request, res: Response) => {
 
 // Helper aman untuk memuat material nyata publik bagi mesin Compatibility Score (tanpa demo/draft/PII)
 async function loadPublicScoringMaterials(locationFilter?: string): Promise<ScoringMaterialInput[]> {
+  const locRaw = (locationFilter || '').trim().toLowerCase();
+  const whereClauses = [
+    eq(materials.isDemo, false),
+    eq(materials.isDraft, false),
+    eq(users.isDemo, false),
+    eq(users.isActive, true),
+    sql`${materials.quantity} >= 0`,
+  ];
+  if (locRaw === 'all_kalimantan' || locRaw === 'kalimantan') {
+    whereClauses.push(inArray(materials.provinceId, ['61', '62', '63', '64', '65']));
+  } else if (/^\d{2}$/.test(locRaw)) {
+    whereClauses.push(eq(materials.provinceId, locRaw));
+  } else if (/^\d{2}\.\d{2}$/.test(locRaw)) {
+    whereClauses.push(eq(materials.regencyId, locRaw));
+  }
+
   const rows = await db
     .select({
       id: materials.id,
@@ -415,15 +431,7 @@ async function loadPublicScoringMaterials(locationFilter?: string): Promise<Scor
     })
     .from(materials)
     .innerJoin(users, eq(materials.ownerId, users.id))
-    .where(
-      and(
-        eq(materials.isDemo, false),
-        eq(materials.isDraft, false),
-        eq(users.isDemo, false),
-        eq(users.isActive, true),
-        sql`${materials.quantity} >= 0`,
-      ),
-    )
+    .where(and(...whereClauses))
     .orderBy(desc(materials.createdAt))
     .limit(150);
 
@@ -431,7 +439,6 @@ async function loadPublicScoringMaterials(locationFilter?: string): Promise<Scor
   const provNameMap = new Map(regionCache.provinces.map((p) => [p.id, p.name]));
   const regInfoMap = new Map(regionCache.regencies.map((r) => [r.id, r]));
 
-  const locRaw = (locationFilter || '').trim().toLowerCase();
   const filterByLoc =
     locRaw &&
     locRaw !== 'semua' &&
@@ -508,8 +515,10 @@ app.post('/api/public/compatibility/match', compatibilityLimiter, async (req: Re
       return;
     }
 
+    const reqStartMs = Date.now();
     const input = parsed.data;
     const candidates = await loadPublicScoringMaterials(input.location);
+    const dbMs = Date.now() - reqStartMs;
     const evaluation = evaluateMaterialCompatibilityBatch(
       {
         materialType: input.materialType,
@@ -529,7 +538,6 @@ app.post('/api/public/compatibility/match', compatibilityLimiter, async (req: Re
       },
     );
 
-    const providerStatus = getAgentProviderStatus();
     const effectiveType =
       input.materialType === 'Other' && input.customMaterialType
         ? input.customMaterialType
@@ -542,7 +550,7 @@ app.post('/api/public/compatibility/match', compatibilityLimiter, async (req: Re
           input.location && !['semua', 'all_indonesia', 'indonesia'].includes(input.location.toLowerCase())
             ? formatLocationLabel(input.location)
             : 'Indonesia'
-        }. Kami tidak membuat rekomendasi palsu — tambahkan listing material pertama atau simpan kebutuhan "${effectiveType}" (${input.requiredQuantity} meter) agar langsung terhubung saat supplier tersedia.`;
+        }. Kami tidak membuat rekomendasi palsu — tambahkan listing material pertama atau simpan kebutuhan "${effectiveType}" (${input.requiredQuantity} ${input.unit || 'meter'}) agar langsung terhubung saat supplier tersedia.`;
       }
       const top = evaluation.matches[0];
       const base = `Dievaluasi ${evaluation.totalEvaluated} material nyata menggunakan bobot Material Type 30%, Color 25%, Condition 20%, dan Quantity 25%. Hasil tertinggi adalah "${top.materialName}" (${top.compatibilityScore}% · ${top.tier.label}).`;
@@ -557,19 +565,20 @@ app.post('/api/public/compatibility/match', compatibilityLimiter, async (req: Re
 
     let aiOverview = deterministicOverview;
     let usedLlm = false;
+    let fallbackReason: 'no_api_key' | 'timeout' | 'llm_error' | null = null;
     const llmCfg = getDeepSeekConfig();
-    if (llmCfg) {
+    if (!llmCfg) {
+      fallbackReason = 'no_api_key';
+    } else if (evaluation.totalEvaluated > 0) {
+      // Hanya panggil LLM untuk narasi saat ada hasil material; batasi fail-fast agar tidak menahan skor deterministik.
       try {
-        const snapshot =
-          evaluation.matches.length > 0
-            ? evaluation.matches
-                .slice(0, 5)
-                .map(
-                  (m, i) =>
-                    `${i + 1}. ${m.materialName} (${m.supplierName}) | Skor: ${m.compatibilityScore}% (${m.tier.label}) | Jenis: ${m.breakdown.materialType.score ?? 'Data belum tersedia'} | Warna: ${m.breakdown.color.score ?? 'Data belum tersedia'} | Kondisi: ${m.breakdown.condition.score ?? 'Data belum tersedia'} | Kuantitas: ${m.breakdown.quantity.score ?? 'Data belum tersedia'} (tersedia ${m.availableQuantity} ${m.unit}${m.shortfallMeters ? `, kurang ${m.shortfallMeters} m` : ''})`,
-                )
-                .join('\n')
-            : '(0 material aktif ditemukan di database PostgreSQL.)';
+        const snapshot = evaluation.matches
+          .slice(0, 5)
+          .map(
+            (m, i) =>
+              `${i + 1}. ${m.materialName} (${m.supplierName}) | Skor: ${m.compatibilityScore}% (${m.tier.label}) | Jenis: ${m.breakdown.materialType.score ?? 'Data belum tersedia'} | Warna: ${m.breakdown.color.score ?? 'Data belum tersedia'} | Kondisi: ${m.breakdown.condition.score ?? 'Data belum tersedia'} | Kuantitas: ${m.breakdown.quantity.score ?? 'Data belum tersedia'} (tersedia ${m.availableQuantity} ${m.unit}${m.shortfallMeters ? `, kurang ${m.shortfallMeters} m` : ''})`,
+          )
+          .join('\n');
 
         const llmRes = await callDeepSeekChat({
           messages: [
@@ -580,18 +589,30 @@ app.post('/api/public/compatibility/match', compatibilityLimiter, async (req: Re
             },
             {
               role: 'user',
-              content: `Kebutuhan UMKM: ${effectiveType}, warna ${effectiveColor}, kondisi ${input.condition}, jumlah ${input.requiredQuantity} meter${input.additionalRequirements ? `, catatan: "${input.additionalRequirements}"` : ''}.\nData skor aktual:\n${snapshot}${evaluation.multiSupplierSuggestion?.canSuggest ? `\nSaran multi-supplier (read-only): ${evaluation.multiSupplierSuggestion.explanation}` : ''}`,
+              content: `Kebutuhan UMKM: ${effectiveType}, warna ${effectiveColor}, kondisi ${input.condition}, jumlah ${input.requiredQuantity} ${input.unit || 'meter'}${input.additionalRequirements ? `, catatan: "${input.additionalRequirements}"` : ''}.\nData skor aktual:\n${snapshot}${evaluation.multiSupplierSuggestion?.canSuggest ? `\nSaran multi-supplier (read-only): ${evaluation.multiSupplierSuggestion.explanation}` : ''}`,
             },
           ],
           temperature: 0.25,
+          timeoutMs: 4_500,
+          maxRetries: 0,
+          maxQueueWaitMs: 1_000,
         });
         if (llmRes.content?.trim()) {
           aiOverview = llmRes.content.trim();
           usedLlm = true;
+        } else {
+          fallbackReason = 'llm_error';
         }
       } catch (err) {
-        console.warn('Compatibility AI overview fallback:', err instanceof Error ? err.message : err);
+        const msg = err instanceof Error ? err.message : String(err);
+        fallbackReason = /timeout|timed out|abort/i.test(msg) ? 'timeout' : 'llm_error';
+        console.warn(`[compatibility/match] fallback=${fallbackReason} (${Date.now() - reqStartMs}ms): ${msg}`);
       }
+    }
+
+    const totalMs = Date.now() - reqStartMs;
+    if (totalMs > 2_000 || fallbackReason === 'timeout') {
+      console.warn(`[compatibility/match] total=${totalMs}ms db=${dbMs}ms evaluated=${evaluation.totalEvaluated} usedLlm=${usedLlm} fallback=${fallbackReason ?? 'none'}`);
     }
 
     res.json({
@@ -604,7 +625,13 @@ app.post('/api/public/compatibility/match', compatibilityLimiter, async (req: Re
       hasMissingDataResults: evaluation.hasMissingDataResults,
       aiOverview,
       usedLlm,
-      providerLabel: usedLlm ? 'SECOND LIFE AI · Compatibility Analysis' : 'SECOND LIFE Compatibility Analysis',
+      fallbackReason,
+      timingMs: totalMs,
+      providerLabel: usedLlm
+        ? 'SECOND LIFE AI · Compatibility Analysis'
+        : fallbackReason === 'timeout'
+          ? 'SECOND LIFE Deterministic Analysis (Fallback — AI lambat)'
+          : 'SECOND LIFE Deterministic Analysis',
       isLiveDb: true,
     });
   } catch (error) {
@@ -2209,6 +2236,7 @@ app.post('/api/ai/analyze-material', resolveUserContext, requireVerifiedEmail, a
       condition: z.string().trim().default('Baik'),
       cleanliness: z.string().trim().default('Bersih & Siap Pakai'),
       description: z.string().trim().optional().default(''),
+      hasImage: z.boolean().optional().default(false),
       imageDataUrl: z.string().optional().default(''),
     });
     const parsed = schema.safeParse(req.body);
@@ -2217,6 +2245,7 @@ app.post('/api/ai/analyze-material', resolveUserContext, requireVerifiedEmail, a
       return;
     }
 
+    const reqStartMs = Date.now();
     let imageBase64: string | undefined;
     let imageMimeType: string | undefined;
 
@@ -2247,6 +2276,7 @@ app.post('/api/ai/analyze-material', resolveUserContext, requireVerifiedEmail, a
       condition: parsed.data.condition,
       cleanliness: parsed.data.cleanliness,
       description: parsed.data.description,
+      hasImage: parsed.data.hasImage || Boolean(parsed.data.imageDataUrl),
       imageBase64,
       imageMimeType,
     });
@@ -2280,9 +2310,23 @@ app.post('/api/ai/analyze-material', resolveUserContext, requireVerifiedEmail, a
       }
     }
 
+    const totalMs = Date.now() - reqStartMs;
+    if (totalMs > 2_000 || analysis.fallbackReason) {
+      console.warn(`[ai/analyze-material] total=${totalMs}ms usedLlm=${Boolean(analysis.usedLlm)} fallback=${analysis.fallbackReason ?? 'none'}`);
+    }
+
     res.json({
-      analysis: { ...analysis, modelUsed: 'SECOND LIFE AI' },
-      savedRecord: savedRecord ? { ...savedRecord, modelUsed: 'SECOND LIFE AI' } : null,
+      analysis: {
+        ...analysis,
+        modelUsed: analysis.usedLlm ? 'SECOND LIFE AI' : 'SECOND LIFE Rule Engine (Fallback)',
+      },
+      savedRecord: savedRecord
+        ? {
+            ...savedRecord,
+            modelUsed: analysis.usedLlm ? 'SECOND LIFE AI' : 'SECOND LIFE Rule Engine (Fallback)',
+          }
+        : null,
+      timingMs: totalMs,
     });
   } catch (error) {
     console.error('Gagal menjalankan analisis AI material:', error);
@@ -2655,16 +2699,17 @@ app.post('/api/requests/:id/match', resolveUserContext, requireVerifiedEmail, as
     );
 
     await db.delete(materialMatches).where(eq(materialMatches.requestId, reqRow.id));
-    for (const item of [...agg.compatibleResults, ...agg.rejectedResults]) {
-      await db.insert(materialMatches).values({
-        requestId: reqRow.id,
-        materialId: item.materialId,
-        compatibilityScore: item.compatibilityScore,
-        scoreBreakdown: item.scoreBreakdown,
-        matchingReason: item.matchingReason,
-        potentialIssues: item.potentialIssues,
-        status: item.status,
-      });
+    const matchRowsToInsert = [...agg.compatibleResults, ...agg.rejectedResults].map((item) => ({
+      requestId: reqRow.id,
+      materialId: item.materialId,
+      compatibilityScore: item.compatibilityScore,
+      scoreBreakdown: item.scoreBreakdown,
+      matchingReason: item.matchingReason,
+      potentialIssues: item.potentialIssues,
+      status: item.status,
+    }));
+    if (matchRowsToInsert.length > 0) {
+      await db.insert(materialMatches).values(matchRowsToInsert);
     }
 
     if (agg.compatibleResults.length > 0 && reqRow.status === 'open') {

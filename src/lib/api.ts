@@ -428,12 +428,19 @@ export interface DbNotificationRecord {
 export class ApiError extends Error {
   status?: number;
   isTransient: boolean;
+  isTimeout: boolean;
+  code?: string;
 
-  constructor(message: string, options?: { status?: number; isTransient?: boolean }) {
+  constructor(
+    message: string,
+    options?: { status?: number; isTransient?: boolean; isTimeout?: boolean; code?: string },
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = options?.status;
     this.isTransient = Boolean(options?.isTransient);
+    this.isTimeout = Boolean(options?.isTimeout);
+    this.code = options?.code;
   }
 }
 
@@ -485,9 +492,14 @@ async function fetchWithTimeout(
     return await fetch(url, { ...init, signal: controller.signal });
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError' && !externalSignal?.aborted) {
-      throw new ApiError('Server tidak merespons tepat waktu. Periksa koneksi internet lalu coba lagi.', {
-        isTransient: true,
-      });
+      throw new ApiError(
+        `Server tidak merespons dalam ${Math.round(timeoutMs / 1000)} detik. Periksa koneksi internet lalu klik Coba Lagi.`,
+        {
+          isTransient: true,
+          isTimeout: true,
+          code: 'TIMEOUT',
+        },
+      );
     }
     if (err instanceof TypeError) {
       throw new ApiError('Koneksi ke server sedang terputus. Periksa jaringanmu lalu coba kembali.', {
@@ -961,6 +973,8 @@ export interface CompatibilityMatchApiResponse {
   hasMissingDataResults: boolean;
   aiOverview: string;
   usedLlm: boolean;
+  fallbackReason?: 'no_api_key' | 'timeout' | 'llm_error' | null;
+  timingMs?: number;
   providerLabel: string;
   isLiveDb: boolean;
 }
