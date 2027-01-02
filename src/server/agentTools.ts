@@ -21,7 +21,9 @@ import {
 } from './matching.ts';
 import {
   callDeepSeekChat,
+  formatPlainAgentReply,
   getDeepSeekConfig,
+  isTextApprovalAttempt,
   type AgentProviderMode,
   type DeepSeekChatMessage,
 } from './agent/adapter.ts';
@@ -120,7 +122,7 @@ const AGENT_TOOLS_DECLARATIONS = [
     type: 'function' as const,
     name: 'create_rescue_proposal',
     description:
-      'Membuat proposal penyelamatan material baru di basis data dengan status MENUNGGU PERSETUJUAN MANUSIA. Tidak pernah mengalokasikan stok secara otomatis.',
+      'Menyiapkan usulan proposal penyelamatan material di antrean persetujuan manusia (approval_requests). Tidak langsung menyimpan proposal ke database atau mengalokasikan stok sebelum pengguna menekan tombol Setuju.',
     parameters: {
       type: 'object',
       properties: {
@@ -495,8 +497,32 @@ export async function executeAgentTool(
           };
         }
 
+        const userLocationNormalized = normalizeLocation(ctx.user.regencyId || ctx.user.location || '');
+        const userLocationLabel = formatLocationLabel(ctx.user.regencyId || ctx.user.location || 'indonesia');
+        const effectiveCheckItems = summaryItems.length > 0 ? summaryItems : (alternatifWilayahLain?.materials ?? []);
+        const mismatchedLocations = Array.from(
+          new Set(
+            effectiveCheckItems
+              .filter((item) => {
+                if (!userLocationNormalized || userLocationNormalized === 'indonesia' || userLocationNormalized === 'semua') {
+                  return false;
+                }
+                const itemNorm = normalizeLocation(item.location || '');
+                return Boolean(itemNorm && itemNorm !== userLocationNormalized);
+              })
+              .map((item) => item.location),
+          ),
+        );
+        const lokasiBerbeda = mismatchedLocations.length > 0;
+        const catatanLokasi = lokasiBerbeda
+          ? `Lokasi stok (${mismatchedLocations.join(', ')}) berbeda dari lokasi akun pengguna (${userLocationLabel}). Sebutkan perbedaan lokasi ini dalam satu kalimat pendek.`
+          : '';
+
         const out = {
           wilayah_dicari: requestedLabel,
+          lokasi_pengguna: userLocationLabel,
+          lokasi_berbeda_dengan_user: lokasiBerbeda,
+          ...(catatanLokasi ? { catatan_lokasi: catatanLokasi } : {}),
           total_ditemukan: summaryItems.length,
           total_berat_tersedia: Number(summaryItems.reduce((acc, i) => acc + i.quantity, 0).toFixed(2)),
           materials: summaryItems,
@@ -504,9 +530,9 @@ export async function executeAgentTool(
           catatan:
             summaryItems.length === 0
               ? alternatifWilayahLain && alternatifWilayahLain.jumlah_ditemukan > 0
-                ? `Belum ditemukan di ${requestedLabel}, namun ditemukan ${alternatifWilayahLain.jumlah_ditemukan} pilihan nyata di wilayah Indonesia lainnya. Sampaikan dengan jujur disertai jarak garis lurus (bila tersedia) dan tawarkan koordinasi pengiriman antarwilayah.`
+                ? `Belum ditemukan di ${requestedLabel}, namun ditemukan ${alternatifWilayahLain.jumlah_ditemukan} pilihan nyata di wilayah Indonesia lainnya.${catatanLokasi ? ` ${catatanLokasi}` : ''}`
                 : `Belum ada barang yang cocok di ${requestedLabel} saat ini. Sampaikan dengan jujur dan sarankan memperluas pencarian atau menambahkan kebutuhan.`
-              : `Data diambil langsung dari daftar barang SECOND LIFE (${requestedLabel}).`,
+              : `Data diambil langsung dari daftar barang SECOND LIFE (${requestedLabel}). Rincian stok sudah ditampilkan lewat kartu produk, jadi jangan menulis ulang daftar stok panjang di teks.${catatanLokasi ? ` ${catatanLokasi}` : ''}`,
         };
 
         const uiItems: AgentItemResult[] = filtered.slice(0, 8).map((m) => {
@@ -855,80 +881,82 @@ export async function executeAgentTool(
         }
 
         const totalQty = Number(selectedMats.reduce((s, m) => s + Number(m.quantity), 0).toFixed(2));
-        const avgScore = Math.round(
-          evaluations.reduce((s, e) => s + e.compatibilityScore, 0) / evaluations.length,
-        );
-        const issues = Array.from(
-          new Set(
-            evaluations
-              .flatMap((e) => e.potentialIssues)
-              .concat(
-                selectedMats.length > 1
-                  ? ['Memerlukan persetujuan masing-masing pemilik material dan pihak penerima sebelum eksekusi.']
-                  : ['Memerlukan persetujuan pemilik material dan pihak penerima sebelum eksekusi.'],
-              ),
-          ),
-        );
+        const primaryLoc = selectedMats[0]?.location || reqRow.locationPreference || ctx.user.location || 'indonesia';
+        const locLabels = Array.from(new Set(selectedMats.map((m) => formatLocationLabel(m.location || primaryLoc))));
+        const ownerPlans = selectedMats.map((m) => ({
+          materialId: m.id,
+          materialName: m.name,
+          ownerName: m.ownerOrg || m.ownerName,
+          quantity: m.quantity,
+          unit: m.unit,
+          location: formatLocationLabel(m.location || primaryLoc),
+        }));
+        const proposalSummaryText = String(
+          args['proposal_summary'] || `Usulan proposal ${totalQty} ${reqRow.unit} untuk ${reqRow.requiredMaterial}`,
+        ).trim();
+        const distributionPlanText = String(
+          args['distribution_plan'] || 'Koordinasi penjemputan dilakukan setelah seluruh persetujuan diterima.',
+        ).trim();
+        const thinkingSummaryText = String(args['thinking_summary'] || '').trim();
 
-        const proposalCode = `SL-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+        // Strict HITL: JANGAN insert ke rescue_proposals / rescue_proposal_items / rescue_tracking
+        // atau update material_requests sebelum pengguna menekan tombol Setuju.
+        const actionId = `prop-${crypto.randomUUID()}`;
+        const pending: AgentPendingConfirmation = {
+          actionId,
+          actionType: 'create_rescue_proposal',
+          title: selectedMats.length > 1 ? 'Usulan Proposal Gabungan' : 'Usulan Proposal Penyelamatan',
+          summary: `${proposalSummaryText} Belum disimpan sebelum kamu menekan tombol Setuju.`,
+          ownerName:
+            selectedMats.length > 1
+              ? `${selectedMats.length} pemilik`
+              : ownerPlans[0]?.ownerName || 'Pemilik material',
+          owners: ownerPlans,
+          requestId: reqRow.id,
+          materialIds: selectedMats.map((m) => m.id),
+          proposalSummary: proposalSummaryText,
+          distributionPlan: distributionPlanText,
+          thinkingSummary: thinkingSummaryText,
+          requiredMaterial: reqRow.requiredMaterial,
+          category: reqRow.category || 'Tekstil',
+          materialType: reqRow.materialType || 'Belum Diketahui',
+          quantity: totalQty,
+          unit: reqRow.unit,
+          location: normalizeLocation(primaryLoc) || primaryLoc.toLowerCase() || 'indonesia',
+          notes: distributionPlanText,
+        };
 
-        const [createdProposal] = await db
-          .insert(rescueProposals)
-          .values({
-            proposalCode,
-            requestId: reqRow.id,
-            proposalSummary: String(args['proposal_summary'] || `Proposal agregasi ${totalQty} ${reqRow.unit} untuk ${reqRow.requiredMaterial}`),
-            totalQuantity: totalQty,
-            unit: reqRow.unit,
-            distributionPlan: String(args['distribution_plan'] || 'Koordinasi penjemputan dilakukan setelah seluruh persetujuan diterima.'),
-            potentialIssues: issues,
-            compatibilityScore: avgScore,
-            status: 'pending_approval',
-            createdBy: 'agent',
-            thinkingSummary: String(args['thinking_summary'] || ''),
-            isDemo: ctx.isDemo,
-          })
-          .returning();
-
-        for (const mat of selectedMats) {
-          await db.insert(rescueProposalItems).values({
-            proposalId: createdProposal.id,
-            materialId: mat.id,
-            ownerId: mat.ownerId,
-            allocatedQuantity: mat.quantity,
-            ownerApprovalStatus: 'pending',
-          });
-        }
-
-        // Catat linimasa tracking awal
-        await db.insert(rescueTracking).values({
-          proposalId: createdProposal.id,
-          status: 'Menunggu Persetujuan',
-          notes: `Proposal ${proposalCode} dibuat oleh Agen Penyelamat AI. Menunggu persetujuan seluruh pemilik material dan penerima. Stok belum dialokasikan.`,
-          updatedBy: ctx.user.id,
+        await db.insert(approvalRequests).values({
+          actionId,
+          userId: ctx.user.id,
+          sessionId: ctx.sessionId,
+          actionType: pending.actionType,
+          title: pending.title.slice(0, 200),
+          summary: pending.summary.slice(0, 500),
+          payload: pending as unknown as Record<string, unknown>,
+          status: 'pending',
         });
 
-        await db
-          .update(materialRequests)
-          .set({ status: 'proposal_pending', updatedAt: new Date() })
-          .where(eq(materialRequests.id, reqRow.id));
-
         const out = {
-          proposal_id: createdProposal.id,
-          proposal_code: createdProposal.proposalCode,
-          status: 'pending_approval',
+          queued: true,
+          created: false,
+          action_id: actionId,
+          request_id: reqRow.id,
+          status: 'waiting_approval',
           label_status: 'Menunggu Persetujuan Manusia',
           total_quantity: totalQty,
           unit: reqRow.unit,
-          compatibility_score: avgScore,
-          sources: selectedMats.map((m) => ({
-            material_id: m.id,
-            name: m.name,
-            owner: m.ownerOrg || m.ownerName,
-            quantity: m.quantity,
-            unit: m.unit,
+          lokasi_stok: locLabels.join(', '),
+          sources: ownerPlans.map((p) => ({
+            material_id: p.materialId,
+            name: p.materialName,
+            owner: p.ownerName,
+            quantity: p.quantity,
+            unit: p.unit,
+            location: p.location,
           })),
-          catatan_penting: 'Stok BELUM dialokasikan. Wajib menunggu persetujuan manusia dari setiap pemilik dan penerima.',
+          catatan_penting:
+            'Proposal BELUM dibuat dan status kebutuhan BELUM diubah di database. Wajib menunggu pengguna menekan tombol Setuju pada kartu usulan.',
         };
 
         await logToolActivity({
@@ -936,13 +964,14 @@ export async function executeAgentTool(
           sessionId: ctx.sessionId,
           stepOrder: ctx.stepOrder,
           toolName,
-          action: `Membuat proposal ${proposalCode} (menunggu persetujuan manusia)`,
+          action: `Menyiapkan usulan proposal ${actionId} di antrean persetujuan (belum disimpan)`,
           argsSummary: args,
           resultSummary: {
-            proposal_id: createdProposal.id,
-            proposal_code: proposalCode,
+            action_id: actionId,
+            request_id: reqRow.id,
             total_quantity: totalQty,
             sources: selectedMats.length,
+            created: false,
           },
           status: 'completed',
         });
@@ -950,7 +979,7 @@ export async function executeAgentTool(
         return {
           output: out,
           status: 'completed',
-          createdProposalId: createdProposal.id,
+          pendingConfirmation: pending,
           durationMs: Date.now() - startedAt,
         };
       }
@@ -1293,6 +1322,7 @@ export async function executeAgentTool(
                   name: materials.name,
                   quantity: materials.quantity,
                   unit: materials.unit,
+                  location: materials.location,
                   ownerName: users.name,
                   ownerOrg: users.organization,
                 })
@@ -1315,6 +1345,7 @@ export async function executeAgentTool(
                 ownerName: m.ownerOrg || m.ownerName,
                 quantity: m.quantity,
                 unit: m.unit,
+                location: formatLocationLabel(m.location || location),
               }))
             : undefined;
         const isMultiOwner = matchedSourceRows.length >= 2;
@@ -1579,16 +1610,204 @@ function summarizeToolOutput(toolName: string, status: 'completed' | 'blocked' |
   }
 }
 
+export async function executeApprovedRescueProposal(params: {
+  user: AppUser;
+  sessionId: string;
+  action: AgentPendingConfirmation;
+}): Promise<{
+  ok: boolean;
+  reply: string;
+  executedSteps: AgentExecutedStep[];
+  createdId?: number;
+}> {
+  const startedAt = Date.now();
+  const isAdmin = Boolean(params.user.isAdmin);
+  const requestId = Number(params.action.requestId || 0);
+  if (!requestId) {
+    return {
+      ok: false,
+      reply: 'ID kebutuhan pada usulan proposal tidak ditemukan. Tidak ada proposal yang dibuat.',
+      executedSteps: [],
+    };
+  }
+  const reqRow = await fetchScopedRequest(requestId, Boolean(params.user.isDemo));
+  if (!reqRow) {
+    return {
+      ok: false,
+      reply: 'Kebutuhan terkait tidak ditemukan. Tidak ada proposal yang dibuat.',
+      executedSteps: [],
+    };
+  }
+  if (reqRow.seekerId !== params.user.id && !isAdmin) {
+    return {
+      ok: false,
+      reply: 'Hanya pemilik kebutuhan yang dapat menyetujui pembuatan proposal ini.',
+      executedSteps: [],
+    };
+  }
+
+  const materialIds = Array.isArray(params.action.materialIds)
+    ? Array.from(new Set(params.action.materialIds.map((id) => Number(id)).filter((id) => id > 0)))
+    : (params.action.owners || []).map((o) => Number(o.materialId || 0)).filter((id) => id > 0);
+  if (materialIds.length === 0) {
+    return {
+      ok: false,
+      reply: 'Daftar material pada usulan proposal kosong. Tidak ada proposal yang dibuat.',
+      executedSteps: [],
+    };
+  }
+
+  const selectedMats = await db
+    .select({
+      id: materials.id,
+      ownerId: materials.ownerId,
+      ownerName: users.name,
+      ownerOrg: users.organization,
+      name: materials.name,
+      category: materials.category,
+      materialType: materials.materialType,
+      quantity: materials.quantity,
+      unit: materials.unit,
+      color: materials.color,
+      condition: materials.condition,
+      cleanliness: materials.cleanliness,
+      qualityGrade: materials.qualityGrade,
+      location: materials.location,
+      availabilityStatus: materials.availabilityStatus,
+      verificationStatus: materials.verificationStatus,
+    })
+    .from(materials)
+    .innerJoin(users, eq(materials.ownerId, users.id))
+    .where(
+      and(
+        inArray(materials.id, materialIds),
+        eq(materials.isDemo, Boolean(params.user.isDemo)),
+        eq(materials.isDraft, false),
+        or(eq(materials.availabilityStatus, 'available'), eq(materials.availabilityStatus, 'matched')),
+      ),
+    );
+
+  if (selectedMats.length === 0) {
+    return {
+      ok: false,
+      reply: 'Material pada usulan sudah tidak tersedia. Tidak ada proposal yang dibuat.',
+      executedSteps: [],
+    };
+  }
+
+  const target = toRequirementTarget(reqRow);
+  const evaluations = selectedMats.map((m) => evaluateCompatibility(target, m));
+  const incompatible = evaluations.filter((e) => !e.isCompatible);
+  if (incompatible.length > 0) {
+    return {
+      ok: false,
+      reply: 'Ada material yang sudah tidak cocok dengan kebutuhan. Tidak ada proposal yang dibuat.',
+      executedSteps: [],
+    };
+  }
+
+  const totalQty = Number(selectedMats.reduce((s, m) => s + Number(m.quantity), 0).toFixed(2));
+  const avgScore = Math.round(evaluations.reduce((s, e) => s + e.compatibilityScore, 0) / evaluations.length);
+  const issues = Array.from(
+    new Set(
+      evaluations
+        .flatMap((e) => e.potentialIssues)
+        .concat(
+          selectedMats.length > 1
+            ? ['Memerlukan persetujuan masing-masing pemilik material dan pihak penerima sebelum eksekusi.']
+            : ['Memerlukan persetujuan pemilik material dan pihak penerima sebelum eksekusi.'],
+        ),
+    ),
+  );
+  const proposalCode = `SL-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+  const [createdProposal] = await db
+    .insert(rescueProposals)
+    .values({
+      proposalCode,
+      requestId: reqRow.id,
+      proposalSummary:
+        params.action.proposalSummary ||
+        `Proposal agregasi ${totalQty} ${reqRow.unit} untuk ${reqRow.requiredMaterial}`,
+      totalQuantity: totalQty,
+      unit: reqRow.unit,
+      distributionPlan:
+        params.action.distributionPlan ||
+        params.action.notes ||
+        'Koordinasi penjemputan dilakukan setelah seluruh persetujuan diterima.',
+      potentialIssues: issues,
+      compatibilityScore: avgScore,
+      status: 'pending_approval',
+      createdBy: 'agent',
+      thinkingSummary: params.action.thinkingSummary || '',
+      isDemo: Boolean(params.user.isDemo),
+    })
+    .returning();
+
+  for (const mat of selectedMats) {
+    await db.insert(rescueProposalItems).values({
+      proposalId: createdProposal.id,
+      materialId: mat.id,
+      ownerId: mat.ownerId,
+      allocatedQuantity: mat.quantity,
+      ownerApprovalStatus: 'pending',
+    });
+  }
+
+  await db.insert(rescueTracking).values({
+    proposalId: createdProposal.id,
+    status: 'Menunggu Persetujuan',
+    notes: `Proposal ${proposalCode} dibuat setelah persetujuan pengguna. Menunggu persetujuan seluruh pemilik material sebelum stok dialokasikan.`,
+    updatedBy: params.user.id,
+  });
+
+  await db
+    .update(materialRequests)
+    .set({ status: 'proposal_pending', updatedAt: new Date() })
+    .where(eq(materialRequests.id, reqRow.id));
+
+  await logToolActivity({
+    userId: params.user.id,
+    sessionId: params.sessionId,
+    stepOrder: 1,
+    toolName: 'create_rescue_proposal',
+    action: `Membuat proposal ${proposalCode} setelah pengguna menekan tombol Setuju`,
+    argsSummary: { requestId: reqRow.id, materialIds },
+    resultSummary: { proposal_id: createdProposal.id, proposal_code: proposalCode },
+    status: 'completed',
+  });
+
+  return {
+    ok: true,
+    createdId: createdProposal.id,
+    executedSteps: [
+      {
+        stepNumber: 1,
+        label: 'Membuat proposal penyelamatan',
+        toolName: 'create_rescue_proposal',
+        status: 'done',
+        detail: `Proposal ${proposalCode} (${totalQty} ${reqRow.unit}) tersimpan menunggu persetujuan pemilik.`,
+        durationMs: Date.now() - startedAt,
+      },
+    ],
+    reply: `Proposal ${proposalCode} untuk ${totalQty} ${reqRow.unit} ${reqRow.requiredMaterial} sudah disimpan dan menunggu persetujuan pemilik. Langkah berikutnya, pantau balasan pemilik di tab Permintaan & Tracking.`,
+  };
+}
+
 function ensureHonestPendingWording(
   text: string,
   hasPendingApproval: boolean,
 ): string {
-  if (!hasPendingApproval) return text;
-  const trimmed = text.trim();
+  const cleaned = formatPlainAgentReply(text, 4);
+  if (!hasPendingApproval) return cleaned;
   const prematureClaim =
-    /(?<!belum\s)(?<!tidak\s)\b(sudah|telah|berhasil)\s+(dilakukan|disimpan|dikirim|dikirimkan|diubah|direservasi|dieksekusi|dicatat|diproses)\b/i;
-  if (!prematureClaim.test(trimmed)) return trimmed;
-  return `Catatan penting: Usulan ini masih **Menunggu Persetujuan Manusia** — belum ada data yang disimpan, dikirim, direservasi, atau diubah.\n\n${trimmed}`;
+    /(?<!belum\s)(?<!tidak\s)\b(sudah|telah|berhasil)\s+(dilakukan|disimpan|dikirim|dikirimkan|diubah|direservasi|dieksekusi|dicatat|diproses|disetujui)\b/i;
+  if (!prematureClaim.test(cleaned)) return cleaned;
+  const shortened = formatPlainAgentReply(cleaned, 3);
+  return formatPlainAgentReply(
+    `Usulan ini belum disimpan atau dikirim karena menunggu kamu menekan tombol Setuju atau Tolak pada kartu di bawah. ${shortened}`,
+    4,
+  );
 }
 
 export function isSimpleGreeting(text: string): boolean {
@@ -1643,8 +1862,9 @@ export async function runRescueAgentLoop(params: {
     }
     const greetingSystemPrompt =
       `Kamu adalah Asisten Pencari & Penyelamat SECOND LIFE (platform sirkulasi sisa kain & material UMKM, fokus MVP di Kota Samarinda, Kalimantan Timur). ` +
-      `Balas sapaan "${params.user.name}" secara hangat, ringkas (2-3 kalimat), dan dalam Bahasa Indonesia santai. ` +
-      `Tawarkan bantuan singkat seperti mencari sisa kain/material, mengecek kecocokan stok, atau menyusun usulan rencana (yang selalu menunggu persetujuan pengguna). ` +
+      `Balas sapaan "${params.user.name}" dalam Bahasa Indonesia santai dan sopan, maksimal 2 sampai 3 kalimat pendek. ` +
+      `Jangan gunakan Markdown (tanpa #, **, daftar bullet, atau tabel) dan jangan gunakan emoji. ` +
+      `Tawarkan bantuan singkat seperti mencari stok sisa kain atau menyiapkan usulan yang menunggu tombol Setuju. ` +
       `Jangan memanggil alat, jangan mengarang stok, dan jangan menyebut nama model/provider AI.`;
     const response = await callDeepSeekChat({
       messages: [
@@ -1658,9 +1878,11 @@ export async function runRescueAgentLoop(params: {
       maxQueueWaitMs: Math.min(4_000, Math.max(1_000, remainingMs - 2_000)),
       signal: params.signal,
     });
-    const finalText =
+    const finalText = formatPlainAgentReply(
       response.content ||
-      `Halo ${params.user.name}! Ada sisa kain atau material yang sedang kamu cari hari ini? Aku bisa bantu cek stok, hitung kecocokan, atau menyiapkan usulan rencana yang menunggu persetujuanmu.`;
+        `Halo ${params.user.name}. Ada sisa kain atau material yang sedang kamu cari? Aku bisa bantu cek stok dan siapkan usulan yang baru dijalankan setelah kamu menekan Setuju.`,
+      4,
+    );
     return {
       sessionId,
       finalText,
@@ -1671,26 +1893,47 @@ export async function runRescueAgentLoop(params: {
     };
   }
 
-  const systemInstruction = `Kamu adalah **Asisten Pencari & Penyelamat SECOND LIFE** — teman komunitas ramah yang membantu warga dan UMKM menemukan barang, sisa kain, makanan layak, sisa organik kompos, atau jasa pendukung. Gunakan Bahasa Indonesia sehari-hari yang santai, sopan, dan jelas.
+  // Guard keras: jika user hanya mengetik kata persetujuan ("setuju", "ya", "ok") di chat, jangan pernah mengeksekusi lewat teks.
+  if (!params.requestId && isTextApprovalAttempt(params.goal)) {
+    const [pendingRow] = await db
+      .select({ actionId: approvalRequests.actionId })
+      .from(approvalRequests)
+      .where(and(eq(approvalRequests.userId, params.user.id), eq(approvalRequests.status, 'pending')))
+      .orderBy(desc(approvalRequests.createdAt))
+      .limit(1);
+    if (pendingRow) {
+      return {
+        sessionId,
+        finalText:
+          'Persetujuan lewat teks di chat tidak dijalankan demi keamanan data. Silakan tekan tombol Setuju, Ubah, atau Tolak langsung pada kartu usulan.',
+        pendingConfirmation: null,
+        executedSteps: [],
+        items: [],
+        model,
+      };
+    }
+  }
 
-CAKUPAN WILAYAH & FOKUS MVP:
-Fokus operasional MVP SECOND LIFE saat ini adalah sirkulasi sisa kain UMKM di Kota Samarinda, Kalimantan Timur. Basis data referensi wilayah sudah memuat 38 provinsi dan 514 kabupaten/kota di Indonesia agar siap diperluas, namun jangan mengklaim seluruh wilayah tersebut sudah aktif digunakan.
-- Selalu jujur tentang wilayah, jarak garis lurus (Haversine) bila koordinat tersedia, dan hasil nyata di database.
+  const systemInstruction = `Kamu adalah Asisten Pencari & Penyelamat SECOND LIFE. Gunakan Bahasa Indonesia santai dan sopan.
 
-PRINSIP UTAMA:
-"AI membantu mencari dan menyusun rencana. Sistem mengecek kecocokan. Manusia yang memutuskan."
+ATURAN GAYA JAWABAN (WAJIB):
+- Maksimal 4 kalimat pendek.
+- Tanpa Markdown (dilarang memakai #, **, *, backtick, daftar bullet, nomor, atau tabel) dan tanpa emoji.
+- Rincian stok sudah ditampilkan lewat kartu produk di bawah chat, jadi jangan menulis ulang daftar stok, harga satu per satu, atau tabel di teks.
+- Jika hasil pencarian menunjukkan lokasi_berbeda_dengan_user bernilai true, sebutkan perbedaan lokasi user dan lokasi stok dalam satu kalimat pendek.
 
-ATURAN HUMAN-IN-THE-LOOP (WAJIB DIPATUHI):
-1. Tool baca & analisis BOLEH dijalankan otomatis: \`search_material_inventory\`, \`search_recipient_requirements\`, \`check_material_compatibility\`, \`calculate_aggregation\`, dan \`get_rescue_tracking\`. Selalu panggil \`search_material_inventory\` sebelum menyebutkan barang apa pun — JANGAN mengarang stok, harga, jarak, atau nama pemilik.
-2. Aksi yang mengubah data (reservasi, kirim permintaan, catat kebutuhan, ubah status material) HANYA boleh **diusulkan** lewat tool antrean persetujuan (\`queue_material_request_approval\`, \`queue_item_inquiry_approval\`, \`update_material_status\`, atau \`create_rescue_proposal\` berstatus \`pending_approval\`), lalu **BERHENTI menunggu persetujuan pengguna**.
-3. DILARANG mengatakan "sudah dilakukan", "sudah disimpan", "sudah dikirim", "sudah direservasi", "sudah diubah", atau "berhasil dicatat" untuk aksi yang belum dieksekusi setelah pengguna menekan tombol **Setuju**. Bila tool mengembalikan \`queued: true\` atau \`waiting_approval\`, jelaskan dengan tegas bahwa itu baru **usulan rencana** dan belum ada data yang berubah.
-4. Kalau barang yang dicari tidak ketemu atau jumlahnya belum mencukupi, bilang terus terang. Jika pengguna menyatakan membutuhkan material dengan jumlah & lokasi (contoh: "Butuh 12 meter kain katun biru di Samarinda"), cari stok nyata terlebih dahulu. Bila stok cukup lewat gabungan beberapa pemilik atau belum mencukupi, sebutkan rincian bahan, jumlah, dan pemilik lalu usulkan rencana melalui \`queue_material_request_approval\` dengan menyertakan \`material_ids\` dari hasil pencarian (atau \`queue_item_inquiry_approval\` untuk 1 barang spesifik).
-5. Jangan pernah menyetujui, menolak, atau mengeksekusi alokasi sendiri. Semua aksi tulis penting wajib menunggu tombol **Setuju / Tolak** dari pengguna.
-6. Pisahkan dengan tegas makanan layak dikonsumsi dari sisa organik untuk kompos — jangan pernah menyatukan keduanya.
-7. Untuk skenario kebutuhan kain/material yang sudah tercatat, panggil \`search_recipient_requirements\`, lalu \`check_material_compatibility\` dan \`calculate_aggregation\`.
-8. Sebut harga hanya bila tercatat dan lebih dari Rp0 dengan format seperti "Rp25.000". Jangan menyebut nama provider/model AI eksternal.
+CAKUPAN WILAYAH:
+Fokus MVP saat ini adalah sirkulasi sisa kain UMKM di Kota Samarinda, Kalimantan Timur, dengan referensi wilayah 38 provinsi Indonesia yang siap diperluas. Jangan mengklaim seluruh wilayah Indonesia sudah aktif digunakan. Sebut jarak garis lurus hanya bila tersedia di hasil alat.
 
-Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Pencari barang' : params.user.role === 'both' ? 'Menawarkan & mencari' : 'Menawarkan barang'}, lokasi: ${formatLocationLabel(params.user.location)}). Mode: ${params.isDemo ? 'DATA SIMULASI' : 'DATA AKUN NYATA'}.`;
+ATURAN HUMAN-IN-THE-LOOP (WAJIB):
+1. Tool baca boleh dijalankan otomatis: search_material_inventory, search_recipient_requirements, check_material_compatibility, calculate_aggregation, dan get_rescue_tracking. Selalu panggil search_material_inventory sebelum menyebutkan barang apa pun dan jangan mengarang stok, harga, pemilik, atau jarak.
+2. Semua perubahan data (catat kebutuhan, kirim permintaan barang, buat proposal, ubah status) hanya boleh diusulkan lewat queue_material_request_approval, queue_item_inquiry_approval, update_material_status, atau create_rescue_proposal yang semuanya masuk antrean persetujuan manusia.
+3. Jangan pernah mengatakan sudah disimpan, sudah dikirim, sudah diubah, sudah dibuat, atau sudah disetujui sebelum pengguna menekan tombol Setuju pada kartu.
+4. Jika pengguna mengetik setuju, ya, ok, atau tolak di chat, jangan mengeksekusi atau mengklaim disetujui. Ingatkan dengan singkat agar menekan tombol Setuju atau Tolak pada kartu usulan.
+5. Jika stok yang dicari ditemukan lewat gabungan beberapa pemilik atau belum cukup, sebutkan singkat dan langsung usulkan lewat queue_material_request_approval dengan menyertakan material_ids dari hasil pencarian agar kartu Setuju, Ubah, Tolak muncul.
+6. Pisahkan makanan layak dari sisa organik kompos. Jangan menyebut nama provider atau model AI eksternal.
+
+Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Pencari barang' : params.user.role === 'both' ? 'Menawarkan & mencari' : 'Menawarkan barang'}, lokasi: ${formatLocationLabel(params.user.regencyId || params.user.location)}). Mode: ${params.isDemo ? 'DATA SIMULASI' : 'DATA AKUN NYATA'}.`;
 
   const userPrompt = params.requestId
     ? `${params.goal}\n\n(Fokus pada kebutuhan material dengan request_id: ${params.requestId})`
@@ -1750,7 +1993,7 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
             {
               role: 'system',
               content:
-                'Usulan perubahan data sudah berada di antrean Menunggu Persetujuan Manusia. Jangan memanggil tool lagi. Sampaikan ringkasan rencana (bahan, jumlah, pemilik/sumber) dengan jujur dan tegas bahwa belum ada data yang berubah sebelum pengguna menekan tombol Setuju atau Tolak.',
+                'Usulan perubahan data sudah berada di antrean Menunggu Persetujuan Manusia. Jangan memanggil tool lagi. Jawab maksimal 4 kalimat pendek dalam Bahasa Indonesia santai dan sopan, tanpa Markdown (tanpa #, **, daftar, tabel) dan tanpa emoji. Jangan menulis ulang daftar stok karena sudah tampil di kartu. Sampaikan tegas bahwa belum ada data yang berubah sebelum pengguna menekan tombol Setuju atau Tolak pada kartu, dan sebut satu kalimat jika lokasi user berbeda dengan lokasi stok.',
             },
           ]
         : messages,

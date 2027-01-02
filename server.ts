@@ -67,6 +67,7 @@ import {
 } from './src/server/agent/orchestrator.ts';
 import {
   callDeepSeekChat,
+  formatPlainAgentReply,
   getAgentProviderStatus,
   getDeepSeekConfig,
 } from './src/server/agent/adapter.ts';
@@ -873,7 +874,7 @@ app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res:
             {
               role: 'system',
               content:
-                'Kamu adalah Second Life AI Agent, asisten ekosistem keberlanjutan nasional Indonesia (Textile, Organic, Service) yang mencakup seluruh 38 provinsi dan 514 kabupaten/kota Indonesia. Jawab hangat, ringkas (maksimal 3 kalimat), dalam bahasa yang dipakai pengguna (Bahasa Indonesia atau Inggris). WAJIB hanya merujuk data database dan skor Compatibility Score deterministik yang diberikan. JANGAN pernah mengarang produk, skor, harga, rating, jarak tempuh fiktif, atau ketersediaan palsu.',
+                'Kamu adalah Second Life AI Agent, asisten ekosistem keberlanjutan Indonesia (Textile, Organic, Service). Jawab santai dan sopan dalam Bahasa Indonesia, maksimal 4 kalimat pendek. Jangan gunakan Markdown (tanpa #, **, daftar bullet, atau tabel) dan jangan gunakan emoji. Rincian stok sudah tampil di kartu produk, jadi jangan menulis ulang daftar stok panjang atau harga satu per satu di teks. Wajib hanya merujuk data database yang diberikan dan jangan mengarang produk, skor, harga, atau jarak.',
             },
             {
               role: 'user',
@@ -883,7 +884,7 @@ app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res:
           temperature: 0.35,
         });
         if (llmRes.content?.trim()) {
-          reply = llmRes.content.trim();
+          reply = formatPlainAgentReply(llmRes.content.trim(), 4);
           usedLlm = true;
         }
       } catch (err) {
@@ -891,7 +892,7 @@ app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res:
       }
     }
 
-    if (!reply) reply = deterministicSummary;
+    if (!reply) reply = formatPlainAgentReply(deterministicSummary, 4);
 
     const actions: Array<{ label: string; target: 'category' | 'map' | 'materials' | 'compatibility' | 'agent_full'; group?: 'ITEMS' | 'FOOD' | 'SERVICE' }> = [];
     if (compatEval) {

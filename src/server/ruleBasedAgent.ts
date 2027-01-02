@@ -125,11 +125,12 @@ export interface AgentPendingConfirmationOwner {
   ownerName: string;
   quantity: number;
   unit: string;
+  location?: string;
 }
 
 export interface AgentPendingConfirmation {
   actionId: string;
-  actionType: 'create_request' | 'create_inquiry' | 'update_listing';
+  actionType: 'create_request' | 'create_inquiry' | 'update_listing' | 'create_rescue_proposal';
   title: string;
   summary: string;
   materialId?: number;
@@ -137,6 +138,11 @@ export interface AgentPendingConfirmation {
   ownerName?: string;
   owners?: AgentPendingConfirmationOwner[];
   proposedStatus?: string;
+  requestId?: number;
+  materialIds?: number[];
+  proposalSummary?: string;
+  distributionPlan?: string;
+  thinkingSummary?: string;
   requiredMaterial: string;
   category: string;
   materialType: string;
@@ -1352,7 +1358,7 @@ export async function executeApprovedAgentAction(params: {
       ok: true,
       createdId: created.id,
       executedSteps: steps,
-      reply: `Sudah kukirim, ya! Permintaan untuk "${mat.name}" sebanyak ${formatWeight(qtyToRequest, mat.unit)} sekarang menunggu balasan pemiliknya. Kamu bisa pantau di menu Favorit atau tanyakan "Cek permintaanku".`,
+      reply: `Permintaan "${mat.name}" sebanyak ${formatWeight(qtyToRequest, mat.unit)} sudah dikirim ke pemiliknya. Langkah berikutnya, tunggu balasan pemilik atau pantau statusnya di menu Permintaan & Tracking.`,
     };
   }
 
@@ -1476,14 +1482,14 @@ export async function executeApprovedAgentAction(params: {
 
   const matchText =
     matches.length > 0
-      ? ` Ada ${matches.length} barang yang sepertinya cocok — kamu bisa lanjut lihat di menu Kebutuhan.`
-      : ' Belum ada stok yang pas banget sekarang, tapi kebutuhanmu sudah tercatat supaya gampang dicocokkan nanti.';
+      ? ` Ditemukan ${matches.length} stok yang cocok. Langkah berikutnya, buka menu Permintaan & Tracking untuk melihat kecocokan atau koordinasi dengan pemilik.`
+      : ' Belum ada stok yang pas saat ini, tetapi kebutuhanmu sudah tercatat. Langkah berikutnya, pantau pembaruannya di menu Permintaan & Tracking.';
 
   return {
     ok: true,
     createdId: createdReq.id,
     executedSteps: steps,
-    reply: `Oke, permintaan "${createdReq.requiredMaterial}" (${formatWeight(createdReq.requiredQuantity, createdReq.unit)}) di ${formatLocationLabel(safeLocation)} sudah kusimpan.${matchText}`,
+    reply: `Kebutuhan "${createdReq.requiredMaterial}" sebanyak ${formatWeight(createdReq.requiredQuantity, createdReq.unit)} di ${formatLocationLabel(safeLocation)} sudah disimpan.${matchText}`,
   };
 }
 
@@ -1938,7 +1944,7 @@ export async function runRuleBasedAgent(params: {
     return {
       sessionId,
       intent,
-      reply: 'Aku sudah siapkan usulan rencana permintaanmu (BELUM disimpan). Cek dulu rinciannya di bawah — tekan Setuju untuk menyimpan atau Tolak untuk membatalkan.',
+      reply: 'Usulan rencana kebutuhan sudah disiapkan dan belum disimpan. Silakan cek kartu di bawah, lalu tekan Setuju untuk menyimpan atau Tolak untuk membatalkan.',
       state: nextState,
       executedSteps: steps,
       items: [],
@@ -2241,6 +2247,7 @@ export async function runRuleBasedAgent(params: {
           ownerName: i.ownerOrg || i.ownerName,
           quantity: i.quantity,
           unit: i.unit,
+          location: formatLocationLabel(i.location || resolvedConfirmLocation),
         }))
       : undefined;
     pendingConfirmation = {

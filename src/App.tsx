@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { signOut } from 'firebase/auth';
 import { AlertCircle, CheckCircle2, Heart, X } from 'lucide-react';
 import {
@@ -43,88 +43,112 @@ import { MotionRoot } from './components/MotionPrimitives.tsx';
 import { PageTransition } from './components/PageTransition.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 
-// Lazy-load secondary routes & heavy modals to keep initial critical rendering path lean
-const ExploreEcosystemView = lazy(() =>
+// Lazy-load secondary routes & heavy modals with one automatic retry on transient dynamic import errors
+function isDynamicImportError(err: unknown): boolean {
+  const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err || '');
+  return (
+    msg.includes('Failed to fetch dynamically imported module') ||
+    msg.includes('Importing a module script failed') ||
+    msg.includes('ChunkLoadError') ||
+    msg.includes('Loading chunk')
+  );
+}
+
+function lazyWithRetry<T extends ComponentType<any>>(
+  loader: () => Promise<{ default: T }>,
+) {
+  return lazy(async () => {
+    try {
+      return await loader();
+    } catch (err) {
+      if (!isDynamicImportError(err)) throw err;
+      await new Promise((resolve) => window.setTimeout(resolve, 350));
+      return await loader();
+    }
+  });
+}
+
+const ExploreEcosystemView = lazyWithRetry(() =>
   import('./components/ExploreEcosystemView.tsx').then((m) => ({
     default: m.ExploreEcosystemView,
   })),
 );
-const AboutView = lazy(() =>
+const AboutView = lazyWithRetry(() =>
   import('./components/AboutView.tsx').then((m) => ({
     default: m.AboutView,
   })),
 );
-const ItemDetailModal = lazy(() =>
+const ItemDetailModal = lazyWithRetry(() =>
   import('./components/ItemDetailModal.tsx').then((m) => ({
     default: m.ItemDetailModal,
   })),
 );
-const SavedAndInquiriesView = lazy(() =>
+const SavedAndInquiriesView = lazyWithRetry(() =>
   import('./components/SavedAndInquiriesView.tsx').then((m) => ({
     default: m.SavedAndInquiriesView,
   })),
 );
-const ActivitySettingsView = lazy(() =>
+const ActivitySettingsView = lazyWithRetry(() =>
   import('./components/dashboard/ActivitySettingsView.tsx').then((m) => ({
     default: m.ActivitySettingsView,
   })),
 );
-const ApprovalsTrackingView = lazy(() =>
+const ApprovalsTrackingView = lazyWithRetry(() =>
   import('./components/dashboard/ApprovalsTrackingView.tsx').then((m) => ({
     default: m.ApprovalsTrackingView,
   })),
 );
-const KalimantanMapDirectoryView = lazy(() =>
+const KalimantanMapDirectoryView = lazyWithRetry(() =>
   import('./components/dashboard/KalimantanMapDirectoryView.tsx').then((m) => ({
     default: m.KalimantanMapDirectoryView,
   })),
 );
-const MaterialIntelligenceView = lazy(() =>
+const MaterialIntelligenceView = lazyWithRetry(() =>
   import('./components/dashboard/MaterialIntelligenceView.tsx').then((m) => ({
     default: m.MaterialIntelligenceView,
   })),
 );
-const MaterialsView = lazy(() =>
+const MaterialsView = lazyWithRetry(() =>
   import('./components/dashboard/MaterialsView.tsx').then((m) => ({
     default: m.MaterialsView,
   })),
 );
-const MessagesView = lazy(() =>
+const MessagesView = lazyWithRetry(() =>
   import('./components/dashboard/MessagesView.tsx').then((m) => ({
     default: m.MessagesView,
   })),
 );
-const OverviewView = lazy(() =>
+const OverviewView = lazyWithRetry(() =>
   import('./components/dashboard/OverviewView.tsx').then((m) => ({
     default: m.OverviewView,
   })),
 );
-const ProfileView = lazy(() =>
+const ProfileView = lazyWithRetry(() =>
   import('./components/dashboard/ProfileView.tsx').then((m) => ({
     default: m.ProfileView,
   })),
 );
-const RequestsMatchingView = lazy(() =>
+const RequestsMatchingView = lazyWithRetry(() =>
   import('./components/dashboard/RequestsMatchingView.tsx').then((m) => ({
     default: m.RequestsMatchingView,
   })),
 );
-const RescueAgentView = lazy(() =>
+const RescueAgentView = lazyWithRetry(() =>
   import('./components/dashboard/RescueAgentView.tsx').then((m) => ({
     default: m.RescueAgentView,
   })),
 );
-const SecondLifeAiDrawer = lazy(() =>
+const SecondLifeAiDrawer = lazyWithRetry(() =>
   import('./components/SecondLifeAiDrawer.tsx').then((m) => ({
     default: m.SecondLifeAiDrawer,
   })),
 );
-const CompatibilityScoreView = lazy(() =>
+const CompatibilityScoreView = lazyWithRetry(() =>
   import('./components/CompatibilityScoreView.tsx').then((m) => ({
     default: m.CompatibilityScoreView,
   })),
 );
-const SupplierProfileView = lazy(() =>
+const SupplierProfileView = lazyWithRetry(() =>
   import('./components/SupplierProfileView.tsx').then((m) => ({
     default: m.SupplierProfileView,
   })),

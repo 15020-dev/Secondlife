@@ -4,7 +4,7 @@ import { db } from '../../db/index.ts';
 import { approvalRequests, materialRequests, materials, serviceLocations, users } from '../../db/schema.ts';
 import type { AppUser } from '../../middleware/auth.ts';
 import { getRegionDirectoryCache, parseIndonesianLocationsFromText } from '../locationService.ts';
-import { formatLocationLabel } from '../../shared/constants.ts';
+import { formatLocationLabel, normalizeLocation } from '../../shared/constants.ts';
 import { computeStraightLineDistanceKm, formatStraightLineDistanceNote } from '../../shared/locationUtils.ts';
 import { writeAuditLog } from '../productionHelpers.ts';
 import {
@@ -18,11 +18,14 @@ import {
 } from '../ruleBasedAgent.ts';
 import {
   buildFallbackProviderStatus,
+  formatPlainAgentReply,
   getAgentProviderStatus,
   getDeepSeekConfig,
+  isTextApprovalAttempt,
   type AgentProviderStatus,
 } from './adapter.ts';
 import {
+  executeApprovedRescueProposal,
   isSimpleGreeting,
   runRescueAgentLoop,
   type AgentStreamEvent,
@@ -140,6 +143,38 @@ export async function runOrchestratedAgent(params: {
           emit,
         });
 
+        const userLocNorm = normalizeLocation(params.user.regencyId || params.user.location || '');
+        const userLocLabel = formatLocationLabel(params.user.regencyId || params.user.location || 'indonesia');
+        let finalLlmReply = formatPlainAgentReply(loopResult.finalText, 4);
+        if (
+          loopResult.items.length > 0 &&
+          userLocNorm &&
+          userLocNorm !== 'indonesia' &&
+          userLocNorm !== 'semua'
+        ) {
+          const diffLabels = Array.from(
+            new Set(
+              loopResult.items
+                .filter((it) => {
+                  const norm = normalizeLocation(it.location || '');
+                  return Boolean(norm && norm !== userLocNorm);
+                })
+                .map((it) => it.locationLabel || formatLocationLabel(it.location)),
+            ),
+          );
+          if (diffLabels.length > 0) {
+            const lowerReply = finalLlmReply.toLowerCase();
+            const mentionsDiff = diffLabels.some((lbl) =>
+              lowerReply.includes(lbl.split(',')[0].trim().toLowerCase()),
+            ) || lowerReply.includes('beda lokasi') || lowerReply.includes('berbeda');
+            if (!mentionsDiff) {
+              const locSentence = `Lokasi stok di ${diffLabels[0]} berbeda dengan lokasimu di ${userLocLabel}.`;
+              const trimmedBase = formatPlainAgentReply(finalLlmReply, 3);
+              finalLlmReply = formatPlainAgentReply(`${trimmedBase} ${locSentence}`, 4);
+            }
+          }
+        }
+
         const hasApproval = Boolean(loopResult.pendingConfirmation || loopResult.createdProposalId);
         const intent: AgentChatResponse['intent'] = loopResult.pendingConfirmation
           ? 'create_request'
@@ -152,7 +187,7 @@ export async function runOrchestratedAgent(params: {
         emit({
           type: 'message',
           data: {
-            text: loopResult.finalText,
+            text: finalLlmReply,
             createdProposalId: loopResult.createdProposalId,
             pendingConfirmation: loopResult.pendingConfirmation,
             providerStatus: initialStatus,
@@ -173,7 +208,7 @@ export async function runOrchestratedAgent(params: {
         return {
           sessionId: loopResult.sessionId,
           intent,
-          reply: loopResult.finalText,
+          reply: finalLlmReply,
           state: {
             sessionId: loopResult.sessionId,
             ...(params.clientState ?? {}),
@@ -698,10 +733,30 @@ export async function runOrchestratedAgent(params: {
 
   const combinedBaseReply = [baseResult.reply, smartSummaryAppend, compatAppend]
     .filter(Boolean)
-    .join('');
+    .join(' ');
 
-  // Fallback selalu ditandai sebagai mode aturan lokal (tidak memanggil LLM ulang saat fallback)
-  const finalReply = combinedBaseReply;
+  // Guard jika fallback menerima kata persetujuan teks ("setuju", "ya", "ok")
+  if (isTextApprovalAttempt(params.message)) {
+    const [pendingRow] = await db
+      .select({ actionId: approvalRequests.actionId })
+      .from(approvalRequests)
+      .where(and(eq(approvalRequests.userId, params.user.id), eq(approvalRequests.status, 'pending')))
+      .orderBy(desc(approvalRequests.createdAt))
+      .limit(1);
+    if (pendingRow || params.clientState?.pendingConfirmation) {
+      baseResult.reply =
+        'Persetujuan lewat teks di chat tidak dijalankan demi keamanan data. Silakan tekan tombol Setuju, Ubah, atau Tolak langsung pada kartu usulan.';
+      baseResult.pendingConfirmation = null;
+    }
+  }
+
+  // Fallback juga wajib Bahasa Indonesia polos, maks 4 kalimat pendek, tanpa Markdown atau emoji
+  const finalReply = formatPlainAgentReply(
+    isTextApprovalAttempt(params.message) && baseResult.reply.includes('tombol Setuju')
+      ? baseResult.reply
+      : combinedBaseReply,
+    4,
+  );
 
   // Record summary activity log
   await create_activity_log({
@@ -977,27 +1032,41 @@ export async function decideAgentApproval(params: {
         availabilityStatus: targetStatus,
         isDraft: payload.isDraft,
       });
+      const updReply = upd.ok
+        ? formatPlainAgentReply(
+            `${upd.message} Langkah berikutnya, cek status terbaru listing kamu di menu Barang Saya.`,
+            4,
+          )
+        : formatPlainAgentReply(upd.message, 4);
       result = {
         ok: upd.ok,
-        reply: upd.message,
+        reply: updReply,
         executedSteps: [
           {
             stepNumber: 1,
             label: 'Memperbarui status material setelah persetujuan pengguna',
             toolName: 'update_listing',
             status: upd.ok ? 'done' : 'warning',
-            detail: upd.message,
+            detail: updReply,
             durationMs: Date.now() - start,
           },
         ],
         createdId: upd.updatedId,
       };
+    } else if (claimed.actionType === 'create_rescue_proposal') {
+      result = await executeApprovedRescueProposal({
+        user: params.user,
+        sessionId: claimed.sessionId,
+        action: payload,
+      });
+      result.reply = formatPlainAgentReply(result.reply, 4);
     } else {
       result = await executeApprovedAgentAction({
         user: params.user,
         sessionId: claimed.sessionId,
         action: payload,
       });
+      result.reply = formatPlainAgentReply(result.reply, 4);
     }
   } catch (err) {
     // Roll back to pending so the user can safely retry after an unexpected execution error

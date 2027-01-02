@@ -910,11 +910,12 @@ export interface AgentPendingConfirmationOwner {
   ownerName: string;
   quantity: number;
   unit: string;
+  location?: string;
 }
 
 export interface AgentPendingConfirmation {
   actionId: string;
-  actionType: 'create_request' | 'create_inquiry' | 'update_listing';
+  actionType: 'create_request' | 'create_inquiry' | 'update_listing' | 'create_rescue_proposal';
   title: string;
   summary: string;
   materialId?: number;
@@ -922,6 +923,11 @@ export interface AgentPendingConfirmation {
   ownerName?: string;
   owners?: AgentPendingConfirmationOwner[];
   proposedStatus?: string;
+  requestId?: number;
+  materialIds?: number[];
+  proposalSummary?: string;
+  distributionPlan?: string;
+  thinkingSummary?: string;
   requiredMaterial: string;
   category: string;
   materialType: string;

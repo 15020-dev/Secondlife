@@ -171,11 +171,19 @@ export function ConfirmationCard({
   };
 
   if (status === 'approved') {
+    const approvedDesc =
+      confirmation.actionType === 'create_rescue_proposal'
+        ? 'Proposal sudah dibuat dan menunggu persetujuan pemilik. Cek di tab Permintaan & Tracking.'
+        : confirmation.actionType === 'create_inquiry'
+          ? 'Permintaan sudah dikirim ke pemilik barang. Tunggu balasan atau cek di Permintaan & Tracking.'
+          : confirmation.actionType === 'update_listing'
+            ? 'Status listing sudah diperbarui. Cek listing kamu di menu Barang Saya.'
+            : 'Kebutuhan sudah disimpan. Langkah berikutnya, cek statusnya di tab Permintaan & Tracking.';
     return (
       <div className="rounded-xl border border-[#064E3B]/16 bg-[#ECFDF5] p-3.5 text-xs font-semibold text-[#064E3B] dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#A7F3D0]">
-        <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
-          <span>Sudah disetujui dan dijalankan: {confirmation.title}</span>
+        <div className="flex items-start gap-2">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
+          <span>Disetujui. {approvedDesc}</span>
         </div>
       </div>
     );
@@ -196,7 +204,7 @@ export function ConfirmationCard({
   const ownerDisplay =
     confirmation.owners && confirmation.owners.length > 0
       ? confirmation.owners
-          .map((o) => `${o.ownerName} (${formatWeight(o.quantity, o.unit)})`)
+          .map((o) => `${o.ownerName} (${formatWeight(o.quantity, o.unit)}${o.location ? `, ${o.location}` : ''})`)
           .join(' · ')
       : confirmation.ownerName || 'Akun kamu sendiri';
 
@@ -793,7 +801,7 @@ export function RescueAgentView({
 
       if (wasApproved) {
         onProposalCreated();
-        onNotify('Keputusan disetujui dan dijalankan.', 'success');
+        onNotify('Disetujui. Lihat rincian dan langkah berikutnya di percakapan.', 'success');
       } else {
         onNotify('Ditolak. Tidak ada data yang diubah.', 'success');
       }
