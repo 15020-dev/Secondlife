@@ -211,6 +211,7 @@ export function ItemDetailModal({
       onRequireAuth();
       return;
     }
+    if (isOwner) return;
     if (onStartChat) {
       onStartChat({
         otherUserId: item.ownerId,
@@ -776,7 +777,7 @@ export function ItemDetailModal({
                 className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full border border-[#064E3B]/20 bg-white px-4 py-2 text-sm font-semibold text-[#064E3B] transition-colors hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#ECFDF5]"
               >
                 <MessageCircle className="h-4 w-4" />
-                Hubungi Pemilik
+                Chat Pemilik
               </button>
               <button
                 type="button"

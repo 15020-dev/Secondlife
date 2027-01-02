@@ -416,6 +416,9 @@ export const chatMessages = pgTable('chat_messages', {
   body: text('body').notNull(),
   isRead: boolean('is_read').notNull().default(false),
   readAt: timestamp('read_at'),
+  deletedForEveryoneAt: timestamp('deleted_for_everyone_at'),
+  deletedForSender: boolean('deleted_for_sender').notNull().default(false),
+  deletedForRecipient: boolean('deleted_for_recipient').notNull().default(false),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 

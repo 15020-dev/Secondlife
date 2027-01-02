@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.ts';
 import {
@@ -39,6 +39,13 @@ const writeLimiter = createRateLimiter({
   windowMs: 60_000,
   max: 40,
   keyPrefix: 'prod-write',
+});
+
+const messageSpamLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 20,
+  keyPrefix: 'chat-send',
+  message: 'Pesan dikirim terlalu cepat. Tunggu sebentar sebelum mengirim lagi ya.',
 });
 
 // ========================
@@ -1065,13 +1072,36 @@ productionRouter.get('/api/users/:id/public', resolveUserContext, requireVerifie
 // CHAT INTERNAL ANTAR PENGGUNA
 // ========================
 
+const DELETED_MESSAGE_TEXT = 'Pesan ini telah dihapus';
+const CONVERSATION_KEY_REGEX = /^u:(\d+)-(\d+)(?::m:(\d+))?$/;
+
+function parseParticipantIdsFromKey(key: string): { low: number; high: number; materialId: number | null } | null {
+  const m = key.match(CONVERSATION_KEY_REGEX);
+  if (!m) return null;
+  const low = Number(m[1]);
+  const high = Number(m[2]);
+  const materialId = m[3] ? Number(m[3]) : null;
+  if (!Number.isInteger(low) || low <= 0 || !Number.isInteger(high) || high <= 0 || low >= high) {
+    return null;
+  }
+  if (materialId !== null && (!Number.isInteger(materialId) || materialId <= 0)) {
+    return null;
+  }
+  return { low, high, materialId };
+}
+
 productionRouter.get('/api/messages/conversations', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
   try {
     const u = req.appUser!;
     const rows = await db
       .select()
       .from(chatMessages)
-      .where(or(eq(chatMessages.senderId, u.id), eq(chatMessages.recipientId, u.id)))
+      .where(
+        or(
+          and(eq(chatMessages.senderId, u.id), eq(chatMessages.deletedForSender, false)),
+          and(eq(chatMessages.recipientId, u.id), eq(chatMessages.deletedForRecipient, false)),
+        ),
+      )
       .orderBy(desc(chatMessages.createdAt));
 
     const map = new Map<
@@ -1083,6 +1113,7 @@ productionRouter.get('/api/messages/conversations', resolveUserContext, requireV
         lastMessage: string;
         lastMessageAt: string;
         lastSenderId: number;
+        lastMessageDeleted: boolean;
         unreadCount: number;
       }
     >();
@@ -1090,15 +1121,17 @@ productionRouter.get('/api/messages/conversations', resolveUserContext, requireV
     for (const row of rows) {
       const otherUserId = row.senderId === u.id ? row.recipientId : row.senderId;
       const existing = map.get(row.conversationKey);
-      const isUnread = row.recipientId === u.id && !row.isRead;
+      const isDeleted = Boolean(row.deletedForEveryoneAt);
+      const isUnread = row.recipientId === u.id && !row.isRead && !isDeleted;
       if (!existing) {
         map.set(row.conversationKey, {
           conversationKey: row.conversationKey,
           otherUserId,
           materialId: row.materialId,
-          lastMessage: row.body,
+          lastMessage: isDeleted ? DELETED_MESSAGE_TEXT : row.body,
           lastMessageAt: row.createdAt.toISOString(),
           lastSenderId: row.senderId,
+          lastMessageDeleted: isDeleted,
           unreadCount: isUnread ? 1 : 0,
         });
       } else if (isUnread) {
@@ -1154,6 +1187,10 @@ productionRouter.get('/api/messages/thread/:otherUserId', resolveUserContext, re
       res.status(400).json({ error: 'Pengguna tujuan tidak valid.' });
       return;
     }
+    if (otherUserId === u.id) {
+      res.status(400).json({ error: 'Kamu tidak bisa membuka obrolan dengan diri sendiri.' });
+      return;
+    }
     if (hasMaterialId && (materialId === null || !Number.isInteger(materialId) || materialId <= 0)) {
       res.status(400).json({ error: 'ID barang tidak valid.' });
       return;
@@ -1161,22 +1198,55 @@ productionRouter.get('/api/messages/thread/:otherUserId', resolveUserContext, re
 
     const key = buildConversationKey(u.id, otherUserId, materialId);
 
-    // Tandai pesan masuk sebagai sudah dibaca
-    await db
+    // Tandai pesan masuk yang belum dihapus dari sisi penerima sebagai sudah dibaca
+    const markedRead = await db
       .update(chatMessages)
       .set({ isRead: true, readAt: new Date() })
       .where(
         and(
           eq(chatMessages.conversationKey, key),
+          eq(chatMessages.senderId, otherUserId),
           eq(chatMessages.recipientId, u.id),
+          eq(chatMessages.deletedForRecipient, false),
           eq(chatMessages.isRead, false),
         ),
-      );
+      )
+      .returning({ id: chatMessages.id });
 
+    // Pastikan hanya pengirim dan penerima sah yang dapat membaca riwayat pesan,
+    // dan sembunyikan pesan yang sudah dihapus dari sisi pengguna ini.
     const msgs = await db
-      .select()
+      .select({
+        id: chatMessages.id,
+        conversationKey: chatMessages.conversationKey,
+        materialId: chatMessages.materialId,
+        senderId: chatMessages.senderId,
+        recipientId: chatMessages.recipientId,
+        body: chatMessages.body,
+        isRead: chatMessages.isRead,
+        readAt: chatMessages.readAt,
+        deletedForEveryoneAt: chatMessages.deletedForEveryoneAt,
+        createdAt: chatMessages.createdAt,
+        canDeleteForEveryone: sql<boolean>`(${chatMessages.senderId} = ${u.id} AND ${chatMessages.deletedForEveryoneAt} IS NULL AND ${chatMessages.createdAt} >= NOW() - INTERVAL '24 hours')`,
+      })
       .from(chatMessages)
-      .where(eq(chatMessages.conversationKey, key))
+      .where(
+        and(
+          eq(chatMessages.conversationKey, key),
+          or(
+            and(
+              eq(chatMessages.senderId, u.id),
+              eq(chatMessages.recipientId, otherUserId),
+              eq(chatMessages.deletedForSender, false),
+            ),
+            and(
+              eq(chatMessages.senderId, otherUserId),
+              eq(chatMessages.recipientId, u.id),
+              eq(chatMessages.deletedForRecipient, false),
+            ),
+          ),
+        ),
+      )
       .orderBy(chatMessages.createdAt);
 
     const [otherUser] = await db
@@ -1200,6 +1270,7 @@ productionRouter.get('/api/messages/thread/:otherUserId', resolveUserContext, re
       otherUser: otherUser ?? null,
       material: materialInfo,
       messages: msgs,
+      markedReadCount: markedRead.length,
     });
   } catch (error) {
     console.error('Gagal memuat riwayat pesan:', error);
@@ -1212,13 +1283,18 @@ productionRouter.post(
   resolveUserContext,
   requireVerifiedEmail,
   writeLimiter,
+  messageSpamLimiter,
   async (req: AuthRequest, res: Response) => {
     try {
       const u = req.appUser!;
       const schema = z.object({
         recipientId: z.coerce.number().int().positive(),
         materialId: z.coerce.number().int().positive().nullable().optional(),
-        body: z.string().trim().min(1, 'Tulis pesanmu dulu ya.').max(1500),
+        body: z
+          .string()
+          .trim()
+          .min(1, 'Tulis pesanmu dulu ya.')
+          .max(1500, 'Pesan maksimal 1.500 karakter.'),
       });
       const parsed = schema.safeParse(req.body);
       if (!parsed.success) {
@@ -1228,6 +1304,24 @@ productionRouter.post(
 
       if (parsed.data.recipientId === u.id) {
         res.status(400).json({ error: 'Kamu tidak bisa mengirim pesan ke diri sendiri.' });
+        return;
+      }
+
+      // Batasi spam per akun (maks 15 pesan dalam 60 detik terakhir)
+      const oneMinuteAgo = new Date(Date.now() - 60_000);
+      const [recentCount] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(chatMessages)
+        .where(
+          and(
+            eq(chatMessages.senderId, u.id),
+            sql`${chatMessages.createdAt} >= ${oneMinuteAgo}`,
+          ),
+        );
+      if ((recentCount?.count ?? 0) >= 15) {
+        res.status(429).json({
+          error: 'Terlalu banyak pesan dalam 1 menit. Tunggu sebentar sebelum mengirim lagi ya.',
+        });
         return;
       }
 
@@ -1275,10 +1369,232 @@ productionRouter.post(
         relatedId: saved.id,
       });
 
-      res.status(201).json({ message: saved, conversationKey: key });
+      res.status(201).json({
+        message: {
+          ...saved,
+          deletedForEveryoneAt: null,
+          canDeleteForEveryone: true,
+        },
+        conversationKey: key,
+      });
     } catch (error) {
       console.error('Gagal mengirim pesan:', error);
       res.status(500).json({ error: 'Pesan belum berhasil dikirim. Coba lagi sebentar ya.' });
+    }
+  },
+);
+
+productionRouter.delete(
+  '/api/messages/conversations/:conversationKey',
+  resolveUserContext,
+  requireVerifiedEmail,
+  writeLimiter,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const u = req.appUser!;
+      const rawKey = String(req.params['conversationKey'] || '').trim();
+      const parsedKey = parseParticipantIdsFromKey(rawKey);
+      if (!parsedKey) {
+        res.status(400).json({ error: 'Kunci percakapan tidak valid.' });
+        return;
+      }
+      if (parsedKey.low !== u.id && parsedKey.high !== u.id) {
+        res.status(403).json({ error: 'Kamu bukan peserta percakapan ini.' });
+        return;
+      }
+
+      const result = await db.transaction(async (tx) => {
+        const hiddenSent = await tx
+          .update(chatMessages)
+          .set({ deletedForSender: true })
+          .where(
+            and(
+              eq(chatMessages.conversationKey, rawKey),
+              eq(chatMessages.senderId, u.id),
+              eq(chatMessages.deletedForSender, false),
+            ),
+          )
+          .returning({ id: chatMessages.id });
+
+        const hiddenReceived = await tx
+          .update(chatMessages)
+          .set({
+            deletedForRecipient: true,
+            isRead: true,
+            readAt: sql`COALESCE(${chatMessages.readAt}, NOW())`,
+          })
+          .where(
+            and(
+              eq(chatMessages.conversationKey, rawKey),
+              eq(chatMessages.recipientId, u.id),
+              eq(chatMessages.deletedForRecipient, false),
+            ),
+          )
+          .returning({ id: chatMessages.id });
+
+        return hiddenSent.length + hiddenReceived.length;
+      });
+
+      res.json({
+        ok: true,
+        conversationKey: rawKey,
+        hiddenCount: result,
+        message: 'Percakapan dihapus dari daftar pesanmu.',
+      });
+    } catch (error) {
+      console.error('Gagal menghapus percakapan:', error);
+      res.status(500).json({ error: 'Belum bisa menghapus percakapan saat ini.' });
+    }
+  },
+);
+
+productionRouter.delete(
+  '/api/messages/:id',
+  resolveUserContext,
+  requireVerifiedEmail,
+  writeLimiter,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const u = req.appUser!;
+      const messageId = Number(req.params['id']);
+      if (!Number.isInteger(messageId) || messageId <= 0) {
+        res.status(400).json({ error: 'ID pesan tidak valid.' });
+        return;
+      }
+
+      const scopeSchema = z.enum(['for_me', 'for_everyone']);
+      const rawScope = req.body?.scope ?? req.query['scope'];
+      const parsedScope = scopeSchema.safeParse(rawScope);
+      if (!parsedScope.success) {
+        res.status(400).json({ error: 'Pilih mode hapus pesan yang valid (for_me atau for_everyone).' });
+        return;
+      }
+
+      const [existing] = await db
+        .select({
+          id: chatMessages.id,
+          conversationKey: chatMessages.conversationKey,
+          senderId: chatMessages.senderId,
+          recipientId: chatMessages.recipientId,
+          deletedForEveryoneAt: chatMessages.deletedForEveryoneAt,
+          deletedForSender: chatMessages.deletedForSender,
+          deletedForRecipient: chatMessages.deletedForRecipient,
+          createdAt: chatMessages.createdAt,
+        })
+        .from(chatMessages)
+        .where(eq(chatMessages.id, messageId))
+        .limit(1);
+
+      if (!existing) {
+        res.status(404).json({ error: 'Pesan tidak ditemukan.' });
+        return;
+      }
+
+      const isSender = existing.senderId === u.id;
+      const isRecipient = existing.recipientId === u.id;
+      if (!isSender && !isRecipient) {
+        res.status(403).json({ error: 'Kamu bukan peserta percakapan ini.' });
+        return;
+      }
+
+      if (parsedScope.data === 'for_me') {
+        if (isSender) {
+          await db
+            .update(chatMessages)
+            .set({ deletedForSender: true })
+            .where(and(eq(chatMessages.id, messageId), eq(chatMessages.senderId, u.id)));
+        } else {
+          await db
+            .update(chatMessages)
+            .set({
+              deletedForRecipient: true,
+              isRead: true,
+              readAt: sql`COALESCE(${chatMessages.readAt}, NOW())`,
+            })
+            .where(and(eq(chatMessages.id, messageId), eq(chatMessages.recipientId, u.id)));
+        }
+
+        res.json({
+          ok: true,
+          scope: 'for_me',
+          messageId,
+          conversationKey: existing.conversationKey,
+          message: 'Pesan dihapus dari tampilanmu.',
+        });
+        return;
+      }
+
+      // scope === 'for_everyone'
+      if (!isSender) {
+        res.status(403).json({ error: 'Hanya pengirim yang bisa menghapus pesan untuk semua.' });
+        return;
+      }
+      if (existing.deletedForEveryoneAt) {
+        res.status(409).json({ error: 'Pesan ini sudah dihapus untuk semua.' });
+        return;
+      }
+
+      const [updated] = await db
+        .update(chatMessages)
+        .set({
+          body: DELETED_MESSAGE_TEXT,
+          deletedForEveryoneAt: sql`NOW()`,
+          isRead: true,
+          readAt: sql`COALESCE(${chatMessages.readAt}, NOW())`,
+        })
+        .where(
+          and(
+            eq(chatMessages.id, messageId),
+            eq(chatMessages.senderId, u.id),
+            isNull(chatMessages.deletedForEveryoneAt),
+            sql`${chatMessages.createdAt} >= NOW() - INTERVAL '24 hours'`,
+          ),
+        )
+        .returning({
+          id: chatMessages.id,
+          conversationKey: chatMessages.conversationKey,
+          materialId: chatMessages.materialId,
+          senderId: chatMessages.senderId,
+          recipientId: chatMessages.recipientId,
+          body: chatMessages.body,
+          isRead: chatMessages.isRead,
+          readAt: chatMessages.readAt,
+          deletedForEveryoneAt: chatMessages.deletedForEveryoneAt,
+          createdAt: chatMessages.createdAt,
+        });
+
+      if (!updated) {
+        res.status(403).json({
+          error: 'Batas waktu 24 jam sudah lewat. Pesan tidak bisa dihapus untuk semua.',
+        });
+        return;
+      }
+
+      // Bersihkan isi pesan pada pratinjau notifikasi penerima juga
+      await db
+        .update(notifications)
+        .set({ description: DELETED_MESSAGE_TEXT })
+        .where(
+          and(
+            eq(notifications.type, 'message'),
+            eq(notifications.relatedId, messageId),
+            eq(notifications.userId, existing.recipientId),
+          ),
+        );
+
+      res.json({
+        ok: true,
+        scope: 'for_everyone',
+        messageId,
+        conversationKey: updated.conversationKey,
+        message: {
+          ...updated,
+          canDeleteForEveryone: false,
+        },
+      });
+    } catch (error) {
+      console.error('Gagal menghapus pesan:', error);
+      res.status(500).json({ error: 'Belum bisa menghapus pesan saat ini.' });
     }
   },
 );

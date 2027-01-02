@@ -743,6 +743,10 @@ export default function App() {
       requireLoginRedirect('/messages', 'Silakan masuk terlebih dahulu untuk mengirim pesan.');
       return;
     }
+    if (target.otherUserId === user.id) {
+      notify('Tidak bisa mengirim pesan ke diri sendiri.', 'error');
+      return;
+    }
     setChatTarget(target);
     setActiveTab('messages');
     navigateUrl(getPathForTab('messages'));

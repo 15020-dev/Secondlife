@@ -399,6 +399,7 @@ export interface ChatConversation {
   lastMessage: string;
   lastMessageAt: string;
   lastSenderId: number;
+  lastMessageDeleted?: boolean;
   unreadCount: number;
 }
 
@@ -411,6 +412,8 @@ export interface ChatMessageRecord {
   body: string;
   isRead: boolean;
   readAt: string | null;
+  deletedForEveryoneAt?: string | null;
+  canDeleteForEveryone?: boolean;
   createdAt: string;
 }
 
