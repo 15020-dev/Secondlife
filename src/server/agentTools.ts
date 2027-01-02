@@ -1,4 +1,4 @@
-import { eq, and, desc, inArray, or } from 'drizzle-orm';
+import { eq, and, desc, inArray, ne, or } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import { db } from '../db/index.ts';
 import {
@@ -298,7 +298,7 @@ async function fetchScopedMaterials(isDemo: boolean) {
     })
     .from(materials)
     .innerJoin(users, eq(materials.ownerId, users.id))
-    .where(and(eq(materials.isDemo, isDemo), eq(materials.isDraft, false)))
+    .where(and(eq(materials.isDemo, isDemo), eq(materials.isDraft, false), ne(materials.availabilityStatus, 'archived')))
     .orderBy(desc(materials.createdAt));
   return rows;
 }
@@ -610,7 +610,7 @@ export async function executeAgentTool(
           unit: r.unit,
           requiredCondition: r.requiredCondition,
           minimumQuality: r.minimumQuality,
-          locationPreference: r.locationPreference,
+          locationPreference: formatLocationLabel(r.locationPreference),
           deadline: r.deadline,
           additionalRequirements: r.additionalRequirements,
           status: r.status,
@@ -1151,7 +1151,7 @@ export async function executeAgentTool(
           materialType: mat.materialType,
           quantity: mat.quantity,
           unit: mat.unit,
-          location: mat.location || 'indonesia',
+          location: formatLocationLabel(mat.location || 'indonesia'),
           notes: `Perubahan status yang diusulkan: ${mat.availabilityStatus} → ${newStatus}.`,
         };
 
@@ -1462,7 +1462,7 @@ export async function executeAgentTool(
           materialType: matRow.materialType,
           quantity: cappedQty,
           unit: matRow.unit,
-          location: matRow.location || 'indonesia',
+          location: formatLocationLabel(matRow.location || 'indonesia'),
           notes: notes || `Halo, saya tertarik memanfaatkan ${matRow.name}.`,
         };
 

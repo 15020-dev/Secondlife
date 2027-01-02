@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -215,6 +215,7 @@ export function AuthPage({
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [legalModal, setLegalModal] = useState<'terms' | 'privacy' | null>(null);
+  const alertRef = useRef<HTMLDivElement | null>(null);
 
   // Login fields
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -309,6 +310,12 @@ export function AuthPage({
   }, [legalModal]);
 
   const activeError = formError || externalError || null;
+
+  useEffect(() => {
+    if (activeError && alertRef.current) {
+      alertRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [activeError]);
 
   const clearFieldError = (key: string) => {
     setFieldErrors((prev) => {
@@ -698,7 +705,11 @@ export function AuthPage({
         </header>
 
         {/* Alerts */}
-        {activeError && <AuthInlineAlert tone="error" message={activeError} />}
+        {activeError && (
+          <div ref={alertRef}>
+            <AuthInlineAlert tone="error" message={activeError} />
+          </div>
+        )}
         {infoMsg && <AuthInlineAlert tone="success" message={infoMsg} />}
 
         {/* Active Google / Backend Sync Loading State */}
@@ -810,7 +821,12 @@ export function AuthPage({
               <button
                 type="button"
                 disabled={busy || googleBusy}
-                onClick={() => onGoogleLogin(googleLocation, 'both', rememberMe)}
+                onClick={() => {
+                  setFormError(null);
+                  setInfoMsg(null);
+                  setFieldErrors({});
+                  void onGoogleLogin(googleLocation, 'both', rememberMe);
+                }}
                 className={SECONDARY_BUTTON_CLASS}
               >
                 <GoogleMark />
@@ -1089,13 +1105,16 @@ export function AuthPage({
             <button
               type="button"
               disabled={busy || googleBusy}
-              onClick={() =>
-                onGoogleLogin(
+              onClick={() => {
+                setFormError(null);
+                setInfoMsg(null);
+                setFieldErrors({});
+                void onGoogleLogin(
                   regLocation || googleLocation,
                   regRole,
                   true,
-                )
-              }
+                );
+              }}
               className={SECONDARY_BUTTON_CLASS}
             >
               <GoogleMark />

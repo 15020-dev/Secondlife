@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createServer as createViteServer } from 'vite';
 import firebaseConfig from './firebase-applet-config.json' with { type: 'json' };
@@ -310,7 +310,7 @@ app.get('/api/public/impact', async (_req: Request, res: Response) => {
         rescuedWeight: sql<number>`coalesce(sum(case when ${materials.availabilityStatus} in ('allocated', 'in_transit', 'rescued') then ${materials.quantity} else 0 end), 0)::float`,
       })
       .from(materials)
-      .where(and(eq(materials.isDemo, false), eq(materials.isDraft, false)));
+      .where(and(eq(materials.isDemo, false), eq(materials.isDraft, false), ne(materials.availabilityStatus, 'archived')));
 
     const [ownerCount] = await db
       .select({ count: sql<number>`count(*)::int` })
@@ -392,6 +392,7 @@ async function loadPublicScoringMaterials(locationFilter?: string): Promise<Scor
   const whereClauses = [
     eq(materials.isDemo, false),
     eq(materials.isDraft, false),
+    ne(materials.availabilityStatus, 'archived'),
     eq(users.isDemo, false),
     eq(users.isActive, true),
     sql`${materials.quantity} >= 0`,
@@ -477,7 +478,7 @@ async function loadPublicScoringMaterials(locationFilter?: string): Promise<Scor
         quantity: r.quantity,
         unit: r.unit,
         location: r.location,
-        publicAreaLabel: reg ? `${reg.name}${provName ? `, ${provName}` : ''}` : r.location,
+        publicAreaLabel: reg ? `${reg.name}${provName ? `, ${provName}` : ''}` : formatLocationLabel(r.regencyId || r.location, true),
         availabilityStatus: r.availabilityStatus,
         isFree: r.isFree,
         priceAmount: r.priceAmount,
@@ -735,6 +736,7 @@ app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res:
         and(
           eq(materials.isDemo, false),
           eq(materials.isDraft, false),
+          ne(materials.availabilityStatus, 'archived'),
           eq(users.isDemo, false),
           eq(users.isActive, true),
         ),
@@ -999,6 +1001,7 @@ app.get('/api/public/catalog', async (req: Request, res: Response) => {
         and(
           eq(materials.isDemo, false),
           eq(materials.isDraft, false),
+          ne(materials.availabilityStatus, 'archived'),
           eq(users.isDemo, false),
           eq(users.isActive, true),
         ),
@@ -1042,8 +1045,11 @@ app.get('/api/public/catalog', async (req: Request, res: Response) => {
       return {
         ...r,
         provinceName: provName,
-        regencyName: reg?.name || '',
-        publicAreaLabel: reg ? `${reg.name}${provName ? `, ${provName}` : ''}` : r.location,
+        regencyName: reg?.name || formatLocationLabel(r.regencyId || r.location),
+        publicAreaLabel: reg ? `${reg.name}${provName ? `, ${provName}` : ''}` : formatLocationLabel(r.regencyId || r.location, true),
+        distanceLabel: /^\d{2}(?:\.\d{2}){1,3}$/.test((r.distanceLabel || '').trim())
+          ? formatLocationLabel(r.distanceLabel)
+          : r.distanceLabel,
         distanceKm: distKm,
       };
     });
@@ -1433,7 +1439,8 @@ app.get('/api/overview', resolveUserContext, requireVerifiedEmail, async (req: A
     const u = req.appUser!;
     const isDemo = u.isDemo;
 
-    const allMats = await db.select().from(materials).where(eq(materials.isDemo, isDemo));
+    const allMatsRaw = await db.select().from(materials).where(eq(materials.isDemo, isDemo));
+    const allMats = allMatsRaw.filter((m) => m.availabilityStatus !== 'archived');
     const myMats = u.role === 'owner' ? allMats.filter((m) => m.ownerId === u.id) : allMats;
     const allReqs = await db.select().from(materialRequests).where(eq(materialRequests.isDemo, isDemo));
     const allProps = await db.select().from(rescueProposals).where(eq(rescueProposals.isDemo, isDemo));
@@ -1547,7 +1554,12 @@ app.get('/api/materials', resolveUserContext, requireVerifiedEmail, async (req: 
       if (groupFilter && groupFilter !== 'ALL' && r.listingGroup.toUpperCase() !== groupFilter) return false;
       if (itemStatusFilter && itemStatusFilter !== 'semua' && r.itemStatus.toLowerCase() !== itemStatusFilter) return false;
       if (category && category !== 'Semua' && r.category !== category) return false;
-      if (status && status !== 'Semua' && r.availabilityStatus !== status) return false;
+      if (scope === 'mine' && status === 'archived') {
+        if (r.availabilityStatus !== 'archived') return false;
+      } else {
+        if (r.availabilityStatus === 'archived') return false;
+        if (status && status !== 'Semua' && r.availabilityStatus !== status) return false;
+      }
       return true;
     });
 
@@ -1592,11 +1604,23 @@ app.get('/api/materials', resolveUserContext, requireVerifiedEmail, async (req: 
       }
     }
 
+    const regionCache = await getRegionDirectoryCache();
+    const provNameMap = new Map(regionCache.provinces.map((p) => [p.id, p.name]));
+    const regInfoMap = new Map(regionCache.regencies.map((r) => [r.id, r]));
+
     res.json({
       materials: filtered.map((m) => {
         const latest = latestAnalysisByMat.get(m.id);
+        const reg = m.regencyId ? regInfoMap.get(m.regencyId) : undefined;
+        const provName = m.provinceId ? provNameMap.get(m.provinceId) || '' : '';
         return {
           ...m,
+          provinceName: provName,
+          regencyName: reg?.name || formatLocationLabel(m.regencyId || m.location),
+          publicAreaLabel: reg ? `${reg.name}${provName ? `, ${provName}` : ''}` : formatLocationLabel(m.regencyId || m.location, true),
+          distanceLabel: /^\d{2}(?:\.\d{2}){1,3}$/.test((m.distanceLabel || '').trim())
+            ? formatLocationLabel(m.distanceLabel)
+            : m.distanceLabel,
           // Never expose private pickup notes to non-owners
           pickupAddressPrivate: m.ownerId === u.id ? m.pickupAddressPrivate || '' : '',
           isSaved: savedSet.has(m.id),
@@ -1780,7 +1804,32 @@ app.patch('/api/materials/:id', resolveUserContext, requireVerifiedEmail, async 
       return;
     }
 
-    const updateSchema = materialBaseSchema.partial().extend({
+    const updateSchema = z.object({
+      name: z.string().trim().min(2).max(160).optional(),
+      category: z.string().trim().min(2).max(80).optional(),
+      materialType: z.string().trim().min(2).max(80).optional(),
+      quantity: z.coerce.number().positive().max(10000).optional(),
+      unit: z.string().trim().min(1).max(20).optional(),
+      color: z.string().trim().max(100).optional(),
+      condition: z.string().trim().min(2).max(60).optional(),
+      cleanliness: z.string().trim().min(2).max(60).optional(),
+      qualityGrade: z.enum(['A', 'B', 'C']).optional(),
+      location: supportedLocationSchema.optional(),
+      provinceId: z.string().trim().max(4).optional().nullable(),
+      regencyId: z.string().trim().max(12).optional().nullable(),
+      districtId: z.string().trim().max(16).optional().nullable(),
+      villageId: z.string().trim().max(24).optional().nullable(),
+      pickupAddressPrivate: z.string().trim().max(300).optional(),
+      imageUrl: z.string().max(4_500_000).optional(),
+      description: z.string().trim().max(1500).optional(),
+      verificationStatus: z.string().trim().max(60).optional(),
+      listingGroup: z.enum(['ITEMS', 'FOOD', 'SERVICE']).optional(),
+      itemStatus: z.enum(['belum_tahu', 'barang_bekas', 'bahan_daur_ulang']).optional(),
+      isFree: z.boolean().optional(),
+      distanceLabel: z.string().trim().max(40).optional(),
+      pickupMethod: z.string().trim().max(240).optional(),
+      handlingRule: z.string().trim().max(400).optional(),
+      isDraft: z.boolean().optional(),
       availabilityStatus: z.enum(['available', 'unavailable']).optional(),
       priceAmount: z
         .union([z.number(), z.string(), z.null(), z.undefined()])
@@ -1912,19 +1961,70 @@ app.delete('/api/materials/:id', resolveUserContext, requireVerifiedEmail, async
       return;
     }
     if (existing.ownerId !== u.id) {
-      res.status(403).json({ error: 'Anda hanya dapat menghapus material milik Anda sendiri.' });
+      res.status(403).json({ error: 'Anda hanya dapat mengarsipkan material milik Anda sendiri.' });
       return;
     }
     if (existing.availabilityStatus === 'allocated' || existing.availabilityStatus === 'in_transit') {
-      res.status(409).json({ error: 'Material yang sedang dialokasikan atau dikirim tidak dapat dihapus.' });
+      res.status(409).json({ error: 'Material yang sedang dialokasikan atau dikirim tidak dapat diarsipkan.' });
       return;
     }
 
-    await db.delete(materials).where(eq(materials.id, matId));
-    res.json({ ok: true });
+    const [archived] = await db
+      .update(materials)
+      .set({
+        availabilityStatus: 'archived',
+        updatedAt: new Date(),
+      })
+      .where(and(eq(materials.id, matId), eq(materials.ownerId, u.id)))
+      .returning();
+
+    res.json({ ok: true, archived: true, material: archived });
   } catch (error) {
-    console.error('Gagal menghapus material:', error);
-    res.status(500).json({ error: 'Gagal menghapus material.' });
+    console.error('Gagal mengarsipkan material:', error);
+    res.status(500).json({ error: 'Gagal mengarsipkan material.' });
+  }
+});
+
+app.post('/api/materials/:id/restore', resolveUserContext, requireVerifiedEmail, async (req: AuthRequest, res: Response) => {
+  try {
+    const u = req.appUser!;
+    const matId = parsePositiveIntId(req.params['id']);
+    if (!matId) {
+      res.status(400).json({ error: 'ID material tidak valid.' });
+      return;
+    }
+    const [existing] = await db
+      .select()
+      .from(materials)
+      .where(and(eq(materials.id, matId), eq(materials.isDemo, u.isDemo)))
+      .limit(1);
+
+    if (!existing) {
+      res.status(404).json({ error: 'Material tidak ditemukan.' });
+      return;
+    }
+    if (existing.ownerId !== u.id) {
+      res.status(403).json({ error: 'Anda hanya dapat memulihkan material milik Anda sendiri.' });
+      return;
+    }
+    if (existing.availabilityStatus !== 'archived') {
+      res.status(400).json({ error: 'Material ini tidak sedang berada di Arsip.' });
+      return;
+    }
+
+    const [restored] = await db
+      .update(materials)
+      .set({
+        availabilityStatus: 'available',
+        updatedAt: new Date(),
+      })
+      .where(and(eq(materials.id, matId), eq(materials.ownerId, u.id)))
+      .returning();
+
+    res.json({ ok: true, material: restored });
+  } catch (error) {
+    console.error('Gagal memulihkan material:', error);
+    res.status(500).json({ error: 'Gagal memulihkan material dari arsip.' });
   }
 });
 

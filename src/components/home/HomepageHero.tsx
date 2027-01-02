@@ -60,6 +60,10 @@ export function HomepageHero({
   liveMatchedCount,
 }: HomepageHeroProps) {
   const prefersReduced = useReducedMotion();
+  const isCompact =
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(max-width: 639px)').matches);
+  const disableParallax = Boolean(prefersReduced) || isCompact;
   const sectionRef = useRef<HTMLElement>(null);
   const [searchFocused, setSearchFocused] = useState(false);
 
@@ -111,10 +115,10 @@ export function HomepageHero({
       className="relative w-full overflow-x-clip bg-[#F4F8F5] dark:bg-[#081A15]"
     >
       {/* Full-Bleed Cinematic Nusantara Landscape Stage */}
-      <div className="relative flex min-h-[min(88vh,820px)] w-full flex-col justify-between overflow-hidden">
+      <div className="relative flex min-h-[min(74vh,640px)] w-full flex-col justify-between overflow-hidden sm:min-h-[min(88vh,820px)]">
         {/* Background Landscape with Subtle Parallax */}
         <motion.div
-          style={prefersReduced ? undefined : { y: bgY, scale: bgScale }}
+          style={disableParallax ? undefined : { y: bgY, scale: bgScale }}
           className="pointer-events-none absolute inset-0"
         >
           <img
@@ -124,13 +128,13 @@ export function HomepageHero({
             decoding="async"
             referrerPolicy="no-referrer"
             className={`h-full w-full object-cover object-[center_45%] ${
-              prefersReduced ? '' : 'sl-landscape-drift'
+              disableParallax ? '' : 'sl-landscape-drift'
             }`}
           />
         </motion.div>
 
         {/* Subtle Atmospheric Morning Mist & Sunlight Shafts */}
-        {!prefersReduced && (
+        {!disableParallax && (
           <>
             <div
               aria-hidden="true"
@@ -155,24 +159,24 @@ export function HomepageHero({
 
         {/* Hero Typography & Single Focal Anchor */}
         <motion.div
-          style={prefersReduced ? undefined : { y: copyY, opacity: copyOpacity }}
-          className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 pt-20 pb-28 sm:px-8 sm:pt-24 sm:pb-32 lg:px-10"
+          style={disableParallax ? undefined : { y: copyY, opacity: copyOpacity }}
+          className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 pt-12 pb-20 sm:px-8 sm:pt-24 sm:pb-32 lg:px-10"
         >
           <div className="max-w-3xl">
             <motion.p
-              initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+              initial={prefersReduced ? false : { opacity: 0, y: isCompact ? 6 : 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, ease: SL_EASE, delay: 0.06 }}
-              className="mb-5 text-[13px] font-medium tracking-[0.04em] text-[#E6F4EE]/95 drop-shadow-[0_1px_10px_rgba(0,0,0,0.28)]"
+              transition={{ duration: isCompact ? 0.28 : 0.6, ease: SL_EASE, delay: isCompact ? 0 : 0.06 }}
+              className="mb-3.5 text-[12.5px] font-medium tracking-[0.04em] text-[#E6F4EE]/95 drop-shadow-[0_1px_10px_rgba(0,0,0,0.28)] sm:mb-5 sm:text-[13px]"
             >
               Ekosistem AI &amp; Keberlanjutan · {activeLocationDisplay}
             </motion.p>
 
             <motion.h1
-              initial={prefersReduced ? false : { opacity: 0, y: 20 }}
+              initial={prefersReduced ? false : { opacity: 0, y: isCompact ? 10 : 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.85, ease: SL_EASE, delay: 0.14 }}
-              className="font-serif text-[clamp(2.55rem,5.4vw,4.6rem)] leading-[1.04] font-medium tracking-[-0.02em] text-white drop-shadow-[0_4px_24px_rgba(6,24,18,0.34)] [text-wrap:balance]"
+              transition={{ duration: isCompact ? 0.34 : 0.85, ease: SL_EASE, delay: isCompact ? 0.04 : 0.14 }}
+              className="font-serif text-[clamp(2.1rem,5.4vw,4.6rem)] leading-[1.06] font-medium tracking-[-0.02em] text-white drop-shadow-[0_4px_24px_rgba(6,24,18,0.34)] [text-wrap:balance]"
             >
               Connecting Resources.{' '}
               <span className="italic font-normal text-[#E1F5EB]">
@@ -181,24 +185,24 @@ export function HomepageHero({
             </motion.h1>
 
             <motion.p
-              initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+              initial={prefersReduced ? false : { opacity: 0, y: isCompact ? 8 : 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.78, ease: SL_EASE, delay: 0.28 }}
-              className="mt-6 max-w-xl text-[15.5px] leading-[1.72] font-normal text-[#F2F7F4]/95 drop-shadow-[0_2px_12px_rgba(6,24,18,0.26)] sm:text-[17px]"
+              transition={{ duration: isCompact ? 0.32 : 0.78, ease: SL_EASE, delay: isCompact ? 0.08 : 0.28 }}
+              className="mt-4 max-w-xl text-[14.5px] leading-[1.68] font-normal text-[#F2F7F4]/95 drop-shadow-[0_2px_12px_rgba(6,24,18,0.26)] sm:mt-6 sm:text-[17px] sm:leading-[1.72]"
             >
               Platform berbasis AI yang menghubungkan kebutuhan usaha dengan material, produk, dan layanan dari berbagai wilayah Indonesia.
             </motion.p>
 
             <motion.div
-              initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+              initial={prefersReduced ? false : { opacity: 0, y: isCompact ? 8 : 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: SL_EASE, delay: 0.42 }}
-              className="mt-9 flex flex-wrap items-center gap-3.5"
+              transition={{ duration: isCompact ? 0.3 : 0.7, ease: SL_EASE, delay: isCompact ? 0.12 : 0.42 }}
+              className="mt-6 flex flex-wrap items-center gap-2.5 sm:mt-9 sm:gap-3.5"
             >
               <button
                 type="button"
                 onClick={() => onOpenAgent()}
-                className="group inline-flex min-h-[48px] items-center gap-2.5 whitespace-nowrap rounded-full bg-white px-7 py-3 text-[13.5px] font-semibold text-[#0A3025] shadow-[0_14px_34px_rgba(4,28,20,0.24)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#ECF8F2]"
+                className="group inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-5 py-2.5 text-[13.5px] font-semibold text-[#0A3025] shadow-[0_14px_34px_rgba(4,28,20,0.24)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#ECF8F2] sm:min-h-[48px] sm:flex-initial sm:px-7 sm:py-3"
               >
                 <Sparkles className="h-4 w-4 text-[#0C6A50]" />
                 <span>Mulai dengan AI Agent</span>
@@ -208,7 +212,7 @@ export function HomepageHero({
               <button
                 type="button"
                 onClick={onExploreEcosystem}
-                className="inline-flex min-h-[48px] items-center gap-2 whitespace-nowrap rounded-full border border-white/45 bg-white/14 px-6 py-3 text-[13.5px] font-medium text-white backdrop-blur-md transition-colors duration-200 hover:border-white/75 hover:bg-white/24"
+                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-white/45 bg-white/14 px-5 py-2.5 text-[13.5px] font-medium text-white backdrop-blur-md transition-colors duration-200 hover:border-white/75 hover:bg-white/24 sm:min-h-[48px] sm:flex-initial sm:px-6 sm:py-3"
               >
                 <span>Jelajahi Ekosistem</span>
               </button>
@@ -219,8 +223,8 @@ export function HomepageHero({
               <motion.p
                 initial={prefersReduced ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: 0.8, ease: SL_EASE, delay: 0.56 }}
-                className="mt-10 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[#E6F4EE]/88 drop-shadow-[0_1px_8px_rgba(0,0,0,0.24)] tabular-nums"
+                transition={{ duration: isCompact ? 0.3 : 0.8, ease: SL_EASE, delay: isCompact ? 0.16 : 0.56 }}
+                className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#E6F4EE]/88 drop-shadow-[0_1px_8px_rgba(0,0,0,0.24)] tabular-nums sm:mt-10 sm:text-[12.5px]"
               >
                 {liveAvailableCount !== null && (
                   <span>
@@ -248,14 +252,14 @@ export function HomepageHero({
       </div>
 
       {/* Selective Translucent Glass Search Bar Overlapping Horizon Seam */}
-      <div className="relative z-20 mx-auto -mt-14 w-full max-w-5xl px-4 pb-8 sm:-mt-12 sm:px-6 lg:px-8">
+      <div className="relative z-20 mx-auto -mt-12 w-full max-w-5xl px-4 pb-6 sm:-mt-12 sm:px-6 sm:pb-8 lg:px-8">
         <form
           onSubmit={handleFormSubmit}
-          className="rounded-[22px] border border-[#064E3B]/10 bg-white/88 p-2 shadow-[0_22px_52px_rgba(5,36,27,0.09)] backdrop-blur-2xl transition-shadow focus-within:shadow-[0_26px_60px_rgba(5,36,27,0.13)] sm:p-2.5 dark:border-[#A7F3D0]/15 dark:bg-[#0D231C]/88"
+          className="rounded-[22px] border border-[#064E3B]/10 bg-white/88 p-2 shadow-[0_22px_52px_rgba(5,36,27,0.09)] backdrop-blur-xl transition-shadow focus-within:shadow-[0_26px_60px_rgba(5,36,27,0.13)] sm:p-2.5 sm:backdrop-blur-2xl dark:border-[#A7F3D0]/15 dark:bg-[#0D231C]/88"
         >
           <div className="flex flex-col gap-2 md:flex-row md:items-center">
             {/* Keyword Search Input */}
-            <div className="relative flex flex-1 items-center gap-2.5 rounded-2xl bg-[#F3F7F4]/85 px-4 py-2.5 dark:bg-[#112D24]/90">
+            <div className="relative flex flex-1 items-center gap-2 rounded-2xl bg-[#F3F7F4]/85 px-3.5 py-2 sm:gap-2.5 sm:px-4 sm:py-2.5 dark:bg-[#112D24]/90">
               <Search className="h-4 w-4 shrink-0 text-[#0C6A50] dark:text-[#6EE7B7]" />
               <input
                 type="text"
@@ -273,7 +277,7 @@ export function HomepageHero({
                   onClick={onToggleVoice}
                   aria-label={listening ? 'Hentikan pencarian suara' : 'Cari dengan suara'}
                   title={listening ? 'Mendengarkan...' : 'Pencarian suara'}
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
                     listening
                       ? 'bg-[#B91C1C] text-white'
                       : 'text-[#395B50] hover:bg-[#DDF1EA] dark:text-[#A7F3D0] dark:hover:bg-[#194033]'
@@ -287,7 +291,7 @@ export function HomepageHero({
                 onClick={onOpenScan}
                 aria-label="Pindai foto material"
                 title="Pindai foto dengan AI"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#395B50] transition-colors hover:bg-[#DDF1EA] dark:text-[#A7F3D0] dark:hover:bg-[#194033]"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#395B50] transition-colors hover:bg-[#DDF1EA] dark:text-[#A7F3D0] dark:hover:bg-[#194033]"
               >
                 <Camera className="h-4 w-4" />
               </button>

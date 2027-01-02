@@ -320,7 +320,7 @@ export function ConfirmationCard({
             const payload = buildPayload();
             if (payload) onConfirm(payload);
           }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-60"
+          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-60"
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
           {busy ? 'Memproses...' : 'Setuju'}
@@ -331,7 +331,7 @@ export function ConfirmationCard({
             type="button"
             disabled={busy}
             onClick={() => setEditing((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#064E3B]/15 bg-white px-4 py-2 text-xs font-semibold text-[#172B25] transition-colors hover:bg-[#ECFDF5] disabled:opacity-60 dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#ECFDF5] dark:hover:bg-[#123128]"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#064E3B]/15 bg-white px-4 py-2 text-xs font-semibold text-[#172B25] transition-colors hover:bg-[#ECFDF5] disabled:opacity-60 dark:border-[#A7F3D0]/18 dark:bg-[#0E2720] dark:text-[#ECFDF5] dark:hover:bg-[#123128]"
           >
             <Edit3 className="h-3.5 w-3.5" />
             {editing ? 'Tutup Ubah' : 'Ubah'}
@@ -349,7 +349,7 @@ export function ConfirmationCard({
               notes: notes.trim(),
             })
           }
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#D12C4A]/20 bg-[#FDE8EC] px-4 py-2 text-xs font-semibold text-[#A11D38] transition-colors hover:bg-[#FBD4DC] disabled:opacity-60 dark:border-[#FDA4AF]/20 dark:bg-[#3A1620] dark:text-[#FDA4AF]"
+          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#D12C4A]/20 bg-[#FDE8EC] px-4 py-2 text-xs font-semibold text-[#A11D38] transition-colors hover:bg-[#FBD4DC] disabled:opacity-60 dark:border-[#FDA4AF]/20 dark:bg-[#3A1620] dark:text-[#FDA4AF]"
         >
           <XCircle className="h-3.5 w-3.5" />
           Tolak

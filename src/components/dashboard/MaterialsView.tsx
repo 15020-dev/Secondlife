@@ -10,6 +10,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Trash2,
   Upload,
@@ -124,7 +125,7 @@ export function MaterialsView({
   const [materials, setMaterials] = useState<MaterialRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [scope, setScope] = useState<'all' | 'mine'>(user.role === 'owner' ? 'mine' : 'all');
+  const [scope, setScope] = useState<'all' | 'mine' | 'archived'>(user.role === 'owner' ? 'mine' : 'all');
   const [search, setSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState<'ALL' | ListingGroup>('ALL');
   const [sortBy, setSortBy] = useState('newest');
@@ -136,6 +137,7 @@ export function MaterialsView({
   const [saving, setSaving] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [restoringId, setRestoringId] = useState<number | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const loadAbortRef = useRef<AbortController | null>(null);
   const formBodyRef = useRef<HTMLDivElement | null>(null);
@@ -155,7 +157,8 @@ export function MaterialsView({
     setLoadError(null);
     try {
       const qs = new URLSearchParams({
-        scope,
+        scope: scope === 'archived' ? 'mine' : scope,
+        status: scope === 'archived' ? 'archived' : 'Semua',
         search,
         group: groupFilter,
         sort: sortBy,
@@ -456,14 +459,29 @@ export function MaterialsView({
     setDeletingId(m.id);
     try {
       await apiRequest(session, `/api/materials/${m.id}`, { method: 'DELETE' });
-      onNotify(`"${m.name}" sudah dihapus.`, 'success');
+      onNotify(`"${m.name}" dipindahkan ke Arsip.`, 'success');
       setConfirmDeleteId(null);
       await loadMaterials();
       onDataChanged();
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal menghapus barang.', 'error');
+      onNotify(err instanceof Error ? err.message : 'Gagal mengarsipkan barang.', 'error');
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleRestore = async (m: MaterialRecord) => {
+    if (restoringId !== null) return;
+    setRestoringId(m.id);
+    try {
+      await apiRequest(session, `/api/materials/${m.id}/restore`, { method: 'POST' });
+      onNotify(`"${m.name}" berhasil dipulihkan dan tampil lagi.`, 'success');
+      await loadMaterials();
+      onDataChanged();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Gagal memulihkan barang dari arsip.', 'error');
+    } finally {
+      setRestoringId(null);
     }
   };
 
@@ -493,13 +511,13 @@ export function MaterialsView({
       </div>
 
       {/* Filter Bar */}
-      <div className="sl-bento-card flex flex-col justify-between gap-3 rounded-2xl border border-[#064E3B]/12 bg-white p-4 lg:flex-row lg:items-center dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
+      <div className="sl-bento-card flex flex-col justify-between gap-3 rounded-2xl border border-[#064E3B]/12 bg-white p-3.5 sm:p-4 lg:flex-row lg:items-center dark:border-[#A7F3D0]/14 dark:bg-[#0E2720]">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-xl border border-[#064E3B]/14 bg-[#ECFDF5]/60 p-1 dark:border-[#A7F3D0]/16 dark:bg-[#092019]">
             <button
               type="button"
               onClick={() => setScope('mine')}
-              className={`rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+              className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
                 scope === 'mine' ? 'bg-[#064E3B] text-white dark:bg-[#047857]' : 'text-[#172B25] dark:text-[#A7D3C5]'
               }`}
             >
@@ -507,8 +525,17 @@ export function MaterialsView({
             </button>
             <button
               type="button"
+              onClick={() => setScope('archived')}
+              className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                scope === 'archived' ? 'bg-[#064E3B] text-white dark:bg-[#047857]' : 'text-[#172B25] dark:text-[#A7D3C5]'
+              }`}
+            >
+              Arsip
+            </button>
+            <button
+              type="button"
               onClick={() => setScope('all')}
-              className={`rounded-lg px-3 py-1 text-xs font-bold transition-colors ${
+              className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
                 scope === 'all' ? 'bg-[#064E3B] text-white dark:bg-[#047857]' : 'text-[#172B25] dark:text-[#A7D3C5]'
               }`}
             >
@@ -582,18 +609,24 @@ export function MaterialsView({
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]">
             <Package className="h-8 w-8" />
           </div>
-          <p className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">Belum ada barang di sini.</p>
-          <p className="max-w-md text-sm font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-            Yuk, tambahkan barang bekas, sisa bahan, makanan, atau jasa yang masih bermanfaat.
+          <p className="font-heading text-lg font-bold text-[#064E3B] dark:text-[#ECFDF5]">
+            {scope === 'archived' ? 'Belum ada barang di arsip.' : 'Belum ada barang di sini.'}
           </p>
-          <button
-            type="button"
-            onClick={() => openAddModal('ITEMS')}
-            className="mt-1 inline-flex items-center gap-2 rounded-full bg-[#064E3B] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#047857]"
-          >
-            <Camera className="h-4 w-4" />
-            Tambahkan Barang
-          </button>
+          <p className="max-w-md text-sm font-medium text-[#3F5951] dark:text-[#B4CDC6]">
+            {scope === 'archived'
+              ? 'Barang yang kamu hapus akan disimpan aman di sini dan bisa dipulihkan kapan saja.'
+              : 'Yuk, tambahkan barang bekas, sisa bahan, makanan, atau jasa yang masih bermanfaat.'}
+          </p>
+          {scope !== 'archived' && (
+            <button
+              type="button"
+              onClick={() => openAddModal('ITEMS')}
+              className="mt-1 inline-flex items-center gap-2 rounded-full bg-[#064E3B] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#047857]"
+            >
+              <Camera className="h-4 w-4" />
+              Tambahkan Barang
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -637,59 +670,78 @@ export function MaterialsView({
                   </p>
                   {isMine && (
                     <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#064E3B]/10 pt-3 dark:border-[#A7F3D0]/12">
-                      <button
-                        type="button"
-                        disabled={togglingId === m.id}
-                        onClick={() => handleToggleAvailability(m)}
-                        className={`rounded-lg border border-[#064E3B]/14 px-2.5 py-1 text-[11px] font-bold transition-colors dark:border-[#A7F3D0]/16 ${
-                          m.availabilityStatus === 'available'
-                            ? 'bg-[#ECFDF5] text-[#064E3B] hover:bg-[#D1FAE5] dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184035]'
-                            : 'bg-[#FAF8F2] text-[#3F5951] dark:bg-[#092019] dark:text-[#A7D3C5]'
-                        }`}
-                      >
-                        {togglingId === m.id
-                          ? 'Menyimpan...'
-                          : m.availabilityStatus === 'available'
-                            ? 'Nonaktifkan'
-                            : 'Aktifkan'}
-                      </button>
-
-                      {confirmDeleteId === m.id ? (
-                        <div className="flex items-center gap-1.5">
+                      {m.availabilityStatus === 'archived' ? (
+                        <>
+                          <span className="text-[11px] font-medium text-[#557067] dark:text-[#A7D3C5]">
+                            Tersimpan aman di Arsip
+                          </span>
                           <button
                             type="button"
-                            disabled={deletingId === m.id}
-                            onClick={() => handleDelete(m)}
-                            className="rounded-lg bg-[#D12C4A] px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-60"
+                            disabled={restoringId === m.id}
+                            onClick={() => handleRestore(m)}
+                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#064E3B] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857] dark:hover:bg-[#059669]"
                           >
-                            {deletingId === m.id ? 'Menghapus...' : 'Ya, Hapus'}
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            {restoringId === m.id ? 'Memulihkan...' : 'Pulihkan'}
                           </button>
-                          <button
-                            type="button"
-                            disabled={deletingId === m.id}
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="rounded-lg border border-[#064E3B]/14 bg-white px-2 py-1 text-[11px] font-bold text-[#172B25] disabled:opacity-50 dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#ECFDF5]"
-                          >
-                            Batal
-                          </button>
-                        </div>
+                        </>
                       ) : (
-                        <div className="flex gap-1.5">
+                        <>
                           <button
                             type="button"
-                            onClick={() => openEditModal(m)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#064E3B]/14 bg-[#FAF8F2] px-3 py-1 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#D1FAE5] dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184035]"
+                            disabled={togglingId === m.id}
+                            onClick={() => handleToggleAvailability(m)}
+                            className={`min-h-[36px] rounded-lg border border-[#064E3B]/14 px-3 py-1.5 text-xs font-bold transition-colors dark:border-[#A7F3D0]/16 ${
+                              m.availabilityStatus === 'available'
+                                ? 'bg-[#ECFDF5] text-[#064E3B] hover:bg-[#D1FAE5] dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184035]'
+                                : 'bg-[#FAF8F2] text-[#3F5951] dark:bg-[#092019] dark:text-[#A7D3C5]'
+                            }`}
                           >
-                            <Pencil className="h-3.5 w-3.5" /> Ubah
+                            {togglingId === m.id
+                              ? 'Menyimpan...'
+                              : m.availabilityStatus === 'available'
+                                ? 'Nonaktifkan'
+                                : 'Aktifkan'}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(m.id)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#FDE8EC] px-3 py-1 text-xs font-bold text-[#A11D38] transition-colors hover:bg-[#D12C4A] hover:text-white dark:bg-[#3A161F] dark:text-[#FECDD3]"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" /> Hapus
-                          </button>
-                        </div>
+
+                          {confirmDeleteId === m.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={deletingId === m.id}
+                                onClick={() => handleDelete(m)}
+                                className="min-h-[36px] rounded-lg bg-[#D12C4A] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60"
+                              >
+                                {deletingId === m.id ? 'Mengarsipkan...' : 'Ya, Arsipkan'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={deletingId === m.id}
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="min-h-[36px] rounded-lg border border-[#064E3B]/14 bg-white px-2.5 py-1.5 text-xs font-bold text-[#172B25] disabled:opacity-50 dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#ECFDF5]"
+                              >
+                                Batal
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(m)}
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[#064E3B]/14 bg-[#FAF8F2] px-3 py-1.5 text-xs font-bold text-[#064E3B] transition-colors hover:bg-[#D1FAE5] dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#A7F3D0] dark:hover:bg-[#184035]"
+                              >
+                                <Pencil className="h-3.5 w-3.5" /> Ubah
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(m.id)}
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-[#FDE8EC] px-3 py-1.5 text-xs font-bold text-[#A11D38] transition-colors hover:bg-[#D12C4A] hover:text-white dark:bg-[#3A161F] dark:text-[#FECDD3]"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" /> Hapus
+                              </button>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   )}
@@ -934,9 +986,13 @@ export function MaterialsView({
                     showDistrict
                     showVillage
                     allowAutocomplete
-                    allowGeolocation
+                    allowGeolocation={Boolean(user.appPrefs?.autoLocationEnabled)}
                     required
-                    helperText="Publik hanya melihat provinsi, kabupaten/kota, dan kecamatan/kelurahan umum."
+                    helperText={
+                      user.appPrefs?.autoLocationEnabled
+                        ? 'Publik hanya melihat provinsi, kabupaten/kota, dan kecamatan/kelurahan umum.'
+                        : 'Publik hanya melihat wilayah umum. Aktifkan "Lokasi otomatis" di Pengaturan jika ingin menggunakan tombol GPS.'
+                    }
                   />
                   <div>
                     <label className="mb-1 block text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">

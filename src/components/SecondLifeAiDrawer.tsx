@@ -754,7 +754,7 @@ export function SecondLifeAiDrawer({
                                   {item.name}
                                 </p>
                                 <p className="mt-0.5 truncate text-[11px] text-[#3F5951] dark:text-[#B4CDC6]">
-                                  {item.category} · {item.location}
+                                  {item.category} · {'locationLabel' in item && item.locationLabel ? item.locationLabel : formatLocationLabel(item.location)}
                                 </p>
                                 <p className="mt-0.5 text-[11px] font-semibold text-[#047857] tabular-nums dark:text-[#6EE7B7]">
                                   {priceLabel} · {item.quantity} {item.unit}

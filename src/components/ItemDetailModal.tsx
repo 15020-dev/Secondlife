@@ -378,12 +378,19 @@ export function ItemDetailModal({
             ) : (
               <CategoryPlaceholderArt group={item.listingGroup} category={item.category} />
             )}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#022C22]/75 via-[#022C22]/25 to-transparent px-3.5 pt-8 pb-2.5">
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-[#022C22]/75 via-[#022C22]/25 to-transparent px-3.5 pt-8 pb-2.5">
               <p className="text-xs font-semibold text-white">
                 {AVAILABILITY_LABELS[item.availabilityStatus] || item.availabilityStatus}{' '}
                 <span aria-hidden="true" className="mx-1.5 text-[#A7F3D0]">·</span>{' '}
                 {ITEM_STATUS_LABELS[item.itemStatus] || item.itemStatus}
               </p>
+              {hasPhoto &&
+                (item.name.trim().toUpperCase().startsWith('[SIMULASI]') ||
+                  (item.imageUrl || '').startsWith('/assets/simulasi/')) && (
+                  <span className="shrink-0 text-[11px] font-medium text-white/90">
+                    Gambar ilustrasi
+                  </span>
+                )}
             </div>
           </div>
 
@@ -430,7 +437,7 @@ export function ItemDetailModal({
             <div className="rounded-2xl border border-[#064E3B]/10 bg-[#F8FAF8] p-3 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
               <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">Area</p>
               <p className="text-sm font-semibold text-[#172B25] dark:text-[#ECFDF5]">
-                {formatLocationLabel(item.location)}
+                {formatLocationLabel(item.publicAreaLabel || item.regencyId || item.location)}
               </p>
             </div>
           </div>
@@ -454,7 +461,9 @@ export function ItemDetailModal({
               <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#064E3B] dark:text-[#ECFDF5]">
                 <MapPin className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" /> Lokasi &amp; Jangkauan Pengambilan / Pengiriman
               </p>
-              <p className="text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">{formatLocationLabel(item.location, true)}</p>
+              <p className="text-sm font-semibold text-[#172B25] dark:text-[#EAF4F1]">
+                {formatLocationLabel(item.publicAreaLabel || item.regencyId || item.location, true)}
+              </p>
               <p className="mt-1 text-xs text-[#3F5951] dark:text-[#B4CDC6]">
                 {item.pickupMethod || 'Ambil langsung atau janjian di titik umum sekitar lokasi.'}
               </p>

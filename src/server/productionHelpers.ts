@@ -55,6 +55,10 @@ export function sanitizeImageUrlInput(raw: string | null | undefined): string | 
     return match ? trimmed : null;
   }
 
+  if (/^\/assets\/simulasi\/[a-zA-Z0-9_-]+\.(?:webp|png|jpe?g)$/i.test(trimmed)) {
+    return trimmed;
+  }
+
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {

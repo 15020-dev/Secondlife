@@ -96,7 +96,7 @@ export function AiAgentShowcase({ onOpenAgent }: AiAgentShowcaseProps) {
   return (
     <section
       aria-labelledby="ai-agent-heading"
-      className="relative overflow-hidden border-y border-[#064E3B]/8 bg-[#F0F5F2] py-20 sm:py-28 dark:border-[#A7F3D0]/10 dark:bg-[#0B201A]"
+      className="relative overflow-hidden border-y border-[#064E3B]/8 bg-[#F0F5F2] py-12 sm:py-20 lg:py-28 dark:border-[#A7F3D0]/10 dark:bg-[#0B201A]"
     >
       {/* Subtle natural light diffusion */}
       <div
@@ -104,9 +104,9 @@ export function AiAgentShowcase({ onOpenAgent }: AiAgentShowcaseProps) {
         className="pointer-events-none absolute -top-28 right-[-8%] h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(12,106,80,0.09)_0%,transparent_72%)] blur-3xl dark:bg-[radial-gradient(circle,rgba(110,231,183,0.08)_0%,transparent_72%)]"
       />
 
-      <div className="relative mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-10">
+      <div className="relative mx-auto w-full max-w-7xl px-4 sm:px-8 lg:px-10">
         {/* Section Heading */}
-        <ScrollReveal className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <ScrollReveal className="flex flex-col justify-between gap-4 sm:gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
             <p className="text-[12px] font-medium tracking-[0.06em] text-[#0C6A50] dark:text-[#6EE7B7]">
               AI Intelligence
@@ -127,10 +127,10 @@ export function AiAgentShowcase({ onOpenAgent }: AiAgentShowcaseProps) {
         </ScrollReveal>
 
         {/* Modern AI Workspace Panel */}
-        <ScrollReveal delay={0.08} className="mt-12">
-          <div className="overflow-hidden rounded-[28px] border border-[#064E3B]/10 bg-white/86 shadow-[0_24px_60px_rgba(5,36,27,0.07)] backdrop-blur-2xl dark:border-[#A7F3D0]/14 dark:bg-[#0E261E]/86">
+        <ScrollReveal delay={0.08} className="mt-8 sm:mt-12">
+          <div className="overflow-hidden rounded-[24px] border border-[#064E3B]/10 bg-white/86 shadow-[0_24px_60px_rgba(5,36,27,0.07)] backdrop-blur-xl sm:rounded-[28px] sm:backdrop-blur-2xl dark:border-[#A7F3D0]/14 dark:bg-[#0E261E]/86">
             {/* Workspace Top Bar: Scenario Tabs + Open Action */}
-            <div className="flex flex-col justify-between gap-4 border-b border-[#064E3B]/10 px-6 py-5 sm:flex-row sm:items-center sm:px-9 dark:border-[#A7F3D0]/12">
+            <div className="flex flex-col justify-between gap-3 border-b border-[#064E3B]/10 px-4 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-9 sm:py-5 dark:border-[#A7F3D0]/12">
               <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#F1F6F3] p-1 dark:bg-[#122E24]">
                 {AGENT_SCENARIOS.map((item) => {
                   const active = item.id === activeId;
@@ -139,7 +139,7 @@ export function AiAgentShowcase({ onOpenAgent }: AiAgentShowcaseProps) {
                       key={item.id}
                       type="button"
                       onClick={() => setActiveId(item.id)}
-                      className={`min-h-[36px] whitespace-nowrap rounded-lg px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
+                      className={`min-h-[38px] whitespace-nowrap rounded-lg px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                         active
                           ? 'bg-white text-[#0B3025] shadow-sm dark:bg-[#1D483A] dark:text-[#EDF7F3]'
                           : 'text-[#4C685E] hover:text-[#0D261F] dark:text-[#9CBAB0] dark:hover:text-[#EDF7F3]'
@@ -154,7 +154,7 @@ export function AiAgentShowcase({ onOpenAgent }: AiAgentShowcaseProps) {
               <button
                 type="button"
                 onClick={() => onOpenAgent(scenario.prompt)}
-                className="group inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#0A3D30] px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#0D503F] dark:bg-[#6EE7B7] dark:text-[#05231B] dark:hover:bg-[#8CF0C8]"
+                className="group inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#0A3D30] px-5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[#0D503F] dark:bg-[#6EE7B7] dark:text-[#05231B] dark:hover:bg-[#8CF0C8]"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Jalankan di AI Agent</span>
@@ -165,7 +165,7 @@ export function AiAgentShowcase({ onOpenAgent }: AiAgentShowcaseProps) {
             {/* Interactive SVG Data Mapping + Structured Flow */}
             <div className="grid lg:grid-cols-12">
               {/* Left: Live Conceptual Node Flow Diagram */}
-              <div className="border-b border-[#064E3B]/10 p-6 sm:p-9 lg:col-span-7 lg:border-r lg:border-b-0 dark:border-[#A7F3D0]/12">
+              <div className="border-b border-[#064E3B]/10 p-4 sm:p-9 lg:col-span-7 lg:border-r lg:border-b-0 dark:border-[#A7F3D0]/12">
                 <p className="text-[12px] font-medium text-[#547066] dark:text-[#96B5AA]">
                   Contoh pertanyaan pengguna
                 </p>

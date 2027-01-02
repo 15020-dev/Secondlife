@@ -84,6 +84,17 @@ export function LocationChapterSection({
   const [savingCoords, setSavingCoords] = useState(false);
   const [pendingConfirmSave, setPendingConfirmSave] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [pendingDetectedCoords, setPendingDetectedCoords] = useState<{
+    latitude: number;
+    longitude: number;
+    accuracyMeters: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!autoLocationEnabled) {
+      setPendingDetectedCoords(null);
+    }
+  }, [autoLocationEnabled]);
 
   useEffect(() => {
     let active = true;
@@ -104,31 +115,23 @@ export function LocationChapterSection({
   }, [session]);
 
   const handleDetectCoordinates = () => {
+    if (!autoLocationEnabled) {
+      onNotify('Nyalakan "Lokasi otomatis" di atas terlebih dahulu untuk menggunakan GPS.', 'error');
+      return;
+    }
     if (!navigator.geolocation) {
       onNotify('Perangkat atau browser ini belum mendukung geolokasi.', 'error');
       return;
     }
     setSavingCoords(true);
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          await saveMyPrivateCoordinates(session, {
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracyMeters: Math.round(pos.coords.accuracy || 0),
-            consentGranted: true,
-          });
-          const refreshed = await fetchMyPrivateCoordinates(session);
-          setCoords(refreshed.coordinates);
-          onNotify('Koordinat perangkat disimpan secara privat (tidak tampil di publik).', 'success');
-        } catch (err) {
-          onNotify(
-            err instanceof Error ? err.message : 'Koordinat gagal disimpan ke server.',
-            'error',
-          );
-        } finally {
-          setSavingCoords(false);
-        }
+      (pos) => {
+        setSavingCoords(false);
+        setPendingDetectedCoords({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracyMeters: Math.round(pos.coords.accuracy || 0),
+        });
       },
       (err) => {
         setSavingCoords(false);
@@ -144,6 +147,30 @@ export function LocationChapterSection({
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
     );
+  };
+
+  const handleConfirmSaveDetectedCoords = async () => {
+    if (!pendingDetectedCoords) return;
+    setSavingCoords(true);
+    try {
+      await saveMyPrivateCoordinates(session, {
+        latitude: pendingDetectedCoords.latitude,
+        longitude: pendingDetectedCoords.longitude,
+        accuracyMeters: pendingDetectedCoords.accuracyMeters,
+        consentGranted: true,
+      });
+      const refreshed = await fetchMyPrivateCoordinates(session);
+      setCoords(refreshed.coordinates);
+      setPendingDetectedCoords(null);
+      onNotify('Koordinat perangkat disimpan secara privat (tidak tampil di publik).', 'success');
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Koordinat gagal disimpan ke server.',
+        'error',
+      );
+    } finally {
+      setSavingCoords(false);
+    }
   };
 
   const handleDeleteCoordinates = async () => {
@@ -379,15 +406,45 @@ export function LocationChapterSection({
                 type="button"
                 disabled={savingCoords || !autoLocationEnabled}
                 onClick={handleDetectCoordinates}
-                className="inline-flex items-center gap-2 rounded-full bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857]"
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#047857] disabled:opacity-60 dark:bg-[#047857]"
               >
                 <MapPin className="h-3.5 w-3.5" />
                 {savingCoords
                   ? 'Mengambil lokasi...'
                   : autoLocationEnabled
-                    ? 'Simpan Titik Jarak Privat'
+                    ? 'Gunakan Lokasi Saya'
                     : 'Aktifkan "Lokasi otomatis" dulu'}
               </button>
+            </div>
+          )}
+
+          {pendingDetectedCoords && (
+            <div className="space-y-2.5 rounded-2xl border border-[#047857]/35 bg-[#ECFDF5] p-4 text-xs dark:border-[#6EE7B7]/30 dark:bg-[#123128]">
+              <p className="font-bold text-[#064E3B] dark:text-[#A7F3D0]">
+                Konfirmasi penyimpanan lokasi perangkat
+              </p>
+              <p className="text-[#3F5951] dark:text-[#B4CDC6]">
+                Lokasi berhasil dideteksi (akurasi sekitar ±{pendingDetectedCoords.accuracyMeters} meter). Simpan secara privat hanya untuk menghitung jarak terdekat?
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={savingCoords}
+                  onClick={() => void handleConfirmSaveDetectedCoords()}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#064E3B] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#047857] disabled:opacity-60"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {savingCoords ? 'Menyimpan...' : 'Ya, Simpan Lokasi'}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingCoords}
+                  onClick={() => setPendingDetectedCoords(null)}
+                  className="inline-flex min-h-[36px] items-center rounded-full border border-[#064E3B]/20 bg-white px-4 py-1.5 text-xs font-semibold text-[#172B25] dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
+                >
+                  Batal
+                </button>
+              </div>
             </div>
           )}
         </div>

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import {
   agentActivityLogs,
@@ -803,7 +803,7 @@ async function fetchRawListings(isDemo: boolean) {
     })
     .from(materials)
     .innerJoin(users, eq(materials.ownerId, users.id))
-    .where(and(eq(materials.isDemo, isDemo), eq(materials.isDraft, false)))
+    .where(and(eq(materials.isDemo, isDemo), eq(materials.isDraft, false), ne(materials.availabilityStatus, 'archived')))
     .orderBy(desc(materials.createdAt));
 }
 

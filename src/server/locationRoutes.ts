@@ -1,5 +1,5 @@
 import express, { type Request, type Response } from 'express';
-import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.ts';
 import {
@@ -16,6 +16,7 @@ import {
   villages,
 } from '../db/schema.ts';
 import { cleanRegionName, haversineDistanceKm } from '../shared/locationUtils.ts';
+import { formatLocationLabel } from '../shared/constants.ts';
 import {
   deleteUserLocationRecord,
   getDistrictsByRegencyCached,
@@ -1135,7 +1136,11 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
       const kalimantanProvIds = ['61', '62', '63', '64', '65'];
       const isKalimantanOnly = scope === 'kalimantan' && !effectiveProvinceId && !effectiveRegencyId;
 
-      const matConds = [eq(materials.isDemo, false), eq(materials.isDraft, false)];
+      const matConds = [
+        eq(materials.isDemo, false),
+        eq(materials.isDraft, false),
+        ne(materials.availabilityStatus, 'archived'),
+      ];
       const reqConds = [eq(materialRequests.isDemo, false)];
       const svcConds = [
         eq(serviceLocations.verificationStatus, 'verified'),
@@ -1387,7 +1392,7 @@ export function createLocationRouter(resolveAuthUser: ResolveAuthFn) {
           const publicAreaLabel = regName
             ? `${regName}${provName ? `, ${provName}` : ''}`
             : r.locationPreference && !['all_kalimantan', 'all_indonesia', 'semua'].includes(r.locationPreference.toLowerCase())
-              ? cleanRegionName(r.locationPreference)
+              ? formatLocationLabel(r.regencyId || r.locationPreference, true)
               : 'Seluruh Indonesia';
           return {
             id: r.id,

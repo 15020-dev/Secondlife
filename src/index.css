@@ -1247,3 +1247,51 @@ html.sl-dark .border-\[\#064E3B\]\/20 {
   animation: slTrackBeam 1.9s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
+/* Lightweight Mobile Animations & Scroll Performance */
+@media (max-width: 639px), (pointer: coarse) {
+  .sl-landscape-drift,
+  .sl-mist-drift-a,
+  .sl-mist-drift-b,
+  .sl-sunbeam-shift,
+  .sl-glass-sweep,
+  .sl-float,
+  .sl-float-delayed,
+  .sl-logo-spin-slow,
+  .sl-particle,
+  .sl-bell-wiggle,
+  .sl-leaf-sway,
+  .sl-sway-slow,
+  .sl-marker-pulse {
+    animation: none !important;
+    will-change: auto !important;
+  }
+
+  .animate-fade-up,
+  .sl-stagger-item {
+    animation-duration: 160ms !important;
+  }
+
+  .sl-page-enter,
+  .sl-drawer-in,
+  .sl-ai-drawer-enter {
+    animation-duration: 180ms !important;
+  }
+
+  .sl-reveal {
+    transform: translateY(6px);
+    transition-duration: 240ms;
+  }
+
+  .sl-bento-card,
+  .sl-glass-card {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .sl-glass-header,
+  .sl-glass-bottom-nav,
+  .sl-bright-glass {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}

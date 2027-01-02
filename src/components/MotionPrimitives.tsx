@@ -13,6 +13,24 @@ import {
 
 export const SL_EASE = [0.16, 1, 0.3, 1] as const;
 
+function useIsCompactMotion(): boolean {
+  const [compact, setCompact] = useState(() =>
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(max-width: 639px)').matches),
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = () => setCompact(mq.matches);
+    onChange();
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  return compact;
+}
+
 export function MotionRoot({
   children,
   forceReducedMotion = false,
@@ -56,12 +74,17 @@ export function ScrollReveal({
   yOffset = 18,
 }: ScrollRevealProps) {
   const prefersReduced = useReducedMotion();
+  const isCompact = useIsCompactMotion();
+  const resolvedY = isCompact ? Math.min(yOffset, 8) : yOffset;
+  const resolvedDuration = prefersReduced ? 0 : isCompact ? 0.28 : 0.56;
+  const resolvedDelay = isCompact ? Math.min(delay, 0.06) : delay;
+
   return (
     <motion.div
-      initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: yOffset }}
+      initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: resolvedY }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.05 }}
-      transition={{ duration: prefersReduced ? 0 : 0.56, delay, ease: SL_EASE }}
+      transition={{ duration: resolvedDuration, delay: resolvedDelay, ease: SL_EASE }}
       className={className}
     >
       {children}
@@ -79,6 +102,7 @@ export function StaggerGroup({
   staggerDelay?: number;
 }) {
   const prefersReduced = useReducedMotion();
+  const isCompact = useIsCompactMotion();
   return (
     <motion.div
       initial={prefersReduced ? 'visible' : 'hidden'}
@@ -88,7 +112,7 @@ export function StaggerGroup({
         hidden: {},
         visible: {
           transition: {
-            staggerChildren: prefersReduced ? 0 : staggerDelay,
+            staggerChildren: prefersReduced ? 0 : isCompact ? Math.min(staggerDelay, 0.03) : staggerDelay,
           },
         },
       }}
@@ -107,14 +131,15 @@ export function StaggerItem({
   className?: string;
 }) {
   const prefersReduced = useReducedMotion();
+  const isCompact = useIsCompactMotion();
   return (
     <motion.div
       variants={{
-        hidden: prefersReduced ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 },
+        hidden: prefersReduced ? { opacity: 1, y: 0 } : { opacity: 0, y: isCompact ? 8 : 16 },
         visible: {
           opacity: 1,
           y: 0,
-          transition: { duration: prefersReduced ? 0 : 0.48, ease: SL_EASE },
+          transition: { duration: prefersReduced ? 0 : isCompact ? 0.26 : 0.48, ease: SL_EASE },
         },
       }}
       className={className}
@@ -132,11 +157,12 @@ interface ClipRevealProps {
 
 export function ClipReveal({ children, className = '', delay = 0 }: ClipRevealProps) {
   const prefersReduced = useReducedMotion();
+  const isCompact = useIsCompactMotion();
   return (
     <motion.div
       initial={
-        prefersReduced
-          ? { opacity: 1, clipPath: 'inset(0% 0% 0% 0% round 24px)' }
+        prefersReduced || isCompact
+          ? { opacity: prefersReduced ? 1 : 0.85, clipPath: 'inset(0% 0% 0% 0% round 24px)' }
           : { opacity: 0.45, clipPath: 'inset(6% 0% 6% 0% round 24px)', scale: 1.02 }
       }
       whileInView={{
@@ -145,8 +171,8 @@ export function ClipReveal({ children, className = '', delay = 0 }: ClipRevealPr
         scale: 1,
       }}
       viewport={{ once: true, amount: 0.08 }}
-      transition={{ duration: prefersReduced ? 0 : 0.78, delay, ease: SL_EASE }}
-      className={`overflow-hidden will-change-transform ${className}`}
+      transition={{ duration: prefersReduced ? 0 : isCompact ? 0.28 : 0.78, delay: isCompact ? 0 : delay, ease: SL_EASE }}
+      className={`overflow-hidden ${isCompact ? '' : 'will-change-transform'} ${className}`}
     >
       {children}
     </motion.div>
@@ -166,6 +192,7 @@ export function ParallaxLayer({
 }: ParallaxFrameProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const prefersReduced = useReducedMotion();
+  const isCompact = useIsCompactMotion();
   const { scrollYProgress } = useScroll({
     target: ref,
     offset: ['start end', 'end start'],
@@ -175,8 +202,8 @@ export function ParallaxLayer({
   return (
     <div ref={ref} className={className}>
       <motion.div
-        style={prefersReduced ? undefined : { y }}
-        className="h-full w-full will-change-transform"
+        style={prefersReduced || isCompact ? undefined : { y }}
+        className={`h-full w-full ${isCompact ? '' : 'will-change-transform'}`}
       >
         {children}
       </motion.div>
@@ -198,7 +225,8 @@ export function FloatingElement({
   duration = 5.5,
 }: FloatingElementProps) {
   const prefersReduced = useReducedMotion();
-  if (prefersReduced) {
+  const isCompact = useIsCompactMotion();
+  if (prefersReduced || isCompact) {
     return <div className={className}>{children}</div>;
   }
   return (

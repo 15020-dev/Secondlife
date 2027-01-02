@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   APIProvider,
   AdvancedMarker,
@@ -17,6 +17,7 @@ import {
   Globe,
   Image as ImageIcon,
   Layers,
+  List,
   Loader2,
   MapPin,
   Navigation,
@@ -51,6 +52,25 @@ import {
   CategoryPlaceholderArt,
   StarDoodle,
 } from '../SketchDoodles.tsx';
+
+const MAX_DISTRICT_ZOOM = 13;
+
+class MapRenderErrorBoundary extends React.Component<
+  { onError: () => void; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch() {
+    this.props.onError();
+  }
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
 
 interface MapClusterMarker {
   id: string;
@@ -313,7 +333,7 @@ function MapViewportController({
   useEffect(() => {
     if (!map) return;
     map.panTo(center);
-    map.setZoom(zoom);
+    map.setZoom(Math.min(zoom, MAX_DISTRICT_ZOOM));
   }, [map, center.lat, center.lng, zoom]);
 
   useEffect(() => {
@@ -383,7 +403,22 @@ export function KalimantanMapDirectoryView({
   onNotify,
   onFilterCatalogByRegion,
 }: KalimantanMapDirectoryViewProps) {
-  const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+  const mapsApiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() || '';
+  const [mapFailed, setMapFailed] = useState<boolean>(() =>
+    Boolean((window as unknown as { __gmpMapFailed?: boolean }).__gmpMapFailed),
+  );
+
+  useEffect(() => {
+    const onFailed = () => setMapFailed(true);
+    window.addEventListener('gmp-map-failed', onFailed);
+    window.addEventListener('gmp-quota-exceeded', onFailed);
+    return () => {
+      window.removeEventListener('gmp-map-failed', onFailed);
+      window.removeEventListener('gmp-quota-exceeded', onFailed);
+    };
+  }, []);
+
+  const canShowInteractiveMap = Boolean(mapsApiKey) && !mapFailed;
 
   const statsReveal = useScrollReveal();
   const mapReveal = useScrollReveal();
@@ -431,7 +466,9 @@ export function KalimantanMapDirectoryView({
 
   // Private device location
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [pendingGeoCoords, setPendingGeoCoords] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
   const [geoBusy, setGeoBusy] = useState(false);
+  const autoLocationAllowed = Boolean(user.appPrefs?.autoLocationEnabled);
 
   // Proposal modal state
   const [showSubmitModal, setShowSubmitModal] = useState(false);
@@ -681,10 +718,16 @@ export function KalimantanMapDirectoryView({
       const lat = clusterHit?.latitude ?? regHit?.latitude;
       const lng = clusterHit?.longitude ?? regHit?.longitude;
       if (typeof lat === 'number' && typeof lng === 'number') {
+        const hasDistrictFocus = Boolean(selectedDistrictId);
         return {
           center: { lat, lng },
-          zoom: 10,
-          highlight: { lat, lng, radiusMeters: 28_000, color: '#047857' },
+          zoom: hasDistrictFocus ? 12 : 10,
+          highlight: {
+            lat,
+            lng,
+            radiusMeters: hasDistrictFocus ? 9_000 : 28_000,
+            color: '#047857',
+          },
         };
       }
     }
@@ -708,7 +751,7 @@ export function KalimantanMapDirectoryView({
       zoom: 5,
       highlight: null,
     };
-  }, [selectedProvinceId, selectedRegencyId, selectedRegencyObj, clusters, mapResetTick]);
+  }, [selectedProvinceId, selectedRegencyId, selectedDistrictId, selectedRegencyObj, clusters, mapResetTick]);
 
   const totals = useMemo(() => {
     const regencies = provinceStats.reduce((s, p) => s + p.regencyCount, 0) || 514;
@@ -778,38 +821,58 @@ export function KalimantanMapDirectoryView({
   };
 
   const handleEnableGeolocation = () => {
+    if (!autoLocationAllowed) {
+      onNotify('Fitur lokasi otomatis sedang dimatikan. Aktifkan dulu di Pengaturan -> Lokasi jika ingin mendeteksi GPS.', 'error');
+      return;
+    }
     if (!navigator.geolocation) {
       onNotify('Browser ini belum mendukung geolokasi.', 'error');
       return;
     }
     setGeoBusy(true);
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setUserCoords(coords);
-        try {
-          await apiRequest(session, '/api/locations/my-coordinates', {
-            method: 'POST',
-            body: {
-              latitude: coords.lat,
-              longitude: coords.lng,
-              accuracyMeters: Math.round(pos.coords.accuracy || 0),
-              consentGranted: true,
-            },
-          });
-          onNotify('Lokasi perangkat disimpan privat hanya untuk menghitung jarak terdekat.', 'success');
-        } catch {
-          onNotify('Jarak dihitung sementara di perangkatmu.', 'success');
-        } finally {
-          setGeoBusy(false);
-        }
-      },
-      () => {
+      (pos) => {
         setGeoBusy(false);
-        onNotify('Izin lokasi tidak diberikan. Kamu tetap bisa menjelajah peta secara manual.', 'error');
+        setPendingGeoCoords({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: Math.round(pos.coords.accuracy || 0),
+        });
+      },
+      (err) => {
+        setGeoBusy(false);
+        if (err.code === 1) {
+          onNotify('Izin lokasi tidak diberikan. Kamu tetap bisa menjelajah peta secara manual.', 'error');
+        } else {
+          onNotify('Lokasi tidak dapat dideteksi saat ini. Kamu tetap bisa menjelajah peta secara manual.', 'error');
+        }
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
     );
+  };
+
+  const handleConfirmGeolocationSave = async () => {
+    if (!pendingGeoCoords) return;
+    setGeoBusy(true);
+    const coords = { lat: pendingGeoCoords.lat, lng: pendingGeoCoords.lng };
+    setUserCoords(coords);
+    try {
+      await apiRequest(session, '/api/locations/my-coordinates', {
+        method: 'POST',
+        body: {
+          latitude: coords.lat,
+          longitude: coords.lng,
+          accuracyMeters: pendingGeoCoords.accuracy,
+          consentGranted: true,
+        },
+      });
+      onNotify('Lokasi perangkat disimpan privat hanya untuk menghitung jarak terdekat.', 'success');
+    } catch {
+      onNotify('Jarak dihitung sementara di perangkatmu.', 'success');
+    } finally {
+      setPendingGeoCoords(null);
+      setGeoBusy(false);
+    }
   };
 
   const handleRevokeGeolocation = async () => {
@@ -927,11 +990,19 @@ export function KalimantanMapDirectoryView({
     return summary;
   }, [selectedProvinceId, activeProvinceStat, summary]);
 
+  const selectedDistrictObj = useMemo(
+    () => districtOptions.find((d) => d.id === selectedDistrictId) || null,
+    [districtOptions, selectedDistrictId],
+  );
+
   const activeRegionLabel = useMemo(() => {
+    if (selectedDistrictObj && selectedRegencyObj) {
+      return `Kec. ${cleanRegionName(selectedDistrictObj.name)}, ${cleanRegionName(selectedRegencyObj.name)}`;
+    }
     if (selectedRegencyObj) return cleanRegionName(selectedRegencyObj.name);
     if (activeProvinceStat) return activeProvinceStat.name;
     return 'Seluruh Indonesia (38 Provinsi)';
-  }, [selectedRegencyObj, activeProvinceStat]);
+  }, [selectedDistrictObj, selectedRegencyObj, activeProvinceStat]);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 pb-10 sl-page-enter overflow-x-clip">
@@ -975,8 +1046,9 @@ export function KalimantanMapDirectoryView({
             ) : (
               <button
                 type="button"
-                disabled={geoBusy}
+                disabled={geoBusy || !autoLocationAllowed}
                 onClick={handleEnableGeolocation}
+                title={autoLocationAllowed ? 'Deteksi lokasi perangkat sesaat' : 'Aktifkan Lokasi otomatis di Pengaturan terlebih dahulu'}
                 className="sl-btn-secondary inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#ECFDF5] px-4 py-2 text-xs font-bold text-[#064E3B] disabled:opacity-60 dark:bg-[#123128] dark:text-[#A7F3D0]"
               >
                 {geoBusy ? (
@@ -984,7 +1056,7 @@ export function KalimantanMapDirectoryView({
                 ) : (
                   <Navigation className="h-3.5 w-3.5" />
                 )}
-                Aktifkan Lokasi Saya
+                {autoLocationAllowed ? 'Gunakan Lokasi Saya' : 'Lokasi Otomatis Nonaktif'}
               </button>
             )}
             <button
@@ -997,6 +1069,31 @@ export function KalimantanMapDirectoryView({
             </button>
           </div>
         </div>
+        {pendingGeoCoords && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#047857]/30 bg-[#ECFDF5] px-4 py-3 text-xs dark:border-[#6EE7B7]/30 dark:bg-[#123128]">
+            <p className="font-semibold text-[#064E3B] dark:text-[#A7F3D0]">
+              Lokasi perangkat terdeteksi (akurasi ±{pendingGeoCoords.accuracy}m). Konfirmasi simpan privat untuk menghitung jarak di peta?
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={geoBusy}
+                onClick={() => void handleConfirmGeolocationSave()}
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-[#064E3B] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#047857] disabled:opacity-60"
+              >
+                Ya, Simpan &amp; Gunakan
+              </button>
+              <button
+                type="button"
+                disabled={geoBusy}
+                onClick={() => setPendingGeoCoords(null)}
+                className="inline-flex min-h-[36px] items-center rounded-lg border border-[#064E3B]/20 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#172B25] dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#EAF4F1]"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* 2. MATERIAL DISTRIBUTION STATISTICS (6 LIVE DB METRICS) */}
@@ -1288,31 +1385,32 @@ export function KalimantanMapDirectoryView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Map / Satellite Toggle */}
-            <div
-              className="inline-flex rounded-lg border border-[#064E3B]/15 bg-white p-0.5 dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]"
-              role="group"
-              aria-label="Pilihan tampilan peta"
-            >
-              <button
-                type="button"
-                onClick={() => setMapType('roadmap')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                  mapType === 'roadmap' ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]' : 'text-[#3F5951] hover:bg-[#F8FAF8] dark:text-[#B4CDC6]'
-                }`}
+            {canShowInteractiveMap && (
+              <div
+                className="inline-flex rounded-lg border border-[#064E3B]/15 bg-white p-0.5 dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]"
+                role="group"
+                aria-label="Pilihan tampilan peta"
               >
-                <Layers className="h-3 w-3" /> Peta
-              </button>
-              <button
-                type="button"
-                onClick={() => setMapType('satellite')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                  mapType === 'satellite' ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]' : 'text-[#3F5951] hover:bg-[#F8FAF8] dark:text-[#B4CDC6]'
-                }`}
-              >
-                <Globe className="h-3 w-3" /> Satelit
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setMapType('roadmap')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                    mapType === 'roadmap' ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]' : 'text-[#3F5951] hover:bg-[#F8FAF8] dark:text-[#B4CDC6]'
+                  }`}
+                >
+                  <Layers className="h-3 w-3" /> Peta
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMapType('satellite')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                    mapType === 'satellite' ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#A7F3D0]' : 'text-[#3F5951] hover:bg-[#F8FAF8] dark:text-[#B4CDC6]'
+                  }`}
+                >
+                  <Globe className="h-3 w-3" /> Satelit
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
@@ -1349,261 +1447,322 @@ export function KalimantanMapDirectoryView({
               </span>
             )}
           </div>
-          <span className="text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
-            Fokus: {activeRegionLabel}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3">
-          {/* Google Map Canvas */}
-          <div className="relative h-[320px] w-full sm:h-[390px] lg:col-span-2 lg:h-[500px]">
-            {mapsApiKey ? (
-              <APIProvider apiKey={mapsApiKey} language="id" region="ID">
-                <GoogleMap
-                  mapId="DEMO_MAP_ID"
-                  internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-                  defaultCenter={INDONESIA_CENTER}
-                  defaultZoom={5}
-                  mapTypeId={mapType}
-                  gestureHandling="greedy"
-                  zoomControl
-                  fullscreenControl
-                  mapTypeControl={false}
-                  streetViewControl={false}
-                  style={{ width: '100%', height: '100%' }}
-                >
-                  <MapViewportController
-                    center={mapViewport.center}
-                    zoom={mapViewport.zoom}
-                    highlight={mapViewport.highlight}
-                  />
-
-                  {/* Province / Area Centroid Markers when zoomed out */}
-                  {!selectedProvinceId &&
-                    visibleProvinces.map((prov) => {
-                      const stat = provinceStats.find((s) => s.id === prov.id);
-                      const count =
-                        (stat?.availableMaterialCount ?? 0) +
-                        (stat?.openNeedCount ?? 0) +
-                        (stat?.verifiedServiceCount ?? 0);
-                      return (
-                        <AdvancedMarker
-                          key={`prov-pin:${prov.id}`}
-                          position={{ lat: prov.latitude, lng: prov.longitude }}
-                          title={`${prov.name} — ${stat?.availableMaterialCount ?? 0} material, ${stat?.openNeedCount ?? 0} kebutuhan, ${stat?.verifiedServiceCount ?? 0} fasilitas`}
-                          onClick={() => handleSelectProvince(prov.id)}
-                        >
-                          <button
-                            type="button"
-                            className="group relative flex items-center gap-1 rounded-full border border-[#064E3B]/15 bg-white px-2.5 py-1 text-[11px] font-bold text-[#064E3B] shadow-[0_6px_18px_rgba(6,78,59,0.08)] transition-transform hover:scale-105 dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#ECFDF5]"
-                          >
-                            {count > 0 && (
-                              <span
-                                aria-hidden="true"
-                                className="sl-marker-pulse pointer-events-none absolute -inset-1 rounded-full border-2 border-[#047857]/30"
-                              />
-                            )}
-                            <span
-                              className={`h-2 w-2 rounded-full border border-[#064E3B]/18 dark:border-[#A7F3D0]/25 ${
-                                count > 0 ? 'bg-[#D1FAE5] dark:bg-[#047857]' : 'bg-[#FAF8F2] dark:bg-[#123128]'
-                              }`}
-                            />
-                            <span>{prov.shortName}</span>
-                            {count > 0 && (
-                              <span className="rounded bg-[#064E3B] px-1 text-[11px] text-white tabular-nums dark:bg-[#047857]">
-                                {count}
-                              </span>
-                            )}
-                          </button>
-                        </AdvancedMarker>
-                      );
-                    })}
-
-                  {/* Active Cluster Markers (Regency-level privacy-safe) */}
-                  {clusters.map((cluster) => (
-                    <AdvancedMarker
-                      key={cluster.id}
-                      position={{ lat: cluster.latitude, lng: cluster.longitude }}
-                      title={`${cluster.regencyName}: ${cluster.materialCount} material, ${cluster.needCount} kebutuhan`}
-                      onClick={() => setSelectedMarker(cluster)}
-                    >
-                      <div className="relative flex items-center justify-center transition-transform hover:scale-110">
-                        <span
-                          aria-hidden="true"
-                          className="sl-marker-pulse pointer-events-none absolute -inset-1 rounded-full bg-[#A7F3D0]/35"
-                        />
-                        <Pin
-                          background={cluster.materialCount > 0 ? '#047857' : '#FAF8F2'}
-                          borderColor="#064E3B"
-                          glyphColor={cluster.materialCount > 0 ? '#FFFFFF' : '#064E3B'}
-                          glyphText={String(cluster.materialCount + cluster.needCount)}
-                        />
-                      </div>
-                    </AdvancedMarker>
-                  ))}
-
-                  {/* Verified Public Facility Markers */}
-                  {serviceMarkers.map((svc) => (
-                    <AdvancedMarker
-                      key={svc.id}
-                      position={{ lat: svc.latitude, lng: svc.longitude }}
-                      title={`${svc.name} (${getServiceTypeLabel(svc.serviceType)})`}
-                      onClick={() => setSelectedMarker(svc)}
-                    >
-                      <div className="relative flex items-center justify-center transition-transform hover:scale-110">
-                        <Pin
-                          background="#D97706"
-                          borderColor="#92400E"
-                          glyphColor="#FFFFFF"
-                          glyphText="F"
-                        />
-                      </div>
-                    </AdvancedMarker>
-                  ))}
-
-                  {/* Private User Device Marker */}
-                  {userCoords && (
-                    <AdvancedMarker position={userCoords} title="Posisi perangkatmu (privat)">
-                      <Pin
-                        background="#064E3B"
-                        borderColor="#FFFFFF"
-                        glyphColor="#6EE7B7"
-                        glyphText="●"
-                      />
-                    </AdvancedMarker>
-                  )}
-
-                  {selectedMarker && (
-                    <InfoWindow
-                      position={{ lat: selectedMarker.latitude, lng: selectedMarker.longitude }}
-                      onCloseClick={() => setSelectedMarker(null)}
-                    >
-                      <div className="max-w-[240px] space-y-1.5 p-1 text-[#172B25]">
-                        {selectedMarker.kind === 'area_cluster' ? (
-                          <>
-                            <p className="text-sm font-bold">{selectedMarker.regencyName}</p>
-                            <p className="text-[11px] font-medium text-[#3F5951]">
-                              {selectedMarker.provinceName}
-                              {selectedMarker.distanceKm !== null
-                                ? ` · ${formatDistanceKm(selectedMarker.distanceKm)}`
-                                : ''}
-                            </p>
-                            <p className="text-xs font-semibold">
-                              {selectedMarker.materialCount} material · {selectedMarker.needCount} kebutuhan
-                            </p>
-                            {selectedMarker.sampleMaterials.slice(0, 3).map((m) => (
-                              <p key={m.id} className="truncate text-[11px] font-medium">
-                                • {m.name} ({m.quantity} {m.unit})
-                              </p>
-                            ))}
-                            {onFilterCatalogByRegion && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onFilterCatalogByRegion({
-                                    provinceId: selectedMarker.provinceId,
-                                    regencyId: selectedMarker.regencyId,
-                                  })
-                                }
-                                className="mt-1 rounded-md border border-[#064E3B]/18 bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-semibold text-[#064E3B]"
-                              >
-                                Lihat di Katalog
-                              </button>
-                            )}
-                            <p className="pt-1 text-[11px] text-[#3F5951]">
-                              {selectedMarker.privacyNote}
-                            </p>
-                          </>
-                        ) : (
-                          <>
-                            <p className="text-sm font-bold">{selectedMarker.name}</p>
-                            <p className="text-[11px] font-semibold text-[#D97706]">
-                              {getServiceTypeLabel(selectedMarker.serviceType)}
-                            </p>
-                            <p className="text-[11px] font-medium">{selectedMarker.publicAddress}</p>
-                            {selectedMarker.operatingHours && (
-                              <p className="text-[11px] text-[#3F5951]">
-                                Jam: {selectedMarker.operatingHours}
-                              </p>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </InfoWindow>
-                  )}
-                </GoogleMap>
-              </APIProvider>
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-3 bg-[#F8FAF8] p-6 text-center dark:bg-[#123128]">
-                <MapPin className="h-10 w-10 text-[#047857] dark:text-[#6EE7B7]" />
-                <p className="text-sm font-bold text-[#172B25] dark:text-[#ECFDF5]">
-                  Peta interaktif menunggu konfigurasi kunci peta.
-                </p>
-                <p className="max-w-sm text-xs font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-                  Seluruh statistik dan direktori pengolahan tetap dapat digunakan normal.
-                </p>
-              </div>
-            )}
-
-            {/* Floating selected province badge on map */}
-            {selectedProvinceId && activeProvinceStat && (
-              <div className="pointer-events-none absolute bottom-3 left-3 max-w-[230px] rounded-xl border border-[#064E3B]/15 bg-white/95 px-3 py-2 shadow-[0_6px_18px_rgba(6,78,59,0.08)] backdrop-blur-sm dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]/95">
-                <p className="text-[11px] font-semibold uppercase text-[#047857] dark:text-[#6EE7B7]">
-                  Wilayah Disorot
-                </p>
-                <p className="truncate text-xs font-bold text-[#172B25] dark:text-[#ECFDF5]">
-                  {activeProvinceStat.name}
-                </p>
-                <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-                  {activeProvinceStat.availableMaterialCount} material · {activeProvinceStat.openNeedCount} butuh · {activeProvinceStat.verifiedServiceCount} fasilitas
-                </p>
-              </div>
-            )}
-
-            {loading && (
-              <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#064E3B] shadow-[0_6px_18px_rgba(6,78,59,0.08)] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#ECFDF5]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#047857] dark:text-[#6EE7B7]" /> Memuat...
-              </div>
-            )}
+            <span className="text-[11px] font-semibold text-[#3F5951] dark:text-[#B4CDC6]">
+              Fokus: {activeRegionLabel} · Maks. tingkat kecamatan
+            </span>
           </div>
 
-          {/* Sidebar Area Summary */}
-          <div className="flex max-h-[340px] flex-col border-t border-[#064E3B]/12 lg:max-h-[500px] lg:border-t-0 lg:border-l dark:border-[#A7F3D0]/12">
-            <div className="border-b border-[#064E3B]/12 bg-[#ECFDF5]/60 px-4 py-3 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
-              <h2 className="text-sm font-bold text-[#064E3B] dark:text-[#ECFDF5]">
-                Area Aktivitas Nyata ({clusters.length})
-              </h2>
-              <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-                Ketuk area untuk zoom &amp; detail singkat
-              </p>
-            </div>
-            <div className="flex-1 space-y-2 overflow-y-auto p-3">
-              {clusters.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#064E3B]/20 bg-[#F8FAF8] p-5 text-center dark:border-[#A7F3D0]/20 dark:bg-[#123128]">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857] dark:bg-[#0E2720] dark:text-[#6EE7B7]">
-                    <MapPin className="h-5 w-5" strokeWidth={1.7} />
-                  </div>
-                  <p className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
-                    Belum ada sebaran material aktif di wilayah ini.
+        {canShowInteractiveMap ? (
+          <div className="grid grid-cols-1 lg:grid-cols-3">
+            {/* Google Map Canvas */}
+            <div className="relative h-[320px] w-full sm:h-[390px] lg:col-span-2 lg:h-[500px]">
+              <MapRenderErrorBoundary onError={() => setMapFailed(true)}>
+                <APIProvider
+                  apiKey={mapsApiKey}
+                  language="id"
+                  region="ID"
+                  onError={() => setMapFailed(true)}
+                >
+                  <GoogleMap
+                    mapId="DEMO_MAP_ID"
+                    internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+                    defaultCenter={INDONESIA_CENTER}
+                    defaultZoom={5}
+                    maxZoom={MAX_DISTRICT_ZOOM}
+                    mapTypeId={mapType}
+                    gestureHandling="greedy"
+                    zoomControl
+                    fullscreenControl
+                    mapTypeControl={false}
+                    streetViewControl={false}
+                    style={{ width: '100%', height: '100%' }}
+                  >
+                    <MapViewportController
+                      center={mapViewport.center}
+                      zoom={mapViewport.zoom}
+                      highlight={mapViewport.highlight}
+                    />
+
+                    {/* Province / Area Centroid Markers when zoomed out */}
+                    {!selectedProvinceId &&
+                      visibleProvinces.map((prov) => {
+                        const stat = provinceStats.find((s) => s.id === prov.id);
+                        const count =
+                          (stat?.availableMaterialCount ?? 0) +
+                          (stat?.openNeedCount ?? 0) +
+                          (stat?.verifiedServiceCount ?? 0);
+                        return (
+                          <AdvancedMarker
+                            key={`prov-pin:${prov.id}`}
+                            position={{ lat: prov.latitude, lng: prov.longitude }}
+                            title={`${prov.name} — ${stat?.availableMaterialCount ?? 0} material, ${stat?.openNeedCount ?? 0} kebutuhan, ${stat?.verifiedServiceCount ?? 0} fasilitas`}
+                            onClick={() => handleSelectProvince(prov.id)}
+                          >
+                            <button
+                              type="button"
+                              className="group relative flex items-center gap-1 rounded-full border border-[#064E3B]/15 bg-white px-2.5 py-1 text-[11px] font-bold text-[#064E3B] shadow-[0_6px_18px_rgba(6,78,59,0.08)] transition-transform hover:scale-105 dark:border-[#A7F3D0]/20 dark:bg-[#0E2720] dark:text-[#ECFDF5]"
+                            >
+                              {count > 0 && (
+                                <span
+                                  aria-hidden="true"
+                                  className="sl-marker-pulse pointer-events-none absolute -inset-1 rounded-full border-2 border-[#047857]/30"
+                                />
+                              )}
+                              <span
+                                className={`h-2 w-2 rounded-full border border-[#064E3B]/18 dark:border-[#A7F3D0]/25 ${
+                                  count > 0 ? 'bg-[#D1FAE5] dark:bg-[#047857]' : 'bg-[#FAF8F2] dark:bg-[#123128]'
+                                }`}
+                              />
+                              <span>{prov.shortName}</span>
+                              {count > 0 && (
+                                <span className="rounded bg-[#064E3B] px-1 text-[11px] text-white tabular-nums dark:bg-[#047857]">
+                                  {count}
+                                </span>
+                              )}
+                            </button>
+                          </AdvancedMarker>
+                        );
+                      })}
+
+                    {/* Active Cluster Markers (Regency/District-level privacy-safe) */}
+                    {clusters.map((cluster) => (
+                      <AdvancedMarker
+                        key={cluster.id}
+                        position={{ lat: cluster.latitude, lng: cluster.longitude }}
+                        title={`${cluster.regencyName}: ${cluster.materialCount} material, ${cluster.needCount} kebutuhan`}
+                        onClick={() => setSelectedMarker(cluster)}
+                      >
+                        <div className="relative flex items-center justify-center transition-transform hover:scale-110">
+                          <span
+                            aria-hidden="true"
+                            className="sl-marker-pulse pointer-events-none absolute -inset-1 rounded-full bg-[#A7F3D0]/35"
+                          />
+                          <Pin
+                            background={cluster.materialCount > 0 ? '#047857' : '#FAF8F2'}
+                            borderColor="#064E3B"
+                            glyphColor={cluster.materialCount > 0 ? '#FFFFFF' : '#064E3B'}
+                            glyphText={String(cluster.materialCount + cluster.needCount)}
+                          />
+                        </div>
+                      </AdvancedMarker>
+                    ))}
+
+                    {/* Verified Public Facility Markers */}
+                    {serviceMarkers.map((svc) => (
+                      <AdvancedMarker
+                        key={svc.id}
+                        position={{ lat: svc.latitude, lng: svc.longitude }}
+                        title={`${svc.name} (${getServiceTypeLabel(svc.serviceType)})`}
+                        onClick={() => setSelectedMarker(svc)}
+                      >
+                        <div className="relative flex items-center justify-center transition-transform hover:scale-110">
+                          <Pin
+                            background="#D97706"
+                            borderColor="#92400E"
+                            glyphColor="#FFFFFF"
+                            glyphText="F"
+                          />
+                        </div>
+                      </AdvancedMarker>
+                    ))}
+
+                    {/* Private User Device Marker */}
+                    {userCoords && (
+                      <AdvancedMarker position={userCoords} title="Posisi perangkatmu (privat)">
+                        <Pin
+                          background="#064E3B"
+                          borderColor="#FFFFFF"
+                          glyphColor="#6EE7B7"
+                          glyphText="●"
+                        />
+                      </AdvancedMarker>
+                    )}
+
+                    {selectedMarker && (
+                      <InfoWindow
+                        position={{ lat: selectedMarker.latitude, lng: selectedMarker.longitude }}
+                        onCloseClick={() => setSelectedMarker(null)}
+                      >
+                        <div className="max-w-[240px] space-y-1.5 p-1 text-[#172B25]">
+                          {selectedMarker.kind === 'area_cluster' ? (
+                            <>
+                              <p className="text-sm font-bold">{selectedMarker.regencyName}</p>
+                              <p className="text-[11px] font-medium text-[#3F5951]">
+                                {selectedMarker.provinceName}
+                                {selectedMarker.distanceKm !== null
+                                  ? ` · ${formatDistanceKm(selectedMarker.distanceKm)}`
+                                  : ''}
+                              </p>
+                              <p className="text-xs font-semibold">
+                                {selectedMarker.materialCount} material · {selectedMarker.needCount} kebutuhan
+                              </p>
+                              {selectedMarker.sampleMaterials.slice(0, 3).map((m) => (
+                                <p key={m.id} className="truncate text-[11px] font-medium">
+                                  • {m.name} ({m.quantity} {m.unit})
+                                </p>
+                              ))}
+                              {onFilterCatalogByRegion && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onFilterCatalogByRegion({
+                                      provinceId: selectedMarker.provinceId,
+                                      regencyId: selectedMarker.regencyId,
+                                    })
+                                  }
+                                  className="mt-1 rounded-md border border-[#064E3B]/18 bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-semibold text-[#064E3B]"
+                                >
+                                  Lihat di Katalog
+                                </button>
+                              )}
+                              <p className="pt-1 text-[11px] text-[#3F5951]">
+                                {selectedMarker.privacyNote}
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <p className="text-sm font-bold">{selectedMarker.name}</p>
+                              <p className="text-[11px] font-semibold text-[#D97706]">
+                                {getServiceTypeLabel(selectedMarker.serviceType)}
+                              </p>
+                              <p className="text-[11px] font-medium">{selectedMarker.publicAddress}</p>
+                              {selectedMarker.operatingHours && (
+                                <p className="text-[11px] text-[#3F5951]">
+                                  Jam: {selectedMarker.operatingHours}
+                                </p>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </InfoWindow>
+                    )}
+                  </GoogleMap>
+                </APIProvider>
+              </MapRenderErrorBoundary>
+
+              {/* Floating selected province badge on map */}
+              {selectedProvinceId && activeProvinceStat && (
+                <div className="pointer-events-none absolute bottom-3 left-3 max-w-[230px] rounded-xl border border-[#064E3B]/15 bg-white/95 px-3 py-2 shadow-[0_6px_18px_rgba(6,78,59,0.08)] backdrop-blur-sm dark:border-[#A7F3D0]/16 dark:bg-[#0E2720]/95">
+                  <p className="text-[11px] font-semibold uppercase text-[#047857] dark:text-[#6EE7B7]">
+                    Wilayah Disorot
+                  </p>
+                  <p className="truncate text-xs font-bold text-[#172B25] dark:text-[#ECFDF5]">
+                    {activeProvinceStat.name}
                   </p>
                   <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
-                    Semua angka berasal dari database nyata — tanpa listing simulasi.
+                    {activeProvinceStat.availableMaterialCount} material · {activeProvinceStat.openNeedCount} butuh · {activeProvinceStat.verifiedServiceCount} fasilitas
                   </p>
                 </div>
-              ) : (
-                clusters.map((c) => (
-                  <button
+              )}
+
+              {loading && (
+                <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-lg border border-[#064E3B]/15 bg-white px-2.5 py-1 text-xs font-semibold text-[#064E3B] shadow-[0_6px_18px_rgba(6,78,59,0.08)] dark:border-[#A7F3D0]/16 dark:bg-[#0E2720] dark:text-[#ECFDF5]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#047857] dark:text-[#6EE7B7]" /> Memuat...
+                </div>
+              )}
+            </div>
+
+            {/* Sidebar Area Summary */}
+            <div className="flex max-h-[340px] flex-col border-t border-[#064E3B]/12 lg:max-h-[500px] lg:border-t-0 lg:border-l dark:border-[#A7F3D0]/12">
+              <div className="border-b border-[#064E3B]/12 bg-[#ECFDF5]/60 px-4 py-3 dark:border-[#A7F3D0]/12 dark:bg-[#123128]">
+                <h2 className="text-sm font-bold text-[#064E3B] dark:text-[#ECFDF5]">
+                  Area Aktivitas Nyata ({clusters.length})
+                </h2>
+                <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
+                  Ketuk area untuk zoom (maks. kecamatan) &amp; detail singkat
+                </p>
+              </div>
+              <div className="flex-1 space-y-2 overflow-y-auto p-3">
+                {clusters.length === 0 ? (
+                  <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#064E3B]/20 bg-[#F8FAF8] p-5 text-center dark:border-[#A7F3D0]/20 dark:bg-[#123128]">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ECFDF5] text-[#047857] dark:bg-[#0E2720] dark:text-[#6EE7B7]">
+                      <MapPin className="h-5 w-5" strokeWidth={1.7} />
+                    </div>
+                    <p className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
+                      Belum ada sebaran material aktif di wilayah ini.
+                    </p>
+                    <p className="text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
+                      Semua angka berasal dari database nyata — tanpa listing simulasi.
+                    </p>
+                  </div>
+                ) : (
+                  clusters.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedProvinceId(c.provinceId);
+                        setSelectedRegencyId(c.regencyId);
+                        setDetailProvinceId(c.provinceId);
+                        setSelectedMarker(c);
+                      }}
+                      className={`w-full rounded-xl border border-[#064E3B]/12 p-3 text-left transition hover:bg-[#ECFDF5]/60 dark:border-[#A7F3D0]/14 dark:hover:bg-[#123128] ${
+                        selectedRegencyId === c.regencyId
+                          ? 'bg-[#D1FAE5]/55 shadow-[0_6px_18px_rgba(6,78,59,0.08)] dark:bg-[#123128]'
+                          : 'bg-white dark:bg-[#0E2720]'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-[#172B25] dark:text-[#ECFDF5]">
+                            {c.regencyName}
+                          </p>
+                          <p className="truncate text-[11px] font-medium text-[#3F5951] dark:text-[#B4CDC6]">
+                            {c.provinceName}
+                          </p>
+                        </div>
+                        {c.distanceKm !== null && (
+                          <span className="shrink-0 rounded-md border border-[#064E3B]/16 bg-[#FAF8F2] px-1.5 py-0.5 text-[11px] font-semibold text-[#172B25] dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#A7F3D0]">
+                            {formatDistanceKm(c.distanceKm)}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1.5 text-xs font-semibold text-[#064E3B] dark:text-[#6EE7B7]">
+                        {c.materialCount} material · {c.needCount} kebutuhan
+                      </p>
+                    </button>
+                  ))
+                )}
+              </div>
+              <div className="flex items-start gap-2 border-t border-[#064E3B]/10 bg-[#F8FAF8] p-3 text-[11px] font-medium text-[#3F5951] dark:border-[#A7F3D0]/12 dark:bg-[#123128] dark:text-[#B4CDC6]">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
+                <span>
+                  Privasi terjaga: cakupan peta dibatasi maks. tingkat kecamatan tanpa alamat pribadi.
+                </span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4 bg-[#F8FAF8] p-4 sm:p-5 dark:bg-[#092019]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#064E3B]/12 bg-white px-3.5 py-2.5 text-xs font-medium text-[#3F5951] dark:border-[#A7F3D0]/14 dark:bg-[#0E2720] dark:text-[#B4CDC6]">
+              <span className="inline-flex items-center gap-2">
+                <List className="h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
+                {mapFailed
+                  ? 'Peta Google gagal dimuat — menampilkan daftar area & fasilitas biasa.'
+                  : 'Mode daftar wilayah aktif (kunci peta opsional belum aktif).'}
+              </span>
+              {loading && (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#064E3B] dark:text-[#6EE7B7]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Memuat...
+                </span>
+              )}
+            </div>
+
+            {clusters.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[#064E3B]/20 bg-white p-6 text-center dark:border-[#A7F3D0]/20 dark:bg-[#0E2720]">
+                <MapPin className="h-6 w-6 text-[#047857] dark:text-[#6EE7B7]" />
+                <p className="text-xs font-semibold text-[#172B25] dark:text-[#ECFDF5]">
+                  Belum ada sebaran material aktif di wilayah ini.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {clusters.map((c) => (
+                  <div
                     key={c.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedProvinceId(c.provinceId);
-                      setSelectedRegencyId(c.regencyId);
-                      setDetailProvinceId(c.provinceId);
-                      setSelectedMarker(c);
-                    }}
-                    className={`w-full rounded-xl border border-[#064E3B]/12 p-3 text-left transition hover:bg-[#ECFDF5]/60 dark:border-[#A7F3D0]/14 dark:hover:bg-[#123128] ${
+                    className={`flex flex-col justify-between gap-2.5 rounded-2xl border border-[#064E3B]/12 p-4 transition ${
                       selectedRegencyId === c.regencyId
-                        ? 'bg-[#D1FAE5]/55 shadow-[0_6px_18px_rgba(6,78,59,0.08)] dark:bg-[#123128]'
+                        ? 'bg-[#ECFDF5] shadow-sm dark:border-[#6EE7B7]/25 dark:bg-[#123128]'
                         : 'bg-white dark:bg-[#0E2720]'
                     }`}
                   >
@@ -1622,21 +1781,49 @@ export function KalimantanMapDirectoryView({
                         </span>
                       )}
                     </div>
-                    <p className="mt-1.5 text-xs font-semibold text-[#064E3B] dark:text-[#6EE7B7]">
+                    <p className="text-xs font-semibold text-[#064E3B] dark:text-[#6EE7B7]">
                       {c.materialCount} material · {c.needCount} kebutuhan
                     </p>
-                  </button>
-                ))
-              )}
-            </div>
-            <div className="flex items-start gap-2 border-t border-[#064E3B]/10 bg-[#F8FAF8] p-3 text-[11px] font-medium text-[#3F5951] dark:border-[#A7F3D0]/12 dark:bg-[#123128] dark:text-[#B4CDC6]">
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedProvinceId(c.provinceId);
+                          setSelectedRegencyId(c.regencyId);
+                          setDetailProvinceId(c.provinceId);
+                        }}
+                        className="min-h-[34px] flex-1 rounded-xl border border-[#064E3B]/15 bg-[#F8FAF8] px-2.5 text-[11px] font-semibold text-[#064E3B] hover:bg-[#ECFDF5] dark:border-[#A7F3D0]/16 dark:bg-[#123128] dark:text-[#A7F3D0]"
+                      >
+                        Sorot Wilayah
+                      </button>
+                      {onFilterCatalogByRegion && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onFilterCatalogByRegion({
+                              provinceId: c.provinceId,
+                              regencyId: c.regencyId,
+                            })
+                          }
+                          className="min-h-[34px] flex-1 rounded-xl bg-[#064E3B] px-2.5 text-[11px] font-semibold text-white hover:bg-[#047857]"
+                        >
+                          Buka Katalog
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-start gap-2 rounded-xl border border-[#064E3B]/10 bg-white p-3 text-[11px] font-medium text-[#3F5951] dark:border-[#A7F3D0]/12 dark:bg-[#0E2720] dark:text-[#B4CDC6]">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
               <span>
-                Privasi terjaga: tidak ada alamat rumah atau koordinat pribadi yang ditampilkan ke publik.
+                Privasi terjaga: direktori ini hanya menampilkan tingkat kabupaten/kota hingga kecamatan serta fasilitas publik terverifikasi.
               </span>
             </div>
           </div>
-        </div>
+        )}
       </section>
 
       {/* 5. RECYCLING FACILITY DIRECTORY & ADVANCED FILTER */}

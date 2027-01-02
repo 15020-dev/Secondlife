@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
-import { and, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, or } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import { approvalRequests, materialRequests, materials, serviceLocations, users } from '../../db/schema.ts';
 import type { AppUser } from '../../middleware/auth.ts';
 import { getRegionDirectoryCache, parseIndonesianLocationsFromText } from '../locationService.ts';
+import { formatLocationLabel } from '../../shared/constants.ts';
 import { computeStraightLineDistanceKm, formatStraightLineDistanceNote } from '../../shared/locationUtils.ts';
 import { writeAuditLog } from '../productionHelpers.ts';
 import {
@@ -358,7 +359,7 @@ export async function runOrchestratedAgent(params: {
       if (idIntent.scope === 'multi_regency' && (idIntent.isComparisonQuery || idIntent.regencyIds.length + extraProvIds.length >= 2)) {
         const regLines = idIntent.regencyIds.map((rid) => {
           const rObj = regMap.get(rid);
-          const name = rObj?.name || rid;
+          const name = rObj?.name || formatLocationLabel(rid);
           const mats = kwMats.filter((m) => m.regencyId === rid);
           const reqs = matchedReqs.filter((r) => r.regencyId === rid);
           const svcs = matchedSvcs.filter((s) => s.regencyId === rid);
@@ -371,7 +372,7 @@ export async function runOrchestratedAgent(params: {
         });
         const provLines = extraProvIds.map((pid) => {
           const pObj = provMap.get(pid);
-          const name = pObj?.name || pid;
+          const name = pObj?.name || formatLocationLabel(pid);
           const mats = kwMats.filter((m) => m.provinceId === pid);
           const reqs = matchedReqs.filter((r) => r.provinceId === pid);
           const svcs = matchedSvcs.filter((s) => s.provinceId === pid);
@@ -400,7 +401,7 @@ export async function runOrchestratedAgent(params: {
         const areaLabel = idIntent.matchedLabels.join(', ');
         const sample = kwMats
           .slice(0, 4)
-          .map((m) => `${m.name} (${m.quantity} ${m.unit}, ${regMap.get(m.regencyId || '')?.name || m.location})`)
+          .map((m) => `${m.name} (${m.quantity} ${m.unit}, ${regMap.get(m.regencyId || '')?.name || formatLocationLabel(m.regencyId || m.location)})`)
           .join('; ');
         const provLabel =
           idIntent.scope === 'regency' && idIntent.provinceIds[0]
@@ -521,7 +522,7 @@ export async function runOrchestratedAgent(params: {
         .join('\n');
       const needsLine =
         matchRes && matchRes.compatibleNeeds.length > 0
-          ? `\n• Kebutuhan cocok di database: ${matchRes.compatibleNeeds.length} permintaan (${smartResult.location}). Tidak dialokasikan otomatis tanpa persetujuanmu.`
+          ? `\n• Kebutuhan cocok di database: ${matchRes.compatibleNeeds.length} permintaan (${formatLocationLabel(smartResult.location)}). Tidak dialokasikan otomatis tanpa persetujuanmu.`
           : '';
       const missingLine =
         smartResult.missingInfo.length > 0
@@ -623,6 +624,7 @@ export async function runOrchestratedAgent(params: {
           and(
             eq(materials.isDemo, false),
             eq(materials.isDraft, false),
+            ne(materials.availabilityStatus, 'archived'),
             eq(users.isDemo, false),
             eq(users.isActive, true),
           ),

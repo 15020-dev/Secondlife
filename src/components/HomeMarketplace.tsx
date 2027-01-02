@@ -192,6 +192,9 @@ export function HomeMarketplace({
   onClearRecentlyViewed,
 }: HomeMarketplaceProps) {
   const prefersReduced = useReducedMotion();
+  const isCompact =
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(max-width: 639px)').matches);
   const [liveImpact, setLiveImpact] = useState<LiveImpactStats | null>(null);
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
@@ -336,9 +339,9 @@ export function HomeMarketplace({
       {/* Section 3 — Introduction (Editorial Nature + Craft Activity) */}
       <section
         aria-labelledby="discover-story-heading"
-        className="relative mx-auto w-full max-w-7xl px-5 py-20 sm:px-8 sm:py-28 lg:px-10"
+        className="relative mx-auto w-full max-w-7xl px-4 py-12 sm:px-8 sm:py-20 lg:px-10 lg:py-28"
       >
-        <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-16">
+        <div className="grid items-center gap-8 sm:gap-12 lg:grid-cols-12 lg:gap-16">
           {/* Asymmetric Paired Editorial Photography */}
           <ScrollReveal className="lg:col-span-6">
             <div className="relative grid grid-cols-12 items-end gap-4 sm:gap-5">
@@ -423,9 +426,9 @@ export function HomeMarketplace({
       <section
         id="katalog"
         aria-labelledby="catalog-heading"
-        className="relative mx-auto w-full max-w-7xl px-5 py-16 sm:px-8 sm:py-24 lg:px-10"
+        className="relative mx-auto w-full max-w-7xl px-4 py-10 sm:px-8 sm:py-16 lg:px-10 lg:py-24"
       >
-        <div className="flex flex-col justify-between gap-6 border-t border-[#064E3B]/12 pt-14 md:flex-row md:items-end dark:border-[#A7F3D0]/14">
+        <div className="flex flex-col justify-between gap-4 border-t border-[#064E3B]/12 pt-10 md:flex-row md:items-end md:gap-6 sm:pt-14 dark:border-[#A7F3D0]/14">
           <div>
             <p className="text-[12px] font-medium tracking-[0.06em] text-[#0C6A50] dark:text-[#6EE7B7]">
               Katalog aktif · Data langsung
@@ -666,9 +669,9 @@ export function HomeMarketplace({
       <section
         id="dampak"
         aria-labelledby="impact-heading"
-        className="relative mx-auto w-full max-w-7xl px-5 py-20 sm:px-8 sm:py-28 lg:px-10"
+        className="relative mx-auto w-full max-w-7xl px-4 py-12 sm:px-8 sm:py-20 lg:px-10 lg:py-28"
       >
-        <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-14">
+        <div className="grid items-center gap-8 sm:gap-12 lg:grid-cols-12 lg:gap-14">
           <ScrollReveal className="lg:col-span-6">
             <p className="text-[12px] font-medium tracking-[0.06em] text-[#0C6A50] dark:text-[#6EE7B7]">
               Sustainability
@@ -788,9 +791,9 @@ export function HomeMarketplace({
       {/* Section 9 — About Second Life */}
       <section
         aria-labelledby="about-story-heading"
-        className="relative border-t border-[#064E3B]/10 bg-[#F2F7F4] py-20 sm:py-28 dark:border-[#A7F3D0]/12 dark:bg-[#0B201A]"
+        className="relative border-t border-[#064E3B]/10 bg-[#F2F7F4] py-12 sm:py-20 lg:py-28 dark:border-[#A7F3D0]/12 dark:bg-[#0B201A]"
       >
-        <div className="mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-10">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-8 lg:px-10">
           <ScrollReveal className="max-w-3xl">
             <p className="text-[12px] font-medium tracking-[0.06em] text-[#0C6A50] dark:text-[#6EE7B7]">
               Tentang Second Life
@@ -804,12 +807,12 @@ export function HomeMarketplace({
                 Opportunities with Impact.
               </span>
             </h2>
-            <p className="mt-6 text-[16.5px] leading-[1.78] text-[#3F5950] dark:text-[#AFC9BF]">
+            <p className="mt-5 text-[15.5px] leading-[1.72] text-[#3F5950] sm:mt-6 sm:text-[16.5px] sm:leading-[1.78] dark:text-[#AFC9BF]">
               SECOND LIFE merupakan platform digital yang memanfaatkan teknologi AI untuk mempertemukan kebutuhan UMKM dengan potensi material, produk, dan layanan dalam satu ekosistem yang saling terhubung.
             </p>
           </ScrollReveal>
 
-          <StaggerGroup className="mt-14 grid gap-10 border-t border-[#064E3B]/12 pt-12 md:grid-cols-3 dark:border-[#A7F3D0]/14">
+          <StaggerGroup className="mt-10 grid gap-8 border-t border-[#064E3B]/12 pt-9 sm:mt-14 sm:gap-10 sm:pt-12 md:grid-cols-3 dark:border-[#A7F3D0]/14">
             {BRAND_PILLARS.map((pillar) => (
               <StaggerItem key={pillar.key} className="flex flex-col">
                 <p className="text-[12.5px] font-semibold tracking-[0.08em] text-[#0C6A50] tabular-nums dark:text-[#6EE7B7]">
@@ -842,10 +845,10 @@ export function HomeMarketplace({
       <section
         ref={finalCtaRef}
         aria-labelledby="final-cta-heading"
-        className="relative flex min-h-[540px] w-full items-center overflow-hidden bg-[#0E2B22] sm:min-h-[620px]"
+        className="relative flex min-h-[430px] w-full items-center overflow-hidden bg-[#0E2B22] sm:min-h-[600px]"
       >
         <motion.div
-          style={prefersReduced ? undefined : { y: ctaBgY }}
+          style={prefersReduced || isCompact ? undefined : { y: ctaBgY }}
           className="pointer-events-none absolute -inset-y-12 inset-x-0"
         >
           <img
@@ -863,25 +866,25 @@ export function HomeMarketplace({
           className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(10,32,25,0.28)_0%,rgba(10,32,25,0.46)_55%,rgba(8,26,21,0.72)_100%)]"
         />
 
-        <div className="relative z-10 mx-auto w-full max-w-3xl px-5 py-24 text-center sm:px-8">
-          <div className="mx-auto rounded-[30px] border border-white/26 bg-[#09211A]/38 px-6 py-12 shadow-[0_28px_72px_rgba(4,22,16,0.28)] backdrop-blur-xl sm:px-14 sm:py-16">
+        <div className="relative z-10 mx-auto w-full max-w-3xl px-4 py-14 text-center sm:px-8 sm:py-24">
+          <div className="mx-auto rounded-[24px] border border-white/26 bg-[#09211A]/38 px-5 py-9 shadow-[0_28px_72px_rgba(4,22,16,0.28)] backdrop-blur-xl sm:rounded-[30px] sm:px-14 sm:py-16">
             <h2
               id="final-cta-heading"
-              className="font-serif text-[clamp(2.4rem,5vw,4.1rem)] leading-[1.06] font-medium tracking-[-0.02em] text-white [text-wrap:balance]"
+              className="font-serif text-[clamp(2.1rem,5vw,4.1rem)] leading-[1.06] font-medium tracking-[-0.02em] text-white [text-wrap:balance]"
             >
               Discover{' '}
               <span className="italic font-normal text-[#DCF6E8]">
                 What&apos;s Possible.
               </span>
             </h2>
-            <p className="mx-auto mt-5 max-w-lg text-[15.5px] leading-[1.72] text-[#EDF7F3]/94 sm:text-[17px]">
+            <p className="mx-auto mt-4 max-w-lg text-[14.5px] leading-[1.68] text-[#EDF7F3]/94 sm:mt-5 sm:text-[17px] sm:leading-[1.72]">
               Mulai jelajahi sumber daya dan temukan peluang yang sesuai dengan kebutuhanmu bersama SECOND LIFE.
             </p>
-            <div className="mt-9 flex justify-center">
+            <div className="mt-7 flex justify-center sm:mt-9">
               <button
                 type="button"
                 onClick={() => onOpenAgent()}
-                className="group inline-flex min-h-[50px] items-center gap-2.5 whitespace-nowrap rounded-full bg-white px-8 py-3 text-[14px] font-semibold text-[#0A3125] shadow-[0_14px_34px_rgba(4,26,19,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#ECF8F2]"
+                className="group inline-flex min-h-[48px] items-center gap-2.5 whitespace-nowrap rounded-full bg-white px-7 py-2.5 text-[13.5px] font-semibold text-[#0A3125] shadow-[0_14px_34px_rgba(4,26,19,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#ECF8F2] sm:min-h-[50px] sm:px-8 sm:py-3 sm:text-[14px]"
               >
                 <Sparkles className="h-4 w-4 text-[#0C6A50]" />
                 <span>Mulai dengan AI Agent</span>
@@ -894,7 +897,7 @@ export function HomeMarketplace({
 
       {/* Section 11 — Premium Editorial Footer */}
       <footer className="border-t border-[#064E3B]/10 bg-[#0A221B] text-[#E6F3EE]">
-        <div className="mx-auto w-full max-w-7xl px-5 py-16 sm:px-8 lg:px-10">
+        <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-8 sm:py-16 lg:px-10">
           <div className="grid gap-12 lg:grid-cols-12">
             {/* Brand Column */}
             <div className="lg:col-span-5">

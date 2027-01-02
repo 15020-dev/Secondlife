@@ -119,6 +119,10 @@ export const ITEM_STATUS_LABELS: Record<string, string> = {
 };
 
 import { INDONESIA_PROVINCES } from './locationUtils.ts';
+import { FALLBACK_REGENCIES } from './locationFallback.ts';
+
+const FALLBACK_REGENCY_MAP = new Map(FALLBACK_REGENCIES.map((r) => [r.id, r]));
+const PROVINCE_NAME_MAP = new Map(INDONESIA_PROVINCES.map((p) => [p.id, p.name]));
 
 export type SupportedLocation = string;
 
@@ -297,10 +301,24 @@ export function formatLocationLabel(raw: string | null | undefined, full = false
   if (provFilter) return provFilter.label;
   if (full && LOCATION_FULL_LABELS[lower]) return LOCATION_FULL_LABELS[lower];
   if (LOCATION_LABELS[lower]) return LOCATION_LABELS[lower];
-  const bpsPrefixMatch = clean.match(/^(\d{2})(?:\.\d{2}){0,3}$/);
-  if (bpsPrefixMatch) {
-    return LOCATION_LABELS[bpsPrefixMatch[1]] || 'Indonesia';
+
+  // Resolusi kode wilayah BPS (XX, XX.YY, XX.YY.ZZ, XX.YY.ZZ.NNNN) dari seluruh Indonesia
+  const bpsCodeMatch = clean.match(/^(\d{2})(?:\.(\d{2}))?(?:\.\d{2})?(?:\.\d{4})?(?:,.*)?$/);
+  if (bpsCodeMatch && bpsCodeMatch[1]) {
+    const provId = bpsCodeMatch[1];
+    const regId = bpsCodeMatch[2] ? `${provId}.${bpsCodeMatch[2]}` : null;
+    if (regId) {
+      const regOpt = LOCATION_OPTIONS.find((o) => o.regencyId === regId || o.value === regId);
+      if (regOpt) return full ? regOpt.fullLabel : regOpt.label;
+      const fallbackReg = FALLBACK_REGENCY_MAP.get(regId);
+      if (fallbackReg) {
+        const provName = fallbackReg.provinceId ? PROVINCE_NAME_MAP.get(fallbackReg.provinceId) || '' : '';
+        return full && provName ? `${fallbackReg.name}, ${provName}` : fallbackReg.name;
+      }
+    }
+    return LOCATION_LABELS[provId] || PROVINCE_NAME_MAP.get(provId) || 'Indonesia';
   }
+
   return clean
     .replace(/\bPalangkaraya\b/gi, 'Palangka Raya')
     .replace(/\bBanjar Baru\b/gi, 'Banjarbaru')
@@ -369,6 +387,7 @@ export const AVAILABILITY_LABELS: Record<string, string> = {
   in_transit: 'Dalam Pengiriman',
   rescued: 'Diselamatkan',
   unavailable: 'Tidak Tersedia',
+  archived: 'Diarsipkan',
 };
 
 export const PROPOSAL_STATUS_LABELS: Record<string, string> = {
@@ -553,7 +572,11 @@ export function formatDateTimeId(iso: string | Date | null | undefined): string 
 
 export function sanitizeImageSrc(url: string | null | undefined): string {
   if (!url) return GENERATED_IMAGES.cottonRemnants;
-  if (url.startsWith('/src/assets/images/') || url.startsWith('data:image/')) {
+  if (
+    url.startsWith('/src/assets/images/') ||
+    url.startsWith('data:image/') ||
+    /^\/assets\/[a-zA-Z0-9/_-]+\.(?:webp|png|jpe?g)$/i.test(url)
+  ) {
     return url;
   }
   try {
@@ -627,8 +650,12 @@ export function getFirebaseAuthErrorCode(err: unknown): string {
 
 export function translateFirebaseAuthCode(code: string): string | null {
   switch (code) {
-    case 'auth/unauthorized-domain':
-      return 'Domain website ini belum diotorisasi untuk login. Tambahkan domain ini pada Authorized Domains di Firebase Console.';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      return host
+        ? `Domain "${host}" belum diizinkan untuk login Google. Tambahkan "${host}" di Firebase Console -> Authentication -> Settings -> Authorized domains.`
+        : 'Domain website ini belum diotorisasi untuk login Google. Tambahkan domain ini pada Authorized Domains di Firebase Console.';
+    }
     case 'auth/popup-closed-by-user':
       return 'Login Google dibatalkan sebelum selesai. Silakan coba lagi ya.';
     case 'auth/cancelled-popup-request':
@@ -682,6 +709,10 @@ export function toFriendlyErrorMessage(
 
   const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
   if (!raw) return fallback;
+
+  if (/unauthorized[-_\s]?domain|domain is not authorized|not authorized.*oauth/i.test(raw)) {
+    return translateFirebaseAuthCode('auth/unauthorized-domain')!;
+  }
 
   if (/status\s*\d{3}|kode\s*\d{3}|\/api\/|postgresql|sql|syntax error|econn|fetch failed|networkerror|json|undefined|null|stack|firebase\/|auth\//i.test(raw)) {
     if (/fetch failed|networkerror/i.test(raw)) {

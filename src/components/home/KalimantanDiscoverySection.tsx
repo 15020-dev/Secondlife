@@ -159,7 +159,7 @@ export function KalimantanDiscoverySection({
     <section
       id="indonesia"
       aria-labelledby="indonesia-heading"
-      className="relative overflow-hidden bg-[#F1F6F3] py-20 sm:py-28 dark:bg-[#091D17]"
+      className="relative overflow-hidden bg-[#F1F6F3] py-12 sm:py-20 lg:py-28 dark:bg-[#091D17]"
     >
       {/* Subtle archipelagic horizon glow */}
       <div
@@ -167,9 +167,9 @@ export function KalimantanDiscoverySection({
         className="pointer-events-none absolute -bottom-24 left-1/2 h-[360px] w-[760px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse,rgba(12,106,80,0.09)_0%,transparent_70%)] blur-3xl"
       />
 
-      <div className="relative mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-10">
+      <div className="relative mx-auto w-full max-w-7xl px-4 sm:px-8 lg:px-10">
         {/* Heading */}
-        <ScrollReveal className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+        <ScrollReveal className="flex flex-col justify-between gap-4 sm:gap-6 md:flex-row md:items-end">
           <div className="max-w-2xl">
             <p className="text-[12px] font-medium tracking-[0.06em] text-[#0C6A50] dark:text-[#6EE7B7]">
               Jangkauan Nasional Indonesia
@@ -190,10 +190,10 @@ export function KalimantanDiscoverySection({
         </ScrollReveal>
 
         {/* Interactive 38-Province Map + Translucent Regional Detail Panel */}
-        <div className="mt-12 grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="mt-8 grid items-start gap-6 sm:mt-12 sm:gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Left: Full 38-Province Indonesia Vector Map Canvas */}
           <ScrollReveal className="lg:col-span-7">
-            <div className="relative overflow-hidden rounded-[28px] border border-[#064E3B]/10 bg-white/75 p-4 shadow-[0_24px_56px_rgba(6,36,27,0.06)] backdrop-blur-xl sm:p-6 dark:border-[#A7F3D0]/14 dark:bg-[#0D231C]/75">
+            <div className="relative overflow-hidden rounded-[24px] border border-[#064E3B]/10 bg-white/75 p-3.5 shadow-[0_24px_56px_rgba(6,36,27,0.06)] backdrop-blur-xl sm:rounded-[28px] sm:p-6 dark:border-[#A7F3D0]/14 dark:bg-[#0D231C]/75">
               {/* Minimalist Island Region Filter Strip */}
               <div
                 className="mb-4 flex flex-wrap items-center gap-1.5 border-b border-[#064E3B]/10 pb-3.5 dark:border-[#A7F3D0]/12"
@@ -209,7 +209,7 @@ export function KalimantanDiscoverySection({
                       role="tab"
                       aria-selected={active}
                       onClick={() => handleSelectIsland(grp)}
-                      className={`min-h-[32px] shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                      className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[12px] font-medium transition-colors ${
                         active
                           ? 'bg-[#0A3D30] text-white dark:bg-[#6EE7B7] dark:text-[#05231B]'
                           : 'text-[#3F5D53] hover:bg-[#E1EEE7] dark:text-[#A9C5BA] dark:hover:bg-[#143328]'

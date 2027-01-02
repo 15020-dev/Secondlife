@@ -5,9 +5,14 @@ import { AuthProvider } from './contexts/AuthContext.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './index.css';
 
-// Register Tier 1 Google Maps Platform quota/auth failure listeners before React mounts
+// Register Tier 1 Google Maps Platform failure & quota listeners before React mounts
+const markMapsFailed = () => {
+  (window as unknown as { __gmpMapFailed?: boolean }).__gmpMapFailed = true;
+  window.dispatchEvent(new CustomEvent('gmp-map-failed'));
+};
+
 (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {
-  window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+  markMapsFailed();
 };
 const origConsoleError = console.error;
 console.error = (...args: unknown[]) => {
@@ -15,8 +20,29 @@ console.error = (...args: unknown[]) => {
   const msg = args.map((a) => String(a)).join(' ');
   if (msg.includes('OverQuotaMapError') || msg.includes('QuotaExceededError')) {
     window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    markMapsFailed();
+  } else if (
+    msg.includes('InvalidKeyMapError') ||
+    msg.includes('ApiNotActivatedMapError') ||
+    msg.includes('ApiProjectMapError') ||
+    msg.includes('RefererNotAllowedMapError') ||
+    msg.includes('BillingNotEnabledMapError') ||
+    msg.includes('MissingKeyMapError') ||
+    msg.includes('Google Maps JavaScript API error')
+  ) {
+    markMapsFailed();
   }
 };
+window.addEventListener(
+  'error',
+  (ev) => {
+    const target = ev.target as { tagName?: string; src?: string } | null;
+    if (target?.tagName === 'SCRIPT' && typeof target.src === 'string' && target.src.includes('maps.googleapis.com')) {
+      markMapsFailed();
+    }
+  },
+  true,
+);
 
 const rootElement = document.getElementById('root');
 

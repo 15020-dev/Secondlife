@@ -15,6 +15,8 @@
  *   - Multi-supplier suggestions are read-only hints; stock is never auto-combined.
  */
 
+import { formatLocationLabel } from './constants.ts';
+
 export interface CompatibilityWeights {
   materialType: number;
   color: number;
@@ -1283,7 +1285,7 @@ export function evaluateSingleMaterialCompatibility(
     surplusMeters: qtyRes.surplusMeters,
     unit: cleanStr(material.unit) || 'meter',
     location: material.location,
-    publicAreaLabel: material.publicAreaLabel || material.location,
+    publicAreaLabel: formatLocationLabel(material.publicAreaLabel || material.location, true),
     availabilityStatus: material.availabilityStatus,
     isFree: Boolean(material.isFree),
     priceAmount: material.priceAmount ?? null,

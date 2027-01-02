@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { db } from '../../db/index.ts';
 import {
   agentActivityLogs,
@@ -214,7 +214,7 @@ export async function match_materials(params: {
       imageUrl: materials.imageUrl,
     })
     .from(materials)
-    .where(and(eq(materials.isDemo, false), eq(materials.isDraft, false)));
+    .where(and(eq(materials.isDemo, false), eq(materials.isDraft, false), ne(materials.availabilityStatus, 'archived')));
 
   const rawLoc = (params.location || 'semua').trim().toLowerCase();
   const candidates: MaterialCandidate[] = rows

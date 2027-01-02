@@ -634,11 +634,11 @@ export function SecondLifeInlineLoader({
     <div
       role="status"
       aria-live="polite"
-      className={`sl-glass-card flex flex-col items-center justify-center gap-4 rounded-3xl px-6 py-8 text-center ${className}`}
+      className={`sl-glass-card flex flex-col items-center justify-center gap-3 rounded-2xl px-4 py-6 text-center sm:gap-4 sm:rounded-3xl sm:px-6 sm:py-8 ${className}`}
     >
       <UpcycleMorphIllustration story={cfg.story} showCaption />
-      <div className="space-y-2.5">
-        <p className="font-heading text-lg font-bold tracking-tight text-[#064E3B] sm:text-xl dark:text-[#ECFDF5]">
+      <div className="space-y-2 sm:space-y-2.5">
+        <p className="font-heading text-base font-bold tracking-tight text-[#064E3B] sm:text-xl dark:text-[#ECFDF5]">
           {label}
         </p>
         <SketchLoadingIndicator />
@@ -701,7 +701,7 @@ export function SecondLifeLoadingScreen({
       : statusOverride || cfg.message;
 
   const recoveryPanel = error ? (
-    <div className="sl-bright-glass w-full rounded-3xl p-6 text-center">
+    <div className="sl-bright-glass w-full rounded-3xl p-5 text-center sm:p-6">
       <h2 className="font-heading text-lg font-semibold text-[#0A362A] sm:text-xl">
         Belum berhasil memuat
       </h2>
@@ -792,7 +792,7 @@ export function ContextualSkeleton({
       role="status"
       aria-live="polite"
       aria-label={label || 'Memuat konten Second Life'}
-      className={`w-full space-y-5 ${className}`}
+      className={`w-full space-y-4 sm:space-y-5 ${className}`}
     >
       {label && (
         <div className="flex items-center gap-2 text-xs font-semibold text-[#047857] dark:text-[#6EE7B7]">
@@ -802,13 +802,13 @@ export function ContextualSkeleton({
       )}
 
       {variant === 'cards' && (
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: count }).map((_, idx) => (
             <div
               key={idx}
-              className="sl-bento-card flex flex-col justify-between gap-4 rounded-[24px] p-4"
+              className="sl-bento-card flex flex-col justify-between gap-3.5 rounded-[20px] p-3.5 sm:gap-4 sm:rounded-[24px] sm:p-4"
             >
-              <div className="sl-shimmer aspect-[4/3] w-full rounded-2xl" />
+              <div className="sl-shimmer aspect-[4/3] w-full rounded-xl sm:rounded-2xl" />
               <div className="space-y-2.5 px-1">
                 <div className="flex items-center justify-between gap-3">
                   <div className="sl-shimmer h-3.5 w-20 rounded-full" />
@@ -827,31 +827,31 @@ export function ContextualSkeleton({
       )}
 
       {variant === 'dashboard' && (
-        <div className="mx-auto max-w-6xl space-y-6">
-          <div className="sl-bento-card flex items-center justify-between gap-4 rounded-3xl p-6">
+        <div className="mx-auto max-w-6xl space-y-4 sm:space-y-6">
+          <div className="sl-bento-card flex items-center justify-between gap-4 rounded-2xl p-4 sm:rounded-3xl sm:p-6">
             <div className="space-y-2.5">
               <div className="sl-shimmer h-3.5 w-28 rounded-full" />
-              <div className="sl-shimmer h-7 w-64 rounded-xl" />
-              <div className="sl-shimmer h-3.5 w-80 max-w-full rounded-lg" />
+              <div className="sl-shimmer h-7 w-52 sm:w-64 rounded-xl" />
+              <div className="sl-shimmer h-3.5 w-64 sm:w-80 max-w-full rounded-lg" />
             </div>
             <div className="sl-shimmer hidden h-10 w-28 rounded-full sm:block" />
           </div>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, idx) => (
-              <div key={idx} className="sl-bento-card space-y-3 rounded-2xl p-4">
-                <div className="sl-shimmer h-3.5 w-28 rounded-lg" />
+              <div key={idx} className="sl-bento-card space-y-3 rounded-2xl p-3.5 sm:p-4">
+                <div className="sl-shimmer h-3.5 w-24 sm:w-28 rounded-lg" />
                 <div className="sl-shimmer h-8 w-16 rounded-xl" />
-                <div className="sl-shimmer h-3 w-24 rounded-lg" />
+                <div className="sl-shimmer h-3 w-20 sm:w-24 rounded-lg" />
               </div>
             ))}
           </div>
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="sl-bento-card h-64 rounded-3xl p-6 lg:col-span-7">
+          <div className="grid gap-4 sm:gap-6 lg:grid-cols-12">
+            <div className="sl-bento-card h-48 rounded-2xl p-4 sm:h-64 sm:rounded-3xl sm:p-6 lg:col-span-7">
               <div className="sl-shimmer h-full w-full rounded-2xl" />
             </div>
-            <div className="sl-bento-card h-64 space-y-3 rounded-3xl p-6 lg:col-span-5">
+            <div className="sl-bento-card h-52 space-y-3 rounded-2xl p-4 sm:h-64 sm:rounded-3xl sm:p-6 lg:col-span-5">
               {Array.from({ length: 4 }).map((_, idx) => (
-                <div key={idx} className="sl-shimmer h-12 w-full rounded-xl" />
+                <div key={idx} className="sl-shimmer h-10 sm:h-12 w-full rounded-xl" />
               ))}
             </div>
           </div>
@@ -859,41 +859,41 @@ export function ContextualSkeleton({
       )}
 
       {variant === 'agent' && (
-        <div className="mx-auto max-w-5xl space-y-5">
-          <div className="sl-bento-card space-y-4 rounded-[28px] p-6">
+        <div className="mx-auto max-w-5xl space-y-4 sm:space-y-5">
+          <div className="sl-bento-card space-y-4 rounded-[22px] p-4 sm:rounded-[28px] sm:p-6">
             <div className="flex items-center gap-3">
-              <div className="sl-shimmer h-12 w-12 rounded-2xl" />
+              <div className="sl-shimmer h-11 w-11 sm:h-12 sm:w-12 rounded-2xl" />
               <div className="space-y-2">
-                <div className="sl-shimmer h-5 w-48 rounded-lg" />
-                <div className="sl-shimmer h-3.5 w-72 max-w-full rounded-lg" />
+                <div className="sl-shimmer h-5 w-44 sm:w-48 rounded-lg" />
+                <div className="sl-shimmer h-3.5 w-56 sm:w-72 max-w-full rounded-lg" />
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <div className="sl-shimmer h-9 w-36 rounded-full" />
-              <div className="sl-shimmer h-9 w-44 rounded-full" />
-              <div className="sl-shimmer h-9 w-32 rounded-full" />
+              <div className="sl-shimmer h-9 w-32 sm:w-36 rounded-full" />
+              <div className="sl-shimmer h-9 w-40 sm:w-44 rounded-full" />
+              <div className="sl-shimmer h-9 w-28 sm:w-32 rounded-full" />
             </div>
-            <div className="sl-shimmer h-40 w-full rounded-2xl" />
+            <div className="sl-shimmer h-32 sm:h-40 w-full rounded-2xl" />
           </div>
         </div>
       )}
 
       {(variant === 'supplier' || variant === 'profile') && (
-        <div className="mx-auto max-w-6xl space-y-6">
-          <div className="sl-bento-card rounded-[26px] p-6 sm:p-8">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-              <div className="sl-shimmer h-20 w-20 shrink-0 rounded-2xl" />
+        <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+          <div className="sl-bento-card rounded-[22px] p-5 sm:rounded-[26px] sm:p-8">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+              <div className="sl-shimmer h-16 w-16 sm:h-20 sm:w-20 shrink-0 rounded-2xl" />
               <div className="flex-1 space-y-2.5">
                 <div className="sl-shimmer h-4 w-32 rounded-full" />
-                <div className="sl-shimmer h-7 w-60 rounded-xl" />
-                <div className="sl-shimmer h-4 w-80 max-w-full rounded-lg" />
+                <div className="sl-shimmer h-7 w-52 sm:w-60 rounded-xl" />
+                <div className="sl-shimmer h-4 w-64 sm:w-80 max-w-full rounded-lg" />
               </div>
               <div className="sl-shimmer h-11 w-36 rounded-full" />
             </div>
           </div>
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, idx) => (
-              <div key={idx} className="sl-bento-card space-y-3 rounded-[24px] p-4">
+              <div key={idx} className="sl-bento-card space-y-3 rounded-[20px] p-3.5 sm:rounded-[24px] sm:p-4">
                 <div className="sl-shimmer aspect-[4/3] w-full rounded-2xl" />
                 <div className="sl-shimmer h-5 w-3/4 rounded-lg" />
                 <div className="sl-shimmer h-3.5 w-1/2 rounded-lg" />
@@ -908,16 +908,16 @@ export function ContextualSkeleton({
           {Array.from({ length: Math.min(count, 5) }).map((_, idx) => (
             <div
               key={idx}
-              className="sl-bento-card flex items-start gap-4 rounded-2xl p-4 sm:p-5"
+              className="sl-bento-card flex items-start gap-3.5 rounded-2xl p-3.5 sm:gap-4 sm:p-5"
             >
-              <div className="sl-shimmer h-11 w-11 shrink-0 rounded-xl" />
+              <div className="sl-shimmer h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-xl" />
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="sl-shimmer h-4 w-48 rounded-lg" />
-                  <div className="sl-shimmer h-3.5 w-20 rounded-full" />
+                  <div className="sl-shimmer h-4 w-40 sm:w-48 rounded-lg" />
+                  <div className="sl-shimmer h-3.5 w-16 sm:w-20 rounded-full" />
                 </div>
                 <div className="sl-shimmer h-3.5 w-full rounded-lg" />
-                <div className="sl-shimmer h-3 w-36 rounded-lg" />
+                <div className="sl-shimmer h-3 w-32 sm:w-36 rounded-lg" />
               </div>
             </div>
           ))}
@@ -925,13 +925,13 @@ export function ContextualSkeleton({
       )}
 
       {variant === 'map' && (
-        <div className="mx-auto max-w-6xl space-y-5">
-          <div className="sl-bento-card rounded-[28px] p-5 sm:p-6">
-            <div className="sl-shimmer h-[340px] w-full rounded-2xl" />
+        <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
+          <div className="sl-bento-card rounded-[22px] p-3.5 sm:rounded-[28px] sm:p-6">
+            <div className="sl-shimmer h-[220px] w-full rounded-2xl sm:h-[340px]" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {Array.from({ length: 5 }).map((_, idx) => (
-              <div key={idx} className="sl-bento-card space-y-2 rounded-2xl p-4">
+              <div key={idx} className="sl-bento-card space-y-2 rounded-2xl p-3.5 sm:p-4">
                 <div className="sl-shimmer h-3 w-16 rounded-full" />
                 <div className="sl-shimmer h-5 w-32 rounded-lg" />
                 <div className="sl-shimmer h-3 w-24 rounded-lg" />
@@ -942,17 +942,17 @@ export function ContextualSkeleton({
       )}
 
       {variant === 'settings' && (
-        <div className="mx-auto max-w-6xl space-y-6">
-          <div className="sl-bento-card space-y-3 rounded-[28px] p-7">
+        <div className="mx-auto max-w-6xl space-y-4 sm:space-y-6">
+          <div className="sl-bento-card space-y-3 rounded-[22px] p-5 sm:rounded-[28px] sm:p-7">
             <div className="sl-shimmer h-3.5 w-28 rounded-full" />
-            <div className="sl-shimmer h-9 w-72 max-w-full rounded-xl" />
-            <div className="sl-shimmer h-4 w-96 max-w-full rounded-lg" />
+            <div className="sl-shimmer h-8 sm:h-9 w-60 sm:w-72 max-w-full rounded-xl" />
+            <div className="sl-shimmer h-4 w-72 sm:w-96 max-w-full rounded-lg" />
           </div>
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="sl-bento-card h-56 rounded-[24px] p-6 lg:col-span-5">
+          <div className="grid gap-4 sm:gap-6 lg:grid-cols-12">
+            <div className="sl-bento-card h-44 sm:h-56 rounded-[20px] sm:rounded-[24px] p-4 sm:p-6 lg:col-span-5">
               <div className="sl-shimmer h-full w-full rounded-2xl" />
             </div>
-            <div className="sl-bento-card h-56 rounded-[24px] p-6 lg:col-span-7">
+            <div className="sl-bento-card h-44 sm:h-56 rounded-[20px] sm:rounded-[24px] p-4 sm:p-6 lg:col-span-7">
               <div className="sl-shimmer h-full w-full rounded-2xl" />
             </div>
           </div>

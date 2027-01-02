@@ -42,6 +42,9 @@ export function SketchItemCard({
   const hasPhoto = Boolean(
     item.imageUrl && item.imageUrl.trim().length > 0 && !imgFailed,
   );
+  const isIllustrative =
+    item.name.trim().toUpperCase().startsWith('[SIMULASI]') ||
+    (item.imageUrl || '').startsWith('/assets/simulasi/');
 
   const handleHeartClick = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -106,6 +109,12 @@ export function SketchItemCard({
           />
         )}
 
+        {hasPhoto && isIllustrative && (
+          <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-[#022C22]/70 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-white/95 backdrop-blur-[2px]">
+            Gambar ilustrasi
+          </span>
+        )}
+
         {/* Kanan atas: Tombol Favorit */}
         {onToggleSave && (
           <button
@@ -159,7 +168,7 @@ export function SketchItemCard({
           <span className="inline-flex min-w-0 items-center gap-1 truncate text-xs font-semibold text-[#3F5951] dark:text-[#A7D3C5]">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
             <span className="truncate">
-              {item.publicAreaLabel || formatLocationLabel(item.location)}
+              {formatLocationLabel(item.publicAreaLabel || item.regencyId || item.location)}
             </span>
           </span>
           <span
@@ -179,7 +188,11 @@ export function SketchItemCard({
         className={`flex items-center justify-between gap-2 border-t border-[#064E3B]/10 px-4 py-2.5 text-xs font-semibold dark:border-[#A7F3D0]/12 ${footerToneClass}`}
       >
         <span className="truncate text-[11px] font-medium opacity-90">
-          {item.distanceLabel || item.ownerOrg || item.ownerName}
+          {(/^\d{2}(?:\.\d{2}){1,3}$/.test((item.distanceLabel || '').trim())
+            ? formatLocationLabel(item.distanceLabel)
+            : item.distanceLabel) ||
+            item.ownerOrg ||
+            item.ownerName}
         </span>
         <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-bold transition-transform group-hover:translate-x-0.5">
           Lihat Detail

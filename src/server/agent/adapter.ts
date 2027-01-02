@@ -1,3 +1,5 @@
+import { formatLocationLabel } from '../../shared/constants.ts';
+
 export type AgentProviderMode = 'deepseek' | 'openai-compatible' | 'rule-based-local';
 export type AgentFallbackReason = 'no_api_key' | 'llm_error' | null;
 
@@ -400,7 +402,7 @@ export async function generateNaturalAgentReply(input: {
   const userPrompt = [
     `Pesan pengguna: "${input.userMessage}"`,
     `Niat terdeteksi: ${input.intent}`,
-    `Lokasi: ${input.location}`,
+    `Lokasi: ${formatLocationLabel(input.location)}`,
     `Barang ditemukan: ${input.itemNames.join(', ') || 'tidak ada'}`,
     `Teks sumber fakta (WAJIB dipatuhi):`,
     input.baseReply,

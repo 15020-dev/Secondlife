@@ -22,10 +22,10 @@ export function EcosystemShowcase({
     <section
       id="ekosistem"
       aria-labelledby="ecosystem-heading"
-      className="relative mx-auto w-full max-w-7xl px-5 py-20 sm:px-8 sm:py-28 lg:px-10"
+      className="relative mx-auto w-full max-w-7xl px-4 py-12 sm:px-8 sm:py-20 lg:px-10 lg:py-28"
     >
       {/* Editorial Section Header */}
-      <ScrollReveal className="mb-14 flex flex-col justify-between gap-6 border-b border-[#064E3B]/12 pb-10 md:flex-row md:items-end dark:border-[#A7F3D0]/14">
+      <ScrollReveal className="mb-9 flex flex-col justify-between gap-4 border-b border-[#064E3B]/12 pb-7 md:flex-row md:items-end md:gap-6 sm:mb-14 sm:pb-10 dark:border-[#A7F3D0]/14">
         <div className="max-w-2xl">
           <p className="text-[12px] font-medium tracking-[0.06em] text-[#0C6A50] dark:text-[#6EE7B7]">
             Ekosistem Second Life
@@ -103,8 +103,8 @@ export function EcosystemShowcase({
       </ScrollReveal>
 
       {/* Spread 2 — ORGANIC (Offset Botanical Portrait Rhythm) */}
-      <ScrollReveal delay={0.08} className="mt-20 sm:mt-28">
-        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
+      <ScrollReveal delay={0.08} className="mt-12 sm:mt-20 lg:mt-28">
+        <div className="grid items-center gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-12">
           <div className="order-2 flex flex-col justify-center lg:order-1 lg:col-span-5 lg:pr-4">
             <p className="flex items-center gap-2.5 text-[12.5px] font-medium text-[#556A39] tabular-nums dark:text-[#B9D88D]">
               <span
@@ -172,8 +172,8 @@ export function EcosystemShowcase({
       </ScrollReveal>
 
       {/* Spread 3 — SERVICE (Unified Editorial Atelier Spread with Warm Bronze Accent) */}
-      <ScrollReveal delay={0.12} className="mt-20 sm:mt-28">
-        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
+      <ScrollReveal delay={0.12} className="mt-12 sm:mt-20 lg:mt-28">
+        <div className="grid items-center gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-12">
           <button
             type="button"
             onClick={() => onSelectGroup('SERVICE')}

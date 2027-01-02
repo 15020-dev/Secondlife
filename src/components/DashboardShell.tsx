@@ -298,7 +298,7 @@ export function DashboardShell({
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Buka semua menu"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-[#0B3227] transition-colors hover:bg-[#E1F1E9] sm:h-9.5 sm:w-9.5 dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[#0B3227] transition-colors hover:bg-[#E1F1E9] dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
             >
               <Menu className="h-[19px] w-[19px]" strokeWidth={1.9} />
             </button>
@@ -505,7 +505,7 @@ export function DashboardShell({
                 type="button"
                 onClick={() => handleNav('messages')}
                 aria-label={`Pesan (${unreadMessagesCount} belum dibaca)`}
-                className="relative flex h-9 w-9 items-center justify-center rounded-full text-[#064E3B] transition-colors hover:bg-[#D1FAE5]/70 sm:h-9.5 sm:w-9.5 dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
+                className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#064E3B] transition-colors hover:bg-[#D1FAE5]/70 dark:text-[#A7F3D0] dark:hover:bg-[#123128]"
               >
                 <MessageSquare className="h-[17px] w-[17px]" strokeWidth={1.9} />
                 <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#047857] ring-2 ring-white dark:ring-[#0B201A]" />
@@ -517,7 +517,7 @@ export function DashboardShell({
                 type="button"
                 onClick={() => handleNav('notifications')}
                 aria-label="Notifikasi"
-                className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#064E3B] ring-1 ring-[#064E3B]/10 transition-all hover:bg-[#E1F1E9] sm:h-9.5 sm:w-9.5 dark:bg-[#123128] dark:text-[#A7F3D0] dark:ring-[#A7F3D0]/16 dark:hover:bg-[#194035]"
+                className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-[#064E3B] ring-1 ring-[#064E3B]/10 transition-all hover:bg-[#E1F1E9] dark:bg-[#123128] dark:text-[#A7F3D0] dark:ring-[#A7F3D0]/16 dark:hover:bg-[#194035]"
               >
                 <Bell
                   className={`h-[17px] w-[17px] ${notificationCount > 0 ? 'sl-bell-wiggle' : ''}`}
@@ -588,7 +588,7 @@ export function DashboardShell({
                         handleNav('profile');
                         setProfileOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
+                      className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
                     >
                       <User className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" /> Profil
                     </button>
@@ -598,7 +598,7 @@ export function DashboardShell({
                         handleNav('materials');
                         setProfileOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
+                      className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
                     >
                       <PlusCircle className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" /> Material Saya
                     </button>
@@ -608,7 +608,7 @@ export function DashboardShell({
                         handleNav('saved');
                         setProfileOpen(false);
                       }}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
+                      className="flex min-h-[40px] w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
                     >
                       <span className="flex items-center gap-2.5">
                         <Heart className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" /> Tersimpan
@@ -625,7 +625,7 @@ export function DashboardShell({
                         handleNav('messages');
                         setProfileOpen(false);
                       }}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
+                      className="flex min-h-[40px] w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
                     >
                       <span className="flex items-center gap-2.5">
                         <MessageSquare className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" /> Pesan
@@ -642,7 +642,7 @@ export function DashboardShell({
                         handleNav('settings');
                         setProfileOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
+                      className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
                     >
                       <Settings className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" /> Pengaturan
                     </button>
@@ -652,7 +652,7 @@ export function DashboardShell({
                         handleNav('activity');
                         setProfileOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
+                      className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#172B25] hover:bg-[#ECFDF5] dark:text-[#EAF4F1] dark:hover:bg-[#123128]"
                     >
                       <History className="h-4 w-4 text-[#047857] dark:text-[#6EE7B7]" /> Aktivitas
                     </button>
@@ -662,7 +662,7 @@ export function DashboardShell({
                         setProfileOpen(false);
                         setLogoutConfirmOpen(true);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#D12C4A] hover:bg-[#FDE8EC] dark:text-[#FDA4AF] dark:hover:bg-[#3A161F]"
+                      className="flex min-h-[40px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#D12C4A] hover:bg-[#FDE8EC] dark:text-[#FDA4AF] dark:hover:bg-[#3A161F]"
                     >
                       <LogOut className="h-4 w-4" /> Keluar
                     </button>
@@ -818,7 +818,7 @@ export function DashboardShell({
                     setDrawerOpen(false);
                     setLogoutConfirmOpen(true);
                   }}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#D12C4A]/25 bg-white px-4 py-2 text-xs font-semibold text-[#A11D38] shadow-sm transition-colors hover:bg-[#FDE8EC] dark:border-[#FDA4AF]/25 dark:bg-[#0E2720] dark:text-[#FECDD3] dark:hover:bg-[#3A161F]"
+                  className="mt-3 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full border border-[#D12C4A]/25 bg-white px-4 py-2 text-xs font-semibold text-[#A11D38] shadow-sm transition-colors hover:bg-[#FDE8EC] dark:border-[#FDA4AF]/25 dark:bg-[#0E2720] dark:text-[#FECDD3] dark:hover:bg-[#3A161F]"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   Keluar dari Akun
@@ -830,7 +830,7 @@ export function DashboardShell({
                     setDrawerOpen(false);
                     onOpenAuth();
                   }}
-                  className="mt-3 w-full rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-105"
+                  className="mt-3 min-h-[42px] w-full rounded-full bg-gradient-to-r from-[#064E3B] to-[#047857] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-105"
                 >
                   Masuk / Daftar
                 </button>
