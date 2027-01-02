@@ -83,9 +83,95 @@ export interface DeepSeekChatResult {
 let deepSeekQueue: Promise<void> = Promise.resolve();
 let lastDeepSeekFinishedAt = 0;
 const MIN_GAP_MS = 300;
-const MAX_429_RETRIES = 2;
+const DEFAULT_LLM_RETRIES = 1;
 const MODEL_CACHE_TTL_MS = 30 * 60_000;
 const discoveredModelCache = new Map<string, { model: string; expiresAt: number }>();
+
+export type LlmFailureCategory = 'http' | 'timeout' | 'quota' | 'network' | 'unknown';
+
+export interface LlmFailureRecord {
+  category: LlmFailureCategory;
+  httpStatus: number | null;
+  reason: string;
+  attempts: number;
+  retried: boolean;
+  at: string;
+}
+
+let lastLlmFailure: LlmFailureRecord | null = null;
+
+export function getLastLlmFailure(): LlmFailureRecord | null {
+  return lastLlmFailure ? { ...lastLlmFailure } : null;
+}
+
+function classifyLlmFailure(
+  httpStatus: number | null,
+  rawMessage: string,
+): LlmFailureCategory {
+  const lower = rawMessage.toLowerCase();
+  if (
+    httpStatus === 429 ||
+    /insufficient_quota|quota|rate[_\s-]?limit|too many requests|credit|kuota|habis/i.test(lower)
+  ) {
+    return 'quota';
+  }
+  if (
+    httpStatus === 408 ||
+    httpStatus === 504 ||
+    /timeout|aborterror|batas waktu|melebihi batas|timed out/i.test(lower)
+  ) {
+    return 'timeout';
+  }
+  if (httpStatus !== null) {
+    return 'http';
+  }
+  if (/fetch failed|econnrefused|econnreset|enotfound|etimedout|network|socket/i.test(lower)) {
+    return 'network';
+  }
+  return 'unknown';
+}
+
+function formatFailureSummary(record: LlmFailureRecord): string {
+  const catLabel =
+    record.category === 'quota'
+      ? record.httpStatus !== null
+        ? `Kuota/Rate limit HTTP ${record.httpStatus}`
+        : 'Kuota/Rate limit'
+      : record.category === 'timeout'
+        ? record.httpStatus !== null
+          ? `Timeout HTTP ${record.httpStatus}`
+          : 'Timeout'
+        : record.category === 'http'
+          ? record.httpStatus !== null
+            ? `Error HTTP ${record.httpStatus}`
+            : 'Error HTTP'
+          : record.category === 'network'
+            ? 'Gangguan jaringan'
+            : 'Kendala AI';
+  return `${catLabel}: ${record.reason}`.slice(0, 260);
+}
+
+function recordLlmFailure(params: {
+  httpStatus: number | null;
+  rawMessage: string;
+  attempts: number;
+  activeApiKey?: string;
+}): LlmFailureRecord {
+  const cleanMsg =
+    sanitizeLlmError(params.rawMessage, params.activeApiKey) || 'Penyebab tidak diketahui';
+  const category = classifyLlmFailure(params.httpStatus, cleanMsg);
+  const record: LlmFailureRecord = {
+    category,
+    httpStatus: params.httpStatus,
+    reason: cleanMsg,
+    attempts: Math.max(1, params.attempts),
+    retried: params.attempts > 1,
+    at: new Date().toISOString(),
+  };
+  lastLlmFailure = record;
+  console.warn('[LLM_FALLBACK]', JSON.stringify(record));
+  return record;
+}
 
 function getCachedModel(baseUrl: string): string | null {
   const entry = discoveredModelCache.get(baseUrl);
@@ -272,8 +358,8 @@ export async function callDeepSeekChat(params: {
   const timeoutMs = params.timeoutMs ?? 25_000;
   const maxRetries =
     typeof params.maxRetries === 'number' && params.maxRetries >= 0
-      ? params.maxRetries
-      : MAX_429_RETRIES;
+      ? Math.min(1, params.maxRetries)
+      : DEFAULT_LLM_RETRIES;
   const body: Record<string, unknown> = {
     model,
     messages: params.messages,
@@ -295,20 +381,29 @@ export async function callDeepSeekChat(params: {
 
   return runSerialized(async () => {
     let lastError: Error | null = null;
+    let lastHttpStatus: number | null = null;
     let hasTriedModelFallback = false;
+    let totalAttempts = 0;
 
-    for (let attempt = 0; attempt <= maxRetries + 1; attempt++) {
+    for (let attempt = 0; attempt <= maxRetries; ) {
       if (params.signal?.aborted) {
-        throw new Error(
-          `TIMEOUT: Batas total waktu agen tercapai sebelum menerima balasan AI.`,
-        );
+        const msg = 'TIMEOUT: Batas total waktu agen tercapai sebelum menerima balasan AI.';
+        recordLlmFailure({
+          httpStatus: null,
+          rawMessage: msg,
+          attempts: Math.max(1, totalAttempts),
+          activeApiKey: cfg.apiKey,
+        });
+        throw new Error(msg);
       }
+      totalAttempts += 1;
       const controller = new AbortController();
       const onExternalAbort = () => controller.abort();
       if (params.signal) {
         params.signal.addEventListener('abort', onExternalAbort, { once: true });
       }
       const timer = setTimeout(() => controller.abort(), timeoutMs);
+      let shouldCountRetry = false;
       try {
         const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
           method: 'POST',
@@ -320,20 +415,11 @@ export async function callDeepSeekChat(params: {
           signal: controller.signal,
         });
 
-        if (res.status === 429 && attempt < maxRetries && !params.signal?.aborted) {
-          const retryAfterRaw = res.headers.get('retry-after');
-          const retryAfterSec = retryAfterRaw ? Number(retryAfterRaw) : NaN;
-          const waitMs =
-            Number.isFinite(retryAfterSec) && retryAfterSec > 0
-              ? Math.min(5_000, Math.round(retryAfterSec * 1000))
-              : 1_200 * (attempt + 1);
-          await res.text().catch(() => '');
-          await sleep(waitMs);
-          continue;
-        }
-
         if (!res.ok) {
+          lastHttpStatus = res.status;
           const errText = await res.text().catch(() => '');
+          const cleanErr = sanitizeLlmError(errText, cfg.apiKey) || `HTTP ${res.status}`;
+
           if (
             res.status === 404 &&
             !hasTriedModelFallback &&
@@ -344,7 +430,8 @@ export async function callDeepSeekChat(params: {
             const fallbackModel = await discoverAvailableModel(cfg, model, params.signal);
             if (fallbackModel) {
               console.warn(
-                `Model "${model}" tidak tersedia di gateway; beralih otomatis ke "${fallbackModel}".`,
+                '[LLM_MODEL_FALLBACK]',
+                JSON.stringify({ from: model, to: fallbackModel, httpStatus: 404 }),
               );
               model = fallbackModel;
               body['model'] = fallbackModel;
@@ -357,10 +444,43 @@ export async function callDeepSeekChat(params: {
               continue;
             }
           }
-          console.warn(`AI upstream error (${res.status}):`, sanitizeLlmError(errText));
-          throw new Error(
-            `Layanan analisis sedang mengalami kendala sementara (${res.status}). Silakan coba lagi sebentar.`,
+
+          lastError = new Error(
+            res.status === 429
+              ? `Kuota atau batas permintaan AI tercapai (HTTP 429).`
+              : `Layanan analisis mengalami kendala sementara (HTTP ${res.status}).`,
           );
+
+          if (attempt < maxRetries && !params.signal?.aborted) {
+            const retryAfterRaw = res.headers.get('retry-after');
+            const retryAfterSec = retryAfterRaw ? Number(retryAfterRaw) : NaN;
+            const waitMs =
+              res.status === 429
+                ? Number.isFinite(retryAfterSec) && retryAfterSec > 0
+                  ? Math.min(3_500, Math.round(retryAfterSec * 1000))
+                  : 1_000
+                : 700;
+            console.warn(
+              '[LLM_RETRY]',
+              JSON.stringify({
+                category: classifyLlmFailure(res.status, cleanErr),
+                httpStatus: res.status,
+                attempt: attempt + 1,
+                reason: cleanErr,
+              }),
+            );
+            shouldCountRetry = true;
+            await sleep(waitMs);
+            continue;
+          }
+
+          const failure = recordLlmFailure({
+            httpStatus: res.status,
+            rawMessage: cleanErr,
+            attempts: totalAttempts,
+            activeApiKey: cfg.apiKey,
+          });
+          throw new Error(formatFailureSummary(failure));
         }
 
         const data = (await res.json()) as {
@@ -383,40 +503,91 @@ export async function callDeepSeekChat(params: {
         };
       } catch (err) {
         const rawErr = err instanceof Error ? err : new Error(String(err));
+        const isAlreadyRecorded =
+          rawErr.message.startsWith('Kuota/Rate limit') ||
+          rawErr.message.startsWith('Timeout:') ||
+          rawErr.message.startsWith('Error HTTP') ||
+          rawErr.message.startsWith('Gangguan jaringan') ||
+          rawErr.message.startsWith('Kendala AI:');
+
+        if (isAlreadyRecorded) {
+          throw rawErr;
+        }
+
         if (params.signal?.aborted) {
-          lastError = new Error(
-            `TIMEOUT: Batas total waktu agen tercapai sebelum menerima balasan AI.`,
+          const failure = recordLlmFailure({
+            httpStatus: null,
+            rawMessage: 'Batas total waktu agen tercapai sebelum menerima balasan AI.',
+            attempts: totalAttempts,
+            activeApiKey: cfg.apiKey,
+          });
+          throw new Error(`TIMEOUT: ${formatFailureSummary(failure)}`);
+        }
+
+        const isTimeout = rawErr.name === 'AbortError' || controller.signal.aborted;
+        const cleanErr = isTimeout
+          ? timeoutMs < 1000
+            ? `Timeout melebihi ${timeoutMs} ms.`
+            : `Timeout melebihi ${Math.round(timeoutMs / 1000)} detik.`
+          : sanitizeLlmError(rawErr.message, cfg.apiKey) || 'Kendala jaringan saat menghubungi layanan AI.';
+        const errStatus = isTimeout ? null : lastHttpStatus;
+        lastError = new Error(cleanErr);
+
+        if (attempt < maxRetries && !params.signal?.aborted) {
+          console.warn(
+            '[LLM_RETRY]',
+            JSON.stringify({
+              category: classifyLlmFailure(errStatus, cleanErr),
+              httpStatus: errStatus,
+              attempt: attempt + 1,
+              reason: cleanErr,
+            }),
           );
-          throw lastError;
+          shouldCountRetry = true;
+          await sleep(700);
+          continue;
         }
-        if (rawErr.name === 'AbortError' || controller.signal.aborted) {
-          lastError = new Error(
-            `TIMEOUT: Layanan analisis melebihi batas waktu ${Math.round(timeoutMs / 1000)} detik.`,
-          );
-          throw lastError;
-        }
-        lastError = rawErr;
-        if (attempt >= maxRetries || !lastError.message.includes('429')) {
-          throw lastError;
-        }
-        await sleep(1_200 * (attempt + 1));
+
+        const failure = recordLlmFailure({
+          httpStatus: errStatus,
+          rawMessage: cleanErr,
+          attempts: totalAttempts,
+          activeApiKey: cfg.apiKey,
+        });
+        throw new Error(formatFailureSummary(failure));
       } finally {
         clearTimeout(timer);
         if (params.signal) {
           params.signal.removeEventListener('abort', onExternalAbort);
         }
+        if (shouldCountRetry) {
+          attempt += 1;
+        } else {
+          lastHttpStatus = null;
+        }
       }
     }
 
-    throw lastError || new Error('Layanan SECOND LIFE AI sedang sibuk. Silakan coba lagi sebentar.');
+    const fallbackFailure = recordLlmFailure({
+      httpStatus: lastHttpStatus,
+      rawMessage: lastError?.message || 'Layanan AI sedang sibuk.',
+      attempts: Math.max(1, totalAttempts),
+      activeApiKey: cfg.apiKey,
+    });
+    throw new Error(formatFailureSummary(fallbackFailure));
   }, params.maxQueueWaitMs, params.signal);
 }
 
-function sanitizeLlmError(raw?: string | null): string | null {
+function sanitizeLlmError(raw?: string | null, activeApiKey?: string): string | null {
   if (!raw) return null;
-  const cleaned = raw
+  let cleaned = raw;
+  if (activeApiKey && activeApiKey.length >= 6) {
+    cleaned = cleaned.split(activeApiKey).join('[REDACTED]');
+  }
+  cleaned = cleaned
     .replace(/Bearer\s+[A-Za-z0-9._\-]+/gi, 'Bearer [REDACTED]')
     .replace(/(sk-|bwr_live_|bwr_test_|AIza|key=)[A-Za-z0-9._\-]+/gi, '[REDACTED]')
+    .replace(/\s+/g, ' ')
     .trim();
   return cleaned ? cleaned.slice(0, 260) : null;
 }
@@ -485,22 +656,25 @@ export function buildFallbackProviderStatus(
   rawError?: string | null,
 ): AgentProviderStatus {
   if (reason === 'llm_error') {
+    const resolvedError =
+      sanitizeLlmError(rawError) ||
+      (lastLlmFailure ? formatFailureSummary(lastLlmFailure) : null);
     return {
       mode: 'rule-based-local',
-      label: 'Mode Aturan Lokal (Fallback — LLM Gagal)',
+      label: 'Mode cadangan',
       providerName: 'SECOND LIFE Rule Engine',
       modelName: null,
       isLlmActive: false,
       isVisionConfigured: false,
       fallbackReason: 'llm_error',
-      fallbackError: sanitizeLlmError(rawError),
+      fallbackError: resolvedError,
       disclaimer:
-        'Panggilan ke LLM gagal atau sedang tidak tersedia, sehingga jawaban ini disusun oleh mode aturan lokal. Setiap perubahan data tetap menunggu persetujuanmu.',
+        'Panggilan ke LLM gagal atau sedang tidak tersedia, sehingga jawaban ini disusun oleh mode cadangan. Setiap perubahan data tetap menunggu persetujuanmu.',
     };
   }
   return {
     mode: 'rule-based-local',
-    label: 'Mode Aturan Lokal (Tanpa API Key LLM)',
+    label: 'Mode cadangan',
     providerName: 'SECOND LIFE Rule Engine',
     modelName: null,
     isLlmActive: false,
@@ -508,7 +682,7 @@ export function buildFallbackProviderStatus(
     fallbackReason: 'no_api_key',
     fallbackError: null,
     disclaimer:
-      'API key LLM belum dikonfigurasi pada server, sehingga jawaban ini disusun oleh mode aturan lokal (bukan tool calling LLM). Setiap perubahan data tetap menunggu persetujuanmu.',
+      'Layanan AI belum aktif pada server, sehingga jawaban ini disusun oleh mode cadangan. Setiap perubahan data tetap menunggu persetujuanmu.',
   };
 }
 
@@ -527,7 +701,7 @@ export function getAgentProviderStatus(): AgentProviderStatus {
     if (isDeepSeek) {
       return {
         mode: 'deepseek',
-        label: 'Mode LLM Tool Calling Aktif',
+        label: 'AI Agent',
         providerName: 'SECOND LIFE AI',
         modelName: null,
         isLlmActive: true,
@@ -540,7 +714,7 @@ export function getAgentProviderStatus(): AgentProviderStatus {
 
     return {
       mode: 'openai-compatible',
-      label: 'Mode LLM Tool Calling Aktif',
+      label: 'AI Agent',
       providerName: 'SECOND LIFE AI',
       modelName: null,
       isLlmActive: true,

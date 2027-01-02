@@ -21,6 +21,7 @@ import {
   formatPlainAgentReply,
   getAgentProviderStatus,
   getDeepSeekConfig,
+  getLastLlmFailure,
   isTextApprovalAttempt,
   type AgentProviderStatus,
 } from './adapter.ts';
@@ -238,10 +239,19 @@ export async function runOrchestratedAgent(params: {
           throw new AgentTimeoutError();
         }
         fallbackReason = 'llm_error';
-        fallbackError = errMsg;
+        const lastFail = getLastLlmFailure();
+        fallbackError = lastFail
+          ? `${lastFail.category}${lastFail.httpStatus ? ` HTTP ${lastFail.httpStatus}` : ''}: ${lastFail.reason}`
+          : errMsg;
         console.warn(
-          'runRescueAgentLoop gagal, beralih ke mode aturan lokal:',
-          fallbackError,
+          '[AGENT_FALLBACK]',
+          JSON.stringify({
+            mode: 'fallback',
+            category: lastFail?.category || 'unknown',
+            httpStatus: lastFail?.httpStatus ?? null,
+            retried: lastFail?.retried ?? false,
+            reason: (lastFail?.reason || errMsg).slice(0, 220),
+          }),
         );
       }
     }

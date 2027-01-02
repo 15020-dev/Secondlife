@@ -70,6 +70,7 @@ import {
   formatPlainAgentReply,
   getAgentProviderStatus,
   getDeepSeekConfig,
+  getLastLlmFailure,
 } from './src/server/agent/adapter.ts';
 import { AGENT_TOOL_REGISTRY } from './src/server/agent/tools.ts';
 import type { AgentConversationState } from './src/server/ruleBasedAgent.ts';
@@ -799,6 +800,7 @@ app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res:
             ? 'Service'
             : 'Textile, Organic & Service';
 
+    const tCatalogStart = Date.now();
     // Deteksi pertanyaan spesifikasi material untuk menjalankan mesin AI Compatibility Score secara deterministik
     const parsedCompat = parseCompatibilityPrompt(rawMsg);
     let compatEval: ReturnType<typeof evaluateMaterialCompatibilityBatch> | null = null;
@@ -810,6 +812,38 @@ app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res:
         { sortBy: 'compatibility', weights: DEFAULT_COMPATIBILITY_WEIGHTS },
       );
       detectedCategory = 'TEXTILE';
+    }
+    const compatDurationMs = Date.now() - tCatalogStart;
+
+    const publicExecutedSteps: Array<{
+      stepNumber: number;
+      label: string;
+      toolName: string;
+      status: 'done' | 'warning';
+      detail: string;
+      durationMs: number;
+    }> = [
+      {
+        stepNumber: 1,
+        label: 'Cari katalog publik',
+        toolName: 'search_public_catalog',
+        status: 'done',
+        detail:
+          matchedItems.length > 0
+            ? `Ditemukan ${matchedItems.length} stok cocok di ${detectedLocationLabel}.`
+            : `Belum ada stok cocok di ${detectedLocationLabel} dari ${liveRows.length} listing aktif.`,
+        durationMs: Math.max(1, compatEval ? Math.round(compatDurationMs / 2) : compatDurationMs),
+      },
+    ];
+    if (compatEval && parsedCompat.requirement) {
+      publicExecutedSteps.push({
+        stepNumber: 2,
+        label: 'Cek kecocokan barang',
+        toolName: 'evaluate_compatibility',
+        status: 'done',
+        detail: `Mengevaluasi ${compatEval.totalEvaluated} listing terhadap kebutuhan ${parsedCompat.requirement.requiredQuantity} meter ${parsedCompat.requirement.materialType}.`,
+        durationMs: Math.max(1, Math.round(compatDurationMs / 2)),
+      });
     }
 
     const providerStatus = getAgentProviderStatus();
@@ -888,7 +922,16 @@ app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res:
           usedLlm = true;
         }
       } catch (err) {
-        console.warn('Public DeepSeek fallback to deterministic DB reply:', err instanceof Error ? err.message : err);
+        const lastFail = getLastLlmFailure();
+        console.warn(
+          '[PUBLIC_AGENT_FALLBACK]',
+          JSON.stringify({
+            category: lastFail?.category || 'unknown',
+            httpStatus: lastFail?.httpStatus ?? null,
+            retried: lastFail?.retried ?? false,
+            reason: (lastFail?.reason || (err instanceof Error ? err.message : String(err))).slice(0, 220),
+          }),
+        );
       }
     }
 
@@ -927,13 +970,14 @@ app.post('/api/public/agent/chat', publicAgentLimiter, async (req: Request, res:
     res.json({
       reply,
       usedLlm,
-      providerMode: 'intelligent-assistant',
-      providerLabel: usedLlm ? 'SECOND LIFE AI · Smart Recommendations' : 'SECOND LIFE Intelligent Search',
+      providerMode: usedLlm ? 'ai-agent' : 'fallback',
+      providerLabel: usedLlm ? 'AI Agent' : 'Mode cadangan',
       detectedCategory,
       detectedLocation: detectedLocationLabel,
       totalLiveListings: liveRows.length,
       openNeedsCount,
       items: matchedItems,
+      executedSteps: publicExecutedSteps,
       compatibilityRequirement: compatEval ? parsedCompat.requirement : null,
       compatibilityMatches: compatEval ? compatEval.matches.slice(0, 4) : [],
       multiSupplierSuggestion: compatEval?.multiSupplierSuggestion ?? null,
@@ -3558,6 +3602,7 @@ app.get('/api/activity-logs', resolveUserContext, requireVerifiedEmail, async (r
 app.get('/api/agent/status', resolveUserContext, requireVerifiedEmail, (_req: AuthRequest, res: Response) => {
   res.json({
     providerStatus: getAgentProviderStatus(),
+    lastFailure: getLastLlmFailure(),
     tools: AGENT_TOOL_REGISTRY,
   });
 });

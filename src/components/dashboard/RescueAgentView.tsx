@@ -465,8 +465,50 @@ function AgentItemCard({
   );
 }
 
-function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
-  const [open, setOpen] = useState(true);
+const FRIENDLY_TOOL_LABELS: Record<string, string> = {
+  search_material_inventory: 'Cari stok tersedia',
+  search_items: 'Cari stok tersedia',
+  search_available_materials: 'Cari stok tersedia',
+  search_public_catalog: 'Cari katalog publik',
+  search_recipient_requirements: 'Baca daftar kebutuhan',
+  check_material_compatibility: 'Cek kecocokan barang',
+  evaluate_compatibility: 'Cek kecocokan barang',
+  calculate_aggregation: 'Hitung gabungan stok',
+  match_materials: 'Hitung gabungan stok',
+  calculate_quantity_match: 'Hitung kecukupan jumlah',
+  filter_by_location: 'Saring berdasarkan lokasi',
+  queue_material_request_approval: 'Siapkan usulan kebutuhan',
+  create_material_request: 'Siapkan usulan kebutuhan',
+  queue_item_inquiry_approval: 'Siapkan usulan permintaan',
+  create_rescue_proposal: 'Siapkan usulan proposal',
+  update_material_status: 'Usulkan ubah status',
+  update_listing: 'Usulkan ubah status',
+  record_human_approval: 'Cek persetujuan manusia',
+  approval_requests: 'Cek persetujuan manusia',
+  execute_approved_rescue: 'Jalankan rencana disetujui',
+  get_rescue_tracking: 'Cek status & pelacakan',
+  get_request_status: 'Cek status & pelacakan',
+  get_listing_details: 'Lihat rincian barang',
+  check_availability: 'Cek ketersediaan stok',
+  create_request: 'Catat permintaan disetujui',
+  analyze_material: 'Analisis jenis material',
+  detect_material_components: 'Kenali komponen bahan',
+  classify_material: 'Kelompokkan material',
+  assess_material_condition: 'Nilai kondisi material',
+  check_special_handling: 'Cek penanganan khusus',
+  sort_materials: 'Urutkan hasil pemilahan',
+  create_activity_log: 'Catat riwayat proses',
+};
+
+function getFriendlyToolName(toolName?: string, fallbackLabel?: string): string {
+  if (toolName && FRIENDLY_TOOL_LABELS[toolName]) {
+    return FRIENDLY_TOOL_LABELS[toolName];
+  }
+  return fallbackLabel || 'Langkah proses';
+}
+
+export function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
+  const [open, setOpen] = useState(false);
   if (!steps.length) return null;
 
   return (
@@ -474,9 +516,10 @@ function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[11px] font-bold text-[#172B25] dark:text-[#ECFDF5]"
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[11px] font-bold text-[#172B25] transition-colors hover:bg-[#ECFDF5]/70 dark:text-[#ECFDF5] dark:hover:bg-[#123128]/70"
       >
-        <span>Tool yang dipanggil &amp; hasilnya ({steps.length} langkah)</span>
+        <span>Lihat langkah AI ({steps.length})</span>
         {open ? (
           <ChevronUp className="h-3.5 w-3.5 shrink-0" />
         ) : (
@@ -485,9 +528,9 @@ function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
       </button>
       {open && (
         <div className="space-y-2 border-t border-[#064E3B]/10 bg-white p-3 dark:border-[#A7F3D0]/12 dark:bg-[#0E2720]">
-          {steps.map((step) => (
+          {steps.map((step, idx) => (
             <div
-              key={`${step.stepNumber}-${step.toolName || step.label}`}
+              key={`${step.stepNumber || idx + 1}-${step.toolName || step.label}`}
               className="flex items-start justify-between gap-2 border-b border-dashed border-[#064E3B]/12 pb-2 last:border-b-0 last:pb-0 dark:border-[#A7F3D0]/14"
             >
               <div className="flex items-start gap-2 text-xs">
@@ -499,13 +542,8 @@ function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <p className="font-bold text-[#172B25] dark:text-[#ECFDF5]">
-                      {step.stepNumber}. {step.label}
+                      {idx + 1}. {getFriendlyToolName(step.toolName, step.label)}
                     </p>
-                    {step.toolName && (
-                      <code className="rounded bg-[#ECFDF5] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]">
-                        {step.toolName}
-                      </code>
-                    )}
                     <span
                       className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                         step.status === 'warning'
@@ -516,12 +554,14 @@ function ProcessStepsDrawer({ steps }: { steps: AgentExecutedStep[] }) {
                       {step.status === 'warning' ? 'Perlu perhatian' : 'Selesai'}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
-                    {step.detail}
-                  </p>
+                  {step.detail && (
+                    <p className="mt-0.5 text-[11px] font-medium text-[#3F5951] dark:text-[#A7D3C5]">
+                      {step.detail}
+                    </p>
+                  )}
                 </div>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[11px] font-bold text-[#3F5951] tabular-nums dark:text-[#A7D3C5]">
+              <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[10px] font-semibold text-[#3F5951] tabular-nums dark:text-[#A7D3C5]">
                 <Clock className="h-3 w-3" />
                 {Math.max(1, Math.round(step.durationMs))} ms
               </span>
@@ -941,17 +981,15 @@ export function RescueAgentView({
                     }`}
                   >
                     {msg.providerStatus && !msg.isError && (
-                      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                      <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold ${
+                          className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
                             msg.usedLlm
-                              ? 'border-[#047857]/25 bg-[#D1FAE5] text-[#064E3B] dark:border-[#6EE7B7]/25 dark:bg-[#123128] dark:text-[#6EE7B7]'
-                              : 'border-[#B45309]/25 bg-[#FEF3C7] text-[#92400E] dark:border-[#FDE68A]/25 dark:bg-[#2E2511] dark:text-[#FDE68A]'
+                              ? 'border-[#047857]/20 bg-[#D1FAE5] text-[#064E3B] dark:border-[#6EE7B7]/20 dark:bg-[#123128] dark:text-[#6EE7B7]'
+                              : 'border-[#B45309]/20 bg-[#FEF3C7] text-[#92400E] dark:border-[#FDE68A]/20 dark:bg-[#2E2511] dark:text-[#FDE68A]'
                           }`}
                         >
-                          {msg.usedLlm
-                            ? 'LLM Tool Calling'
-                            : msg.providerStatus.label || 'Mode Aturan Lokal'}
+                          {msg.usedLlm ? 'AI Agent' : 'Mode cadangan'}
                         </span>
                       </div>
                     )}
@@ -1177,7 +1215,7 @@ export function RescueAgentView({
                     </div>
                   )}
 
-                  {/* Tool yang dipanggil & hasilnya */}
+                  {/* Lihat langkah AI (hanya tool yang benar-benar dipanggil) */}
                   {msg.executedSteps && msg.executedSteps.length > 0 && (
                     <ProcessStepsDrawer steps={msg.executedSteps} />
                   )}

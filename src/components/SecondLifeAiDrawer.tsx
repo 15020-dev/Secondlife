@@ -17,13 +17,14 @@ import {
   confirmAgentAction,
   fetchPublic,
   sendAgentMessage,
+  type AgentExecutedStep,
   type AgentItemResult,
   type AgentPendingConfirmation,
   type ApiUser,
   type MaterialRecord,
   type SessionConfig,
 } from '../lib/api.ts';
-import { ConfirmationCard } from './dashboard/RescueAgentView.tsx';
+import { ConfirmationCard, ProcessStepsDrawer } from './dashboard/RescueAgentView.tsx';
 import {
   formatLocationLabel,
   formatPrice,
@@ -71,6 +72,7 @@ interface DrawerMessage {
   providerLabel?: string;
   usedLlm?: boolean;
   items?: Array<PublicAgentItem | AgentItemResult>;
+  executedSteps?: AgentExecutedStep[];
   compatibilityMatches?: CompatibilityMatchResult[];
   multiSupplierSuggestion?: MultiSupplierSuggestion | null;
   pendingConfirmation?: AgentPendingConfirmation | null;
@@ -262,9 +264,10 @@ export function SecondLifeAiDrawer({
               activeLocation === 'semua'
                 ? 'Seluruh Indonesia'
                 : formatLocationLabel(activeLocation),
-            providerLabel: res.providerStatus?.label,
+            providerLabel: res.usedLlm ? 'AI Agent' : 'Mode cadangan',
             usedLlm: res.usedLlm,
             items: res.items ?? [],
+            executedSteps: Array.isArray(res.executedSteps) ? res.executedSteps : [],
             compatibilityMatches: res.compatibilityMatches ?? [],
             multiSupplierSuggestion: res.multiSupplierSuggestion ?? null,
             pendingConfirmation: res.pendingConfirmation ?? null,
@@ -305,7 +308,10 @@ export function SecondLifeAiDrawer({
             timestamp: new Date().toISOString(),
             detectedCategory: data.detectedCategory,
             detectedLocation: data.detectedLocation,
+            providerLabel: data.usedLlm ? 'AI Agent' : 'Mode cadangan',
+            usedLlm: Boolean(data.usedLlm),
             items: Array.isArray(data.items) ? data.items : [],
+            executedSteps: Array.isArray(data.executedSteps) ? data.executedSteps : [],
             compatibilityMatches: Array.isArray(data.compatibilityMatches)
               ? data.compatibilityMatches
               : [],
@@ -624,13 +630,13 @@ export function SecondLifeAiDrawer({
                           <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#047857] dark:text-[#6EE7B7]">
                             {msg.providerLabel && (
                               <span
-                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
                                   msg.usedLlm
-                                    ? 'bg-[#D1FAE5] text-[#064E3B] dark:bg-[#123128] dark:text-[#6EE7B7]'
-                                    : 'bg-[#FEF3C7] text-[#92400E] dark:bg-[#2E2511] dark:text-[#FDE68A]'
+                                    ? 'border-[#047857]/20 bg-[#D1FAE5] text-[#064E3B] dark:border-[#6EE7B7]/20 dark:bg-[#123128] dark:text-[#6EE7B7]'
+                                    : 'border-[#B45309]/20 bg-[#FEF3C7] text-[#92400E] dark:border-[#FDE68A]/20 dark:bg-[#2E2511] dark:text-[#FDE68A]'
                                 }`}
                               >
-                                {msg.providerLabel}
+                                {msg.usedLlm ? 'AI Agent' : 'Mode cadangan'}
                               </span>
                             )}
                             {msg.detectedCategory && msg.detectedCategory !== 'ALL' && (
@@ -784,6 +790,13 @@ export function SecondLifeAiDrawer({
                             handleDrawerConfirmDecision(msg.id, edited, false)
                           }
                         />
+                      </div>
+                    )}
+
+                    {/* Lihat langkah AI (hanya tool yang benar-benar dipanggil) */}
+                    {!isUser && msg.executedSteps && msg.executedSteps.length > 0 && (
+                      <div className="w-full max-w-[96%]">
+                        <ProcessStepsDrawer steps={msg.executedSteps} />
                       </div>
                     )}
 

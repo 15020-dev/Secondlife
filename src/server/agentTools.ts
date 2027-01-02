@@ -1874,7 +1874,7 @@ export async function runRescueAgentLoop(params: {
       temperature: 0.4,
       maxTokens: 160,
       timeoutMs: Math.min(12_000, Math.max(2_500, remainingMs - 1_000)),
-      maxRetries: 0,
+      maxRetries: remainingMs > 12_000 ? 1 : 0,
       maxQueueWaitMs: Math.min(4_000, Math.max(1_000, remainingMs - 2_000)),
       signal: params.signal,
     });
@@ -2000,7 +2000,7 @@ Pengguna saat ini: ${params.user.name} (${params.user.role === 'seeker' ? 'Penca
       tools: waitingForHuman ? undefined : deepSeekTools,
       temperature: 0.2,
       timeoutMs: Math.min(28_000, Math.max(2_000, remainingMs - 1_000)),
-      maxRetries: remainingMs > 20_000 ? 1 : 0,
+      maxRetries: remainingMs > 15_000 ? 1 : 0,
       maxQueueWaitMs: Math.min(10_000, Math.max(1_500, remainingMs - 2_000)),
       signal: params.signal,
     });
